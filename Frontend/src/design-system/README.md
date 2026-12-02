@@ -62,6 +62,26 @@ const styles = StyleSheet.create({
 - 토큰은 크기가 아니라 역할로 고릅니다. "16px이 필요해서"가 아니라 "본문이라서 `body1`"입니다.
 - `allowFontScaling`은 끄지 않습니다. 레이아웃이 깨지는 곳에만 `maxFontSizeMultiplier`를 둡니다.
 
+### Text 컴포넌트
+
+글자는 react-native의 `Text` 대신 [Text](./Text.tsx)를 씁니다.
+
+```tsx
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
+
+<Text variant="title3">아직 저장된 장소가 없어요</Text>
+<Text variant="body2" color={colors.text.secondary} style={styles.description}>
+  안내 문구
+</Text>
+```
+
+- `variant`의 기본값은 `body1`, `color`의 기본값은 `text.primary`입니다.
+- `style`에는 정렬·여백 같은 배치 값만 넣습니다. 크기·줄높이는 넣지 않습니다.
+- 선택된 탭처럼 같은 역할 안에서 굵기만 바꿔야 할 때는 `style`에 `fontWeight.*` 토큰을 넣습니다.
+- ✓·× 같은 기호 글리프는 글자가 아니라 아이콘이라 예외입니다.
+- `TextInput`은 `...typography.body2`처럼 토큰을 펼쳐 씁니다.
+
 ## 기존 코드
 
 기존 화면에는 hex 값이 많이 남아 있습니다. 일부러 한꺼번에 바꾸지 않고, **수정하는 파일 안에서만** 토큰으로 옮깁니다. 이때 화면이 눈에 띄게 달라지면(예: 글자 크기 변경) PR에 적습니다.

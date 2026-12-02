@@ -1,7 +1,10 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 import Svg, {Path} from 'react-native-svg';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 function OpenBookIcon() {
   return (
@@ -39,12 +42,12 @@ export function SavedPlacesGuideNotice({
         style={({pressed}) => [styles.card, pressed && styles.pressed]}>
         <View style={styles.content}>
           <OpenBookIcon />
-          <Text numberOfLines={1} style={styles.label}>
+          <Text numberOfLines={1} variant="label" style={styles.label}>
             저장 방법 알아보기
           </Text>
         </View>
         <MaterialIcons
-          color="#87899A"
+          color={colors.text.tertiary}
           name="chevron-right"
           size={22}
           style={styles.chevron}
@@ -65,7 +68,7 @@ const styles = StyleSheet.create({
   card: {
     height: 48,
     borderWidth: 1,
-    borderColor: '#E1E3F6',
+    borderColor: colors.border.default,
     borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.98)',
     alignItems: 'center',
@@ -86,9 +89,6 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
-    color: '#1F2238',
-    fontSize: 13,
-    fontWeight: '700',
   },
   chevron: {
     position: 'absolute',

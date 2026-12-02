@@ -2,13 +2,6 @@
 export const LIBRARY_GUTTER = 20;
 export const LIBRARY_GRID_GAP = 16;
 
-export const LIBRARY_COLORS = {
-  ink: '#1a1a2e',
-  muted: '#8e8e93',
-  segmentTrack: '#eef0fb',
-  cardShadow: 'rgba(26, 26, 77, 0.08)',
-} as const;
-
 /** 썸네일이 없는 카드에 돌아가며 쓰는 파스텔 그라디언트(시안의 placeholder 색). */
 export const PLACEHOLDER_GRADIENTS: readonly [string, string][] = [
   ['#b9c2ff', '#e6e9ff'],

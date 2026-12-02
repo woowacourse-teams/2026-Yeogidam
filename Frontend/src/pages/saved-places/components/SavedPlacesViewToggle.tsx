@@ -1,7 +1,9 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 
-import {LIBRARY_COLORS, LIBRARY_GUTTER} from './libraryTheme';
+import {Text} from '@design-system/Text';
+import {colors, fontWeight} from '@design-system/tokens';
+import {LIBRARY_GUTTER} from './libraryTheme';
 
 export type SavedLibraryView = 'places' | 'posts';
 
@@ -40,7 +42,10 @@ export function SavedPlacesViewToggle({
               onAccessibilityTap={() => onChangeView(segment.id)}
               onPress={() => onChangeView(segment.id)}
               style={[styles.segment, selected && styles.segmentSelected]}>
-              <Text style={[styles.label, selected && styles.labelSelected]}>
+              <Text
+                variant="label"
+                color={selected ? colors.text.primary : colors.text.tertiary}
+                style={selected && styles.labelSelected}>
                 {segment.label}
               </Text>
             </Pressable>
@@ -55,7 +60,9 @@ export function SavedPlacesViewToggle({
           onAccessibilityTap={onPressEdit}
           onPress={onPressEdit}
           style={({pressed}) => pressed && styles.pressed}>
-          <Text style={styles.editText}>{isEditing ? '취소' : '편집'}</Text>
+          <Text variant="label" color={colors.text.tertiary}>
+            {isEditing ? '취소' : '편집'}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -74,11 +81,12 @@ const styles = StyleSheet.create({
     gap: 2,
     padding: 3,
     borderRadius: 16,
-    backgroundColor: LIBRARY_COLORS.segmentTrack,
+    backgroundColor: colors.bg.toggle,
   },
   segment: {
     paddingHorizontal: 18,
-    paddingVertical: 6,
+    // label 토큰의 줄높이(20)가 기본 줄높이(약 17)보다 커서, 토큰 적용 전 높이(약 29)에 맞게 줄입니다.
+    paddingVertical: 4.5,
     borderRadius: 13,
   },
   segmentSelected: {
@@ -89,19 +97,9 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 2,
   },
-  label: {
-    color: LIBRARY_COLORS.muted,
-    fontSize: 14,
-    fontWeight: '500',
-  },
+  // 선택된 탭만 한 단계 굵게 보여 줍니다.
   labelSelected: {
-    color: LIBRARY_COLORS.ink,
-    fontWeight: '700',
-  },
-  editText: {
-    color: LIBRARY_COLORS.muted,
-    fontSize: 14,
-    fontWeight: '500',
+    fontWeight: fontWeight.semibold,
   },
   pressed: {
     opacity: 0.6,

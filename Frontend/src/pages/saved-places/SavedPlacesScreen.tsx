@@ -26,7 +26,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { usePostHog } from 'posthog-react-native';
@@ -83,6 +82,8 @@ import {
   SavedPlacesStickyBar,
 } from './components/SavedPlacesStickyBar';
 import { LIBRARY_GUTTER } from './components/libraryTheme';
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 import { useSavedLibrarySearch } from './useSavedLibrarySearch';
 import {
   getReelProcessingStatus,
@@ -1955,7 +1956,11 @@ export function SavedPlacesScreen({
             hasSavedPlaces && styles.bannerBelowHeader,
           ]}
         >
-          <Text numberOfLines={1} style={styles.errorText}>
+          <Text
+            numberOfLines={1}
+            variant="body2"
+            color={ERROR_BANNER_TEXT}
+            style={styles.errorText}>
             {error.message}
           </Text>
           {error.retryable ? (
@@ -1964,7 +1969,9 @@ export function SavedPlacesScreen({
                 analytics.button('retry_load_banner');
                 loadSavedPlaces();
               }}>
-              <Text style={styles.errorRetryText}>재시도</Text>
+              <Text variant="label" color={colors.primary[600]}>
+                재시도
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -1976,7 +1983,11 @@ export function SavedPlacesScreen({
             hasSavedPlaces && !(error && hasSavedPlaces) && styles.bannerBelowHeader,
           ]}
         >
-          <Text numberOfLines={2} style={styles.deleteErrorText}>
+          <Text
+            numberOfLines={2}
+            variant="body2"
+            color={ERROR_BANNER_TEXT}
+            style={styles.deleteErrorText}>
             {deleteError.message}
           </Text>
           {deleteError.retryable ? (
@@ -1985,7 +1996,9 @@ export function SavedPlacesScreen({
                 analytics.button('retry_delete');
                 handleDeleteSelectedPlaces();
               }}>
-              <Text style={styles.deleteErrorRetryText}>재시도</Text>
+              <Text variant="label" color={colors.primary[600]}>
+                재시도
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -2027,11 +2040,11 @@ export function SavedPlacesScreen({
             }}
             refreshControl={
               <RefreshControl
-                colors={['#8FA2FF']}
+                colors={[colors.primary[500]]}
                 onRefresh={refreshSavedPlaces}
                 progressBackgroundColor="#ffffff"
                 refreshing={isRefreshing}
-                tintColor="#8FA2FF"
+                tintColor={colors.primary[500]}
               />
             }
             scrollEventThrottle={16}
@@ -2092,14 +2105,22 @@ export function SavedPlacesScreen({
                   selectedPlaceIds={selectedPlaceIds}
                 />
                 {isSearching && librarySearch.isLoadingPlaces ? (
-                  <Text style={styles.categoryEmptyText}>검색하고 있어요.</Text>
+                  <Text
+                    variant="body2"
+                    color={colors.text.tertiary}
+                    style={styles.categoryEmptyText}>
+                    검색하고 있어요.
+                  </Text>
                 ) : isSearching && librarySearch.placeError ? (
                   <Pressable
                     onPress={() => {
                       analytics.button('retry_search_places');
                       librarySearch.retryPlaces();
                     }}>
-                    <Text style={styles.categoryEmptyText}>
+                    <Text
+                      variant="body2"
+                      color={colors.text.tertiary}
+                      style={styles.categoryEmptyText}>
                       {librarySearch.placeError} 다시 시도하기
                     </Text>
                   </Pressable>
@@ -2117,27 +2138,45 @@ export function SavedPlacesScreen({
                 />
                 {isSearching ? (
                   librarySearch.isLoadingReels ? (
-                    <Text style={styles.categoryEmptyText}>검색하고 있어요.</Text>
+                    <Text
+                      variant="body2"
+                      color={colors.text.tertiary}
+                      style={styles.categoryEmptyText}>
+                      검색하고 있어요.
+                    </Text>
                   ) : librarySearch.reelError ? (
                     <Pressable
                       onPress={() => {
                         analytics.button('retry_search_posts');
                         librarySearch.retryReels();
                       }}>
-                      <Text style={styles.categoryEmptyText}>
+                      <Text
+                        variant="body2"
+                        color={colors.text.tertiary}
+                        style={styles.categoryEmptyText}>
                         {librarySearch.reelError} 다시 시도하기
                       </Text>
                     </Pressable>
                   ) : null
                 ) : isLoadingPosts ? (
-                  <Text style={styles.categoryEmptyText}>게시물을 불러오고 있어요.</Text>
+                  <Text
+                    variant="body2"
+                    color={colors.text.tertiary}
+                    style={styles.categoryEmptyText}>
+                    게시물을 불러오고 있어요.
+                  </Text>
                 ) : postError ? (
                   <Pressable
                     onPress={() => {
                       analytics.button('retry_load_posts');
                       loadPostPage(postCursor ?? undefined);
                     }}>
-                    <Text style={styles.categoryEmptyText}>{postError} 다시 시도하기</Text>
+                    <Text
+                      variant="body2"
+                      color={colors.text.tertiary}
+                      style={styles.categoryEmptyText}>
+                      {postError} 다시 시도하기
+                    </Text>
                   </Pressable>
                 ) : null}
               </>
@@ -2211,7 +2250,7 @@ export function SavedPlacesScreen({
             key="saved-places-delete-action-content"
             style={styles.deleteActionContent}
           >
-            <Text style={styles.deleteActionText}>
+            <Text variant="body1Strong" color={colors.text.inverse}>
               {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0
                 ? isEditingPosts
                   ? isDeleting ? '삭제 중...' : '삭제하기'
@@ -2220,7 +2259,7 @@ export function SavedPlacesScreen({
             </Text>
             {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0 ? (
               <View style={styles.deleteCountBadge}>
-                <Text style={styles.deleteCountText}>
+                <Text variant="caption2">
                   {isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size}
                 </Text>
               </View>
@@ -2276,6 +2315,9 @@ export function SavedPlacesScreen({
   );
 }
 
+// 오류 배너 글자·배경은 상태색 글자용 값이 정해지지 않아 기존 값을 둡니다.
+const ERROR_BANNER_TEXT = '#7c2d2d';
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -2291,11 +2333,6 @@ const styles = StyleSheet.create({
   deleteActionDisabled: {
     opacity: 0.5,
   },
-  deleteActionText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '800',
-  },
   deleteActionContent: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2309,12 +2346,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#ffffff',
   },
-  deleteCountText: {
-    color: '#000000',
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 16,
-  },
   deleteErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2326,19 +2357,10 @@ const styles = StyleSheet.create({
   },
   deleteErrorText: {
     flex: 1,
-    color: '#7c2d2d',
-    fontSize: 13,
-  },
-  deleteErrorRetryText: {
-    color: '#5c6fc8',
-    fontSize: 13,
-    fontWeight: '700',
   },
   categoryEmptyText: {
     textAlign: 'center',
     marginTop: 80,
-    fontSize: 15,
-    color: '#8A8FA8',
   },
   // 검색 헤더(좌우 24)를 시안의 좌우 여백(20)에 맞춥니다.
   header: {
@@ -2387,6 +2409,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 10,
   },
-  errorText: { flex: 1, color: '#7c2d2d', fontSize: 13 },
-  errorRetryText: { color: '#5c6fc8', fontSize: 13, fontWeight: '700' },
+  errorText: { flex: 1 },
 });

@@ -5,6 +5,7 @@ import {PlaceListRow} from '../../../components/place/PlaceListRow';
 import {getMiddleCategory} from '../../../entities/place/category';
 import type {Place} from '../../../entities/place/types';
 import {LIBRARY_GUTTER} from './libraryTheme';
+import {colors} from '@design-system/tokens';
 
 type SavedPlaceGridProps = {
   isEditing?: boolean;
@@ -117,11 +118,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectionIndicatorSelected: {
-    borderColor: '#7186ed',
-    backgroundColor: '#7186ed',
+    borderColor: colors.primary[600],
+    backgroundColor: colors.primary[600],
   },
+  // 체크 표시는 글자가 아니라 아이콘이라 타이포 토큰 대신 크기를 직접 둡니다.
   selectionCheck: {
-    color: '#ffffff',
+    color: colors.text.inverse,
     fontSize: 15,
     fontWeight: '900',
     lineHeight: 18,
