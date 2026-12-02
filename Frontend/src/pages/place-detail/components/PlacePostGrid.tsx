@@ -20,6 +20,8 @@ import {
   LIBRARY_GUTTER,
 } from '../../saved-places/components/libraryTheme';
 import { PlaceTabEmptyState } from './PlaceTabEmptyState';
+import { Text as DSText } from '@design-system/Text';
+import { colors, fontWeight } from '@design-system/tokens';
 
 type PlacePostGridProps = {
   reels: PlaceReel[];
@@ -192,18 +194,24 @@ export function PostCard({
       {authorUsername ? (
         <View style={styles.accountRow}>
           <InstagramIcon width={18} height={18} />
-          <Text style={styles.account} numberOfLines={1}>
+          <DSText
+            variant="caption1"
+            color={colors.text.tertiary}
+            style={styles.account}
+            numberOfLines={1}
+          >
             @{authorUsername.replace(/^@/, '')}
-          </Text>
+          </DSText>
         </View>
       ) : null}
-      <Text
+      <DSText
+        variant="body2"
         style={styles.title}
         numberOfLines={1}
         ellipsizeMode="tail"
       >
         {title}
-      </Text>
+      </DSText>
     </Pressable>
   );
 }
@@ -271,16 +279,11 @@ const styles = StyleSheet.create({
   },
   account: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#8e8e93',
   },
+  // 2열 카드라 카드 제목에 headline(18) 대신 body2(14)를 쓰고 굵기만 올립니다.
   title: {
     marginTop: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-    color: '#1a1a2e',
+    fontWeight: fontWeight.semibold,
   },
   state: {
     alignItems: 'center',

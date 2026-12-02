@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 
+import { colors, typography } from '@design-system/tokens';
 import { focusAccessibility } from '../lib/accessibility';
 
 // 검색 패널이 열리는 애니메이션이 끝난 뒤 입력창으로 스크린 리더 포커스를 옮깁니다.
@@ -143,7 +144,7 @@ export function SearchBar({
             accessible={false}
             editable={false}
             placeholder={placeholder}
-            placeholderTextColor="#a9a9ae"
+            placeholderTextColor={colors.text.placeholder}
             pointerEvents="none"
             style={[styles.inputText, styles.input, !value && styles.placeholderText]}
             value={value}
@@ -164,7 +165,7 @@ export function SearchBar({
             onFocus={onFocus}
             onSubmitEditing={handleSubmitEditing}
             placeholder={placeholder}
-            placeholderTextColor="#a9a9ae"
+            placeholderTextColor={colors.text.placeholder}
             returnKeyType="search"
             style={[styles.inputText, styles.input, !value && styles.placeholderText]}
             value={value}
@@ -193,7 +194,7 @@ export function SearchBar({
             : {})}
           style={styles.searchAction}
         >
-          <MaterialIcons color="#d8dffe" name="search" size={18} />
+          <MaterialIcons color={colors.primary[200]} name="search" size={18} />
         </SearchAction>
       </SearchContainer>
     </View>
@@ -267,17 +268,18 @@ const styles = StyleSheet.create({
     height: '100%',
     resizeMode: 'cover',
   },
+  // 높이가 고정된 한 줄 입력창이라 iOS에서 글자가 아래로 밀리지 않도록 줄높이는 label(20)에 맞춥니다.
   inputText: {
     flex: 1,
-    fontSize: 17,
-    lineHeight: 20,
-    fontWeight: '800',
-    color: '#202124',
+    fontSize: typography.body1Strong.fontSize,
+    fontWeight: typography.body1Strong.fontWeight,
+    lineHeight: typography.label.lineHeight,
+    color: colors.text.primary,
   },
   // 안내 문구는 입력한 검색어보다 작고 얇게 보여, 좁은 검색창에서도 한 줄에 들어가게 합니다.
   placeholderText: {
-    fontSize: 15,
-    fontWeight: '500',
+    fontSize: typography.label.fontSize,
+    fontWeight: typography.label.fontWeight,
   },
   input: {
     height: SEARCH_BAR_HEIGHT,
@@ -310,7 +312,7 @@ const styles = StyleSheet.create({
     marginTop: -4,
     fontSize: 31,
     lineHeight: 35,
-    color: '#202124',
+    color: colors.text.primary,
   },
   clearButton: {
     width: 20,
@@ -322,7 +324,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#c6c6ca',
   },
   clearIcon: {
-    color: '#ffffff',
+    color: colors.text.inverse,
     fontSize: 15,
     lineHeight: 18,
   },

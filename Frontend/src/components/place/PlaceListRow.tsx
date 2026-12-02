@@ -5,11 +5,12 @@ import {
   Pressable,
   type PressableProps,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {getMiddleCategory} from '../../entities/place/category';
 
 export const PLACE_LIST_ROW_HEIGHT = 116;
@@ -68,16 +69,24 @@ export function PlaceListRow({
         </View>
         <View style={styles.text}>
           <View style={styles.titleRow}>
-            <Text numberOfLines={1} style={styles.name}>
+            {/* 행 높이가 고정이라 장소 이름에 headline(18) 대신 같은 크기의 body1Strong을 씁니다. */}
+            <Text numberOfLines={1} variant="body1Strong" style={styles.name}>
               {name}
             </Text>
             {middleCategory ? (
               <View style={styles.categoryPill}>
-                <Text style={styles.category}>{middleCategory}</Text>
+                <Text variant="caption1" color={colors.text.tertiary}>
+                  {middleCategory}
+                </Text>
               </View>
             ) : null}
           </View>
-          <Text style={styles.address}>{address}</Text>
+          <Text
+            variant="caption1"
+            color={colors.text.tertiary}
+            style={styles.address}>
+            {address}
+          </Text>
         </View>
       </Pressable>
       {trailing}
@@ -108,7 +117,7 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
   photoPlaceholder: {
-    backgroundColor: '#F1F3FB',
+    backgroundColor: colors.bg.highlight,
   },
   text: {
     flex: 1,
@@ -121,26 +130,16 @@ const styles = StyleSheet.create({
   },
   name: {
     flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1a1a2e',
   },
   categoryPill: {
     borderWidth: 1.5,
-    borderColor: '#C9C9CE',
+    borderColor: colors.border.strong,
     borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 2,
     marginLeft: 8,
   },
-  category: {
-    color: '#77777D',
-    fontSize: 12,
-  },
   address: {
-    fontSize: 12,
-    color: '#8e8e93',
-    lineHeight: 18,
     marginTop: 7,
   },
 });

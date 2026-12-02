@@ -1,6 +1,9 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 
 import {
   PLACE_CATEGORY_CODES,
@@ -85,7 +88,10 @@ export function CategoryFilterChips({
               onPress={() => onSelectCategory(category)}
               style={[styles.chip, selected && styles.chipSelected]}
             >
-              <Text style={[styles.text, selected && styles.textSelected]}>
+              <Text
+                variant="label"
+                color={selected ? colors.text.inverse : colors.text.secondary}
+              >
                 {category}
               </Text>
             </Pressable>
@@ -117,7 +123,7 @@ const styles = StyleSheet.create({
     borderRadius: CATEGORY_CHIPS_HEIGHT / 2,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#E3E6F5',
+    borderColor: colors.border.default,
     justifyContent: 'center',
     shadowColor: '#000000',
     shadowOpacity: 0.08,
@@ -126,15 +132,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   chipSelected: {
-    backgroundColor: '#8FA2FF',
-    borderColor: '#8FA2FF',
-  },
-  text: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#4A4F66',
-  },
-  textSelected: {
-    color: '#ffffff',
+    backgroundColor: colors.primary[500],
+    borderColor: colors.primary[500],
   },
 });
