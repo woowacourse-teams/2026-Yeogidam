@@ -16,7 +16,7 @@ const styles = StyleSheet.create({
 ## 공통 규칙
 
 1. **색·타이포를 직접 쓰지 않습니다.** 새 코드나 수정하는 코드에서 hex·rgba 값, `fontSize`·`lineHeight`·`fontWeight` 숫자를 직접 쓰지 말고 토큰을 씁니다.
-2. **맞는 토큰이 없으면 새 값을 만들지 않습니다.** 가장 가까운 토큰을 쓰고 PR에 남기거나, 디자이너와 정해 Figma → tokens.ts 순서로 추가합니다.
+2. **맞는 토큰이 없으면 새 값을 만들지 않습니다.** 가장 가까운 토큰을 쓰고 PR에 남깁니다.
 3. **지하철 노선색 같은 도메인 데이터는 토큰이 아닙니다.** 해당 도메인 코드에 둡니다.
 4. **간격·radius 토큰은 아직 없습니다.** Figma에 정의되기 전까지는 기존 화면 값을 따르고, 임의로 토큰을 만들지 않습니다.
 
@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
 | 설명 문장·안내문구·모달 본문   | `text.secondary`                   |
 | 아이디·날짜·주소·선택 안 된 탭 | `text.tertiary`                    |
 | placeholder·비활성 글자        | `text.placeholder`                 |
-| 색 배경 위 글자                | `text.inverse`                     |
+| 진한 배경 위 글자              | `text.inverse`                     |
 | 화면 전체 배경                 | `bg.screen`                        |
 | 연보라 강조 카드 배경          | `bg.highlight`                     |
 | 보기 전환 토글 바탕            | `bg.toggle`                        |

@@ -11,21 +11,24 @@
  */
 import type { TextStyle } from 'react-native';
 
+// 다른 색 토큰이 같은 값을 쓸 때 이 단계를 참조하도록 먼저 선언한다.
+const primary = {
+  50: '#F3F5FF',
+  100: '#E5EAFF',
+  200: '#CFD9FF',
+  300: '#B8C6FE',
+  400: '#A3B4FE',
+  /** 브랜드 기준색. 흰 배경 대비 2.39라 글자색으로 쓰지 않는다. */
+  500: '#8FA2FF',
+  /** 600부터 흰 배경 위 글자·아이콘에 쓸 수 있다 (대비 4.5 이상). */
+  600: '#5E6ECB',
+  700: '#4A57AC',
+  800: '#39448A',
+  900: '#272F65',
+} as const;
+
 export const colors = {
-  primary: {
-    50: '#F3F5FF',
-    100: '#E5EAFF',
-    200: '#CFD9FF',
-    300: '#B8C6FE',
-    400: '#A3B4FE',
-    /** 브랜드 기준색. 흰 배경 대비 2.39라 글자색으로 쓰지 않는다. */
-    500: '#8FA2FF',
-    /** 600부터 흰 배경 위 글자·아이콘에 쓸 수 있다 (대비 4.5 이상). */
-    600: '#5E6ECB',
-    700: '#4A57AC',
-    800: '#39448A',
-    900: '#272F65',
-  },
+  primary,
   bg: {
     /** 화면 전체 배경 */
     screen: '#FAFAFA',
@@ -61,9 +64,9 @@ export const colors = {
     danger: '#E5484D',
     success: {
       /** 최근 공유 성공 (링) */
-      ring: '#8FA2FF',
+      ring: primary[500],
       /** 최근 공유 성공 (마커·글씨) */
-      marker: '#5E6ECB',
+      marker: primary[600],
     },
     fail: {
       /** 최근 공유 실패 (링) */
