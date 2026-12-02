@@ -6,7 +6,7 @@ UI 코드를 쓰거나 고칠 때 따르는 규칙입니다. 토큰 **값**은 [
 - 키 경로는 Figma 변수 이름과 1:1입니다. `text/secondary` → `colors.text.secondary`, `bg/screen` → `colors.bg.screen`
 
 ```ts
-import { colors, typography } from '../design-system/tokens';
+import { colors, typography } from '@design-system/tokens';
 
 const styles = StyleSheet.create({
   title: { ...typography.title3, color: colors.text.primary },
