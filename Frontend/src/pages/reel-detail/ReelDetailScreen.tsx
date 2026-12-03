@@ -50,6 +50,7 @@ import {
 } from '../../lib/saved-place-events';
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
+import {useIsGuest} from '../../lib/auth/session';
 
 type ReelDetailScreenProps = {
   reel: HistoryReel;
@@ -57,7 +58,6 @@ type ReelDetailScreenProps = {
   onReported?: (reelId: string) => void;
   /** 지정하면 '찾은 장소' 항목을 눌렀을 때 해당 장소 상세로 이동합니다. */
   onOpenPlace?: (place: Place) => void;
-  isGuest?: boolean;
 };
 
 const COLLAPSED_RATIO = 600 / 844;
@@ -228,7 +228,9 @@ type PlacesState =
   | {status: 'ready'; places: HistoryReelPlace[]};
 
 /** 공유한 게시물 하나의 상세. 원본 이미지 위에 캡션을, 아래 시트에 찾은 장소를 보여 줍니다. */
-export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest = false}: ReelDetailScreenProps) {
+export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDetailScreenProps) {
+  // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
   const analytics = useScreenAnalytics('reel_detail');
   const posthog = usePostHog();
   const insets = useSafeAreaInsets();

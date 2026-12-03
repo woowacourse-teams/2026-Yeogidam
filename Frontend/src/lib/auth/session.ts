@@ -12,7 +12,14 @@ export type Session =
   | { status: 'guest' }
   | { status: 'member'; memberId: string | null };
 
-type SessionListener = (next: Session, previous: Session) => void;
+/**
+ * 로그인 상태가 바뀔 때 부릅니다. 첫 화면 전에 끝나야 하는 준비(캐시 읽기 등)는 Promise를 돌려주면
+ * `setSession`을 기다리는 쪽이 끝날 때까지 기다립니다.
+ */
+type SessionListener = (
+  next: Session,
+  previous: Session,
+) => void | Promise<unknown>;
 
 const LOADING_SESSION: Session = { status: 'loading' };
 
@@ -41,14 +48,22 @@ export function onSessionChange(listener: SessionListener): () => void {
 }
 
 /**
- * 로그인 상태를 바꿉니다. 지금은 App의 로그인 흐름에서만 부릅니다.
- * 로그인 흐름을 이 모듈로 옮기면 외부 export를 없앱니다.
+ * 로그인 상태를 바꾸고, 구독한 모듈들의 준비 작업이 모두 끝나면 resolve합니다.
+ * 한 모듈이 실패해도 나머지는 진행합니다.
+ * 지금은 App의 로그인 흐름에서만 부릅니다. 로그인 흐름을 이 모듈로 옮기면 외부 export를 없앱니다.
  */
-export function setSession(next: Session) {
+export async function setSession(next: Session): Promise<void> {
   const previous = currentSession;
   if (isSameSession(previous, next)) return;
   currentSession = next;
-  listeners.forEach(listener => listener(next, previous));
+  const pending = [...listeners].map(listener => {
+    try {
+      return listener(next, previous);
+    } catch {
+      return undefined;
+    }
+  });
+  await Promise.allSettled(pending);
 }
 
 /**
@@ -60,7 +75,16 @@ export function resetSessionForTesting() {
 }
 
 function subscribe(onStoreChange: () => void) {
-  return onSessionChange(() => onStoreChange());
+  return onSessionChange(() => {
+    onStoreChange();
+  });
+}
+
+/** 회원 ID가 바뀌었는지(비회원 → 회원, 회원 → 다른 회원, 회원 → 비회원) 확인합니다. */
+export function isMemberChanged(next: Session, previous: Session) {
+  const nextId = next.status === 'member' ? next.memberId : null;
+  const previousId = previous.status === 'member' ? previous.memberId : null;
+  return nextId !== previousId;
 }
 
 export function useSession(): Session {

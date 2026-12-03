@@ -97,6 +97,7 @@ import {
   isAuthenticationError,
   pickSearchedPlaces,
 } from './mapSearch';
+import { useIsGuest } from '../../lib/auth/session';
 
 type MapScreenProps = {
   /** 지정하면 장소 상세의 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
@@ -105,7 +106,6 @@ type MapScreenProps = {
   /** 장소 상세가 열리면 바텀 네비게이션을 숨기도록 알립니다. */
   onPlaceDetailVisibleChange?: (isVisible: boolean) => void;
   isActive?: boolean;
-  isGuest?: boolean;
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
@@ -135,12 +135,13 @@ export function MapScreen({
   onBackGestureRegionChange,
   onPlaceDetailVisibleChange,
   isActive = true,
-  isGuest = false,
   onDeleteGuestPlaces,
   onNestedBackStateChange,
   onAuthenticationRequired,
   onShowGuestLoginPrompt,
 }: MapScreenProps) {
+  // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
   const [locationGranted, setLocationGranted] = useState(false);

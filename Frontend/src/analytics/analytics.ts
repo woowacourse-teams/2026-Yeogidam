@@ -1,6 +1,7 @@
 import {Platform} from 'react-native';
 import Config from 'react-native-config';
 import DeviceInfo from 'react-native-device-info';
+import {onSessionChange} from '../lib/auth/session';
 
 /** 모든 분석 이벤트에서 사용하는 JSON 속성 타입입니다. */
 export type AnalyticsValue =
@@ -31,6 +32,13 @@ let analyticsIsGuest: boolean | null = null;
 /** 인증 상태가 바뀔 때 호출합니다. 확인 전(null)에는 `is_guest`를 보내지 않습니다. */
 export function setAnalyticsGuestMode(isGuest: boolean | null) {
   analyticsIsGuest = isGuest;
+}
+
+/** 로그인 상태가 바뀌면 이벤트의 비회원 여부를 맞춥니다. 앱 시작 때 한 번 등록합니다. */
+export function subscribeAnalyticsToSession() {
+  return onSessionChange(next => {
+    setAnalyticsGuestMode(next.status === 'loading' ? null : next.status === 'guest');
+  });
 }
 
 /** 현재 비회원 여부. 확인 전이면 null입니다. */

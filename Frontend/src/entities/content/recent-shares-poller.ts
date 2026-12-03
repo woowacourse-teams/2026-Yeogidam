@@ -1,5 +1,6 @@
 import {AppState, type AppStateStatus} from 'react-native';
 
+import {isMemberChanged, onSessionChange} from '../../lib/auth/session';
 import {getHistoryReels} from './history-api';
 import type {HistoryCursor, HistoryReel} from './types';
 
@@ -41,6 +42,15 @@ export function clearRecentShares() {
   lastSnapshot = null;
   cacheGeneration += 1;
   inFlight = null;
+}
+
+/** 비회원이 되거나 회원이 바뀌면 이전 계정의 최근 공유를 버립니다. 앱 시작 때 한 번 등록합니다. */
+export function subscribeRecentSharesToSession() {
+  return onSessionChange((next, previous) => {
+    if (next.status === 'guest' || isMemberChanged(next, previous)) {
+      clearRecentShares();
+    }
+  });
 }
 
 function currentIntervalMs(): number | null {
