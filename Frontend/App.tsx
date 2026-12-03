@@ -1694,7 +1694,6 @@ function App() {
             savedPlacesScrollOffsetRef.current = offset;
           }}
           onRequireLogin={requestLogin}
-          onSharedResultConsumed={clearShareResult}
         />
       );
     }

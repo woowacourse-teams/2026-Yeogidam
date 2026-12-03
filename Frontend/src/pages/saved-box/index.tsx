@@ -5,6 +5,8 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
+import { clearShareResult } from '../../lib/share-intent';
+
 import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
@@ -201,7 +203,6 @@ type SavedBoxScreenProps = {
   places?: Place[];
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
-  onSharedResultConsumed?: (requestId?: string) => Promise<void>;
 };
 
 export function SavedBoxScreen({
@@ -222,7 +223,6 @@ export function SavedBoxScreen({
   // onOpenInbox,
   places: providedPlaces,
   onDeleteGuestPlaces,
-  onSharedResultConsumed,
 }: SavedBoxScreenProps) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('saved');
@@ -708,7 +708,7 @@ export function SavedBoxScreen({
               : current,
           );
           setSharedSaveState(null);
-          await onSharedResultConsumed?.(state.shareResultId);
+          await clearShareResult(state.shareResultId);
           return;
         }
 
@@ -775,11 +775,11 @@ export function SavedBoxScreen({
         // 첫 완료 응답 뒤에도 한 번 더 확인합니다. 두 번째 조회가 아직 비어
         // 있으면 실제 공유 ID가 게시물 보관함에 나타날 때까지 재시도합니다.
         if (attempt > 0 && hasLoadedPlaces && page?.reels.some(reel => reel.id === reelId)) {
-          await onSharedResultConsumed?.(requestId);
+          await clearShareResult(requestId);
           return;
         }
       }
-      if (hasLoadedPlaces && isActive) await onSharedResultConsumed?.(requestId);
+      if (hasLoadedPlaces && isActive) await clearShareResult(requestId);
     };
 
     const applySharedState = (state: ReturnType<typeof getSharedSaveState>) => {
@@ -889,7 +889,7 @@ export function SavedBoxScreen({
       isActive = false;
       unsubscribe();
     };
-  }, [isGuest, loadPostPage, loadSavedPlaces, onSharedResultConsumed, queueCompletedRefresh]);
+  }, [isGuest, loadPostPage, loadSavedPlaces, queueCompletedRefresh]);
 
   const openDialog = () => {
     if (isGuest) {

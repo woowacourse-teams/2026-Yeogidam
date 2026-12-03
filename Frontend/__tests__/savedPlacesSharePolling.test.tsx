@@ -15,11 +15,16 @@ import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {SavedBoxScreen} from '../src/pages/saved-box';
 import {showAlert} from '../src/lib/app-alert';
+import {clearShareResult} from '../src/lib/share-intent';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import {announce, focusAccessibility} from '../src/lib/accessibility';
 import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
+jest.mock('../src/lib/share-intent', () => ({
+  ...jest.requireActual('../src/lib/share-intent'),
+  clearShareResult: jest.fn(() => Promise.resolve()),
+}));
 jest.mock(
   '../src/assets/icons/place-detail/instagram-outline.svg',
   () => 'InstagramIcon',
@@ -136,14 +141,12 @@ afterEach(() => {
 });
 
 test('인스타그램 공유가 완료되면 보관함이 열려 있어도 게시물 목록을 바로 다시 읽는다', async () => {
-  const onSharedResultConsumed = jest.fn();
+  const onSharedResultConsumed = jest.mocked(clearShareResult);
+  onSharedResultConsumed.mockClear();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen
-        onOpenDetail={jest.fn()}
-        onSharedResultConsumed={onSharedResultConsumed}
-      />,
+      <SavedBoxScreen onOpenDetail={jest.fn()} />,
     );
   });
   const initialPostRequests = jest.mocked(getSavedMedia).mock.calls.length;
@@ -179,11 +182,12 @@ test('인스타그램 공유가 완료되면 보관함이 열려 있어도 게�
 });
 
 test('인스타그램 공유의 게시물 반영이 두 번의 조회보다 늦어도 자동으로 갱신한다', async () => {
-  const onSharedResultConsumed = jest.fn();
+  const onSharedResultConsumed = jest.mocked(clearShareResult);
+  onSharedResultConsumed.mockClear();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} onSharedResultConsumed={onSharedResultConsumed} />,
+      <SavedBoxScreen onOpenDetail={jest.fn()} />,
     );
   });
   jest.mocked(getSavedMedia)
