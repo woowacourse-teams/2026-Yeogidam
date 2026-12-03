@@ -1,25 +1,14 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Svg, {Circle} from 'react-native-svg';
-import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
-
-import {Text} from '@design-system/Text';
-import {colors} from '@design-system/tokens';
-import {getHistoryReelPlaceCount} from '../../../entities/content/history-api';
-import type {HistoryReel} from '../../../entities/content/types';
-import {focusAccessibility} from '../../../lib/accessibility';
-import {getRecentShareAccessibilityLabel} from '../shareStatusMessages';
-import {getPlaceholderGradient, LIBRARY_GUTTER} from './libraryTheme';
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
+import StoryRing from '../../../components/StoryRing';
+import { getHistoryReelPlaceCount } from '../../../entities/content/history-api';
+import type { HistoryReel } from '../../../entities/content/types';
+import { focusAccessibility } from '../../../lib/accessibility';
+import { getRecentShareAccessibilityLabel } from '../shareStatusMessages';
+import { LIBRARY_GUTTER } from './libraryTheme';
 
 type SavedPlacesRecentSharesProps = {
   reels: HistoryReel[];
@@ -31,7 +20,7 @@ type SavedPlacesRecentSharesProps = {
    * 링크를 저장하고 입력창이 닫히면 방금 추가한 공유로 스크린 리더 포커스를 옮깁니다.
    * 같은 공유를 다시 저장해도 옮기도록 요청마다 `requestId`를 바꿉니다.
    */
-  focusRequest?: {reelId: string; requestId: number} | null;
+  focusRequest?: { reelId: string; requestId: number } | null;
 };
 
 // 입력창이 사라진 뒤에 포커스를 옮겨야 무시되지 않습니다. iOS는 입력창이 다 닫힌(onDismiss) 뒤에
@@ -43,21 +32,11 @@ const FOCUS_AFTER_DIALOG_CLOSE_DELAY_MS = Platform.OS === 'ios' ? 300 : 500;
 const MAX_RECENT_REELS = 4;
 const RING_SIZE = 56;
 const RING_WIDTH = 2;
-const RING_GAP = 3;
-const THUMBNAIL_SIZE = RING_SIZE - RING_WIDTH * 2 - RING_GAP * 2;
 const ITEM_WIDTH = 64;
 
 const RING_COLORS = {
-  track: colors.primary[100],
-  progress: colors.status.success.ring,
-  pendingFill: colors.bg.toggle,
-  done: colors.status.success.ring,
-  doneMarker: colors.status.success.marker,
-  failed: colors.status.fail.ring,
   add: colors.border.strong,
   addIcon: colors.primary[600],
-  labelProcessing: colors.primary[600],
-  labelDone: colors.status.success.marker,
 } as const;
 
 type StoryStatus = 'processing' | 'pending' | 'done' | 'failed';
@@ -104,7 +83,7 @@ function useExtractedPlaceCounts(reels: HistoryReel[]) {
           try {
             const count = await getHistoryReelPlaceCount(reel.id);
             if (isMountedRef.current) {
-              setCounts(current => ({...current, [reel.id]: count}));
+              setCounts(current => ({ ...current, [reel.id]: count }));
             }
           } catch {
             // 개수를 못 읽어도 "완료"로 충분히 알 수 있습니다.
@@ -129,135 +108,6 @@ function getStoryLabel(status: StoryStatus) {
   }
 }
 
-function StoryThumbnail({reel, index}: {reel: HistoryReel; index: number}) {
-  const source = reel.local_thumbnail_source
-    ? reel.local_thumbnail_source
-    : reel.instagram_thumbnail_url
-      ? {uri: reel.instagram_thumbnail_url}
-      : null;
-
-  return source ? (
-    <Image source={source} style={styles.thumbnail} />
-  ) : (
-    <LinearGradient
-      colors={getPlaceholderGradient(index)}
-      end={{x: 1, y: 1}}
-      start={{x: 0, y: 0}}
-      style={styles.thumbnail}
-    />
-  );
-}
-
-const PROGRESS_RADIUS = (RING_SIZE - RING_WIDTH) / 2;
-const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
-
-/** 분석 중인 공유의 링: 연한 바탕 링 위로 호가 한 바퀴씩 돕니다. */
-function ProgressRing() {
-  const rotation = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const animation = Animated.loop(
-      Animated.timing(rotation, {
-        toValue: 1,
-        duration: 1400,
-        easing: Easing.linear,
-        isInteraction: false,
-        useNativeDriver: true,
-      }),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [rotation]);
-
-  const rotate = rotation.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-  const center = RING_SIZE / 2;
-
-  return (
-    <View pointerEvents="none" style={styles.progressWrap}>
-      <Svg height={RING_SIZE} width={RING_SIZE}>
-        <Circle
-          cx={center}
-          cy={center}
-          fill="none"
-          r={PROGRESS_RADIUS}
-          stroke={RING_COLORS.track}
-          strokeWidth={RING_WIDTH}
-        />
-      </Svg>
-      <Animated.View style={[styles.progressArc, {transform: [{rotate}]}]}>
-        <Svg height={RING_SIZE} width={RING_SIZE}>
-          <Circle
-            cx={center}
-            cy={center}
-            fill="none"
-            originX={center}
-            originY={center}
-            r={PROGRESS_RADIUS}
-            rotation={-90}
-            stroke={RING_COLORS.progress}
-            strokeDasharray={`${PROGRESS_CIRCUMFERENCE * 0.28} ${PROGRESS_CIRCUMFERENCE}`}
-            strokeLinecap="round"
-            strokeWidth={RING_WIDTH}
-          />
-        </Svg>
-      </Animated.View>
-    </View>
-  );
-}
-
-function StoryRing({
-  status,
-  reel,
-  index,
-  extractedCount,
-}: {
-  status: StoryStatus;
-  reel: HistoryReel;
-  index: number;
-  extractedCount?: number;
-}) {
-  if (status === 'pending') {
-    return (
-      <View style={[styles.ring, styles.pendingRing]}>
-        <View style={styles.pendingFill} />
-      </View>
-    );
-  }
-
-  if (status === 'processing') {
-    return (
-      <View style={styles.ringBox}>
-        <ProgressRing />
-        <View style={styles.thumbnailHolder}>
-          <StoryThumbnail index={index} reel={reel} />
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View
-      style={[
-        styles.ring,
-        {borderColor: status === 'done' ? RING_COLORS.done : RING_COLORS.failed},
-      ]}>
-      <View style={styles.thumbnailHolder}>
-        <StoryThumbnail index={index} reel={reel} />
-      </View>
-      {status === 'done' && extractedCount !== undefined ? (
-        <View style={styles.countMarker}>
-          <Text variant="caption2" color={colors.text.inverse}>
-            {extractedCount}
-          </Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 export function SavedPlacesRecentShares({
   reels,
   onPressAdd,
@@ -273,7 +123,7 @@ export function SavedPlacesRecentShares({
     if (!focusRequest) return;
     // 포커스가 가면 썸네일 label("최근 공유, 장소 찾는 중")을 읽어 진행 상태를 알 수 있어요.
     return focusAccessibility(
-      {current: itemRefs.current.get(focusRequest.reelId) ?? null},
+      { current: itemRefs.current.get(focusRequest.reelId) ?? null },
       FOCUS_AFTER_DIALOG_CLOSE_DELAY_MS,
     );
   }, [focusRequest]);
@@ -293,15 +143,16 @@ export function SavedPlacesRecentShares({
         <View
           accessible
           accessibilityActions={[
-            {name: 'addLink', label: '링크 추가'},
-            {name: 'viewAll', label: '전체보기'},
+            { name: 'addLink', label: '링크 추가' },
+            { name: 'viewAll', label: '전체보기' },
           ]}
           accessibilityLabel="최근 공유"
           accessibilityRole="header"
           onAccessibilityAction={event => {
             if (event.nativeEvent.actionName === 'addLink') onPressAdd();
             if (event.nativeEvent.actionName === 'viewAll') onPressViewAll();
-          }}>
+          }}
+        >
           <Text variant="headline">최근 공유</Text>
         </View>
         <Pressable
@@ -309,7 +160,8 @@ export function SavedPlacesRecentShares({
           accessibilityRole="button"
           hitSlop={8}
           onPress={onPressViewAll}
-          style={({pressed}) => [styles.viewAll, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.viewAll, pressed && styles.pressed]}
+        >
           <Text variant="label" color={colors.text.tertiary}>
             전체보기
           </Text>
@@ -320,10 +172,8 @@ export function SavedPlacesRecentShares({
           />
         </Pressable>
       </View>
-      <ScrollView
-        contentContainerStyle={styles.row}
-        horizontal
-        showsHorizontalScrollIndicator={false}>
+
+      <View style={styles.row}>
         {visibleReels.map((reel, index) => {
           const status = toStoryStatus(reel.processing_status);
           const extractedCount = counts[reel.id];
@@ -342,29 +192,15 @@ export function SavedPlacesRecentShares({
               )}
               accessibilityRole="button"
               onPress={() => onPressReel?.(reel)}
-              style={({pressed}) => [styles.item, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            >
               <StoryRing
                 index={index}
                 reel={reel}
                 extractedCount={extractedCount}
                 status={status}
+                label={label}
               />
-              <Text
-                numberOfLines={1}
-                variant={
-                  status === 'processing' || status === 'done'
-                    ? 'caption1Strong'
-                    : 'caption1'
-                }
-                color={
-                  status === 'processing'
-                    ? RING_COLORS.labelProcessing
-                    : status === 'done'
-                    ? RING_COLORS.labelDone
-                    : colors.text.tertiary
-                }>
-                {label}
-              </Text>
             </Pressable>
           );
         })}
@@ -372,18 +208,20 @@ export function SavedPlacesRecentShares({
           accessibilityLabel="링크 추가"
           accessibilityRole="button"
           onPress={onPressAdd}
-          style={({pressed}) => [styles.item, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+        >
           <View style={[styles.ring, styles.addRing]}>
             <MaterialIcons color={RING_COLORS.addIcon} name="add" size={26} />
           </View>
           <Text
             numberOfLines={1}
             variant="caption1"
-            color={colors.text.tertiary}>
+            color={colors.text.tertiary}
+          >
             링크 추가
           </Text>
         </Pressable>
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -403,19 +241,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   row: {
+    flexDirection: 'row',
     gap: 6,
     paddingHorizontal: LIBRARY_GUTTER,
   },
   item: {
-    width: ITEM_WIDTH,
+    // 좁은 화면에서도 다섯 칸이 한 줄에 들어가도록 최대 너비까지만 쓰고 모자라면 줄어듭니다.
+    flex: 1,
+    maxWidth: ITEM_WIDTH,
     alignItems: 'center',
     gap: 8,
-  },
-  ringBox: {
-    width: RING_SIZE,
-    height: RING_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   ring: {
     width: RING_SIZE,
@@ -425,61 +260,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  thumbnailHolder: {
-    width: THUMBNAIL_SIZE,
-    height: THUMBNAIL_SIZE,
-    borderRadius: THUMBNAIL_SIZE / 2,
-    overflow: 'hidden',
-  },
-  thumbnail: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  progressWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: RING_SIZE,
-    height: RING_SIZE,
-  },
-  progressArc: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: RING_SIZE,
-    height: RING_SIZE,
-  },
-  pendingRing: {
-    borderStyle: 'dashed',
-    borderColor: RING_COLORS.track,
-  },
-  pendingFill: {
-    width: THUMBNAIL_SIZE,
-    height: THUMBNAIL_SIZE,
-    borderRadius: THUMBNAIL_SIZE / 2,
-    backgroundColor: RING_COLORS.pendingFill,
-  },
   addRing: {
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: RING_COLORS.add,
     backgroundColor: colors.bg.screen,
-  },
-  // 완료된 공유에서 저장된 장소 수를 보여 주는 숫자 마커입니다.
-  countMarker: {
-    position: 'absolute',
-    right: -8,
-    bottom: -4,
-    minWidth: 24,
-    height: 22,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: colors.bg.screen,
-    backgroundColor: RING_COLORS.doneMarker,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.72,
