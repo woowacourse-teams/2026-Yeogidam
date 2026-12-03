@@ -1,5 +1,8 @@
 import React from 'react';
-import {Image, StyleSheet, Text, View} from 'react-native';
+import {Image, StyleSheet, View} from 'react-native';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 export type SavedPlacesEmptyResultVariant = 'search' | 'category' | 'empty';
 
@@ -41,8 +44,15 @@ export function SavedPlacesEmptyResult({
   return (
     <View style={styles.content}>
       <Image source={source} style={[styles.image, size]} />
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{description}</Text>
+      <Text variant="body1Strong" style={styles.title}>
+        {title}
+      </Text>
+      <Text
+        variant="body2"
+        color={colors.text.secondary}
+        style={styles.description}>
+        {description}
+      </Text>
     </View>
   );
 }
@@ -59,17 +69,11 @@ const styles = StyleSheet.create({
   image: {
     marginBottom: 18,
   },
-  // 탭 안의 안내라 화면 전체 빈 상태(20, 800)보다 작고 얇게 둡니다.
+  // 탭 안의 안내라 화면 전체 빈 상태(title3)보다 작은 body1Strong을 씁니다.
   title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1a1a2e',
     textAlign: 'center',
   },
   description: {
-    fontSize: 13,
-    color: '#8e8e93',
-    lineHeight: 20,
     textAlign: 'center',
     marginTop: 4,
   },

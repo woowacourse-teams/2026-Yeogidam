@@ -9,7 +9,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -17,6 +16,8 @@ import { MaterialIcons } from '@react-native-vector-icons/material-icons/static'
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@design-system/Text';
+import { colors, fontWeight } from '@design-system/tokens';
 import { subscribeRecentShares } from '../entities/content/recent-shares-poller';
 import { getHistoryReelPlaceCount } from '../entities/content/history-api';
 import { reportExtractionResults } from '../analytics/extractionCompletion';
@@ -52,13 +53,9 @@ export function SystemNavigationGradient() {
   return (
     <LinearGradient
       pointerEvents="none"
-      colors={[
-        'rgba(31, 34, 56, 0.08)',
-        'rgba(31, 34, 56, 0.24)',
-        'rgba(31, 34, 56, 0.42)',
-      ]}
+      colors={['transparent', colors.overlay.dim]}
       end={{ x: 0.5, y: 1 }}
-      locations={[0, 0.52, 1]}
+      locations={[0, 1]}
       start={{ x: 0.5, y: 0 }}
       style={[styles.systemNavigationGradient, { height: bottom }]}
     />
@@ -75,8 +72,8 @@ export const bottomNavigationBarContainerStyle: ViewStyle = {
   paddingHorizontal: 10,
   paddingVertical: 8,
   borderRadius: 999,
-  backgroundColor: '#ffffff',
-  shadowColor: '#000000',
+  backgroundColor: colors.bg.screen,
+  shadowColor: colors.text.primary,
   shadowOpacity: 0.09,
   shadowOffset: {
     width: 0,
@@ -193,7 +190,7 @@ export function BottomNavigationBar({
                 <Svg height={24} viewBox="0 0 24 24" width={24}>
                   <Path
                     d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0-6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm0 7c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4zm6 5H6v-.99c.2-.72 3.3-2.01 6-2.01s5.8 1.29 6 2v1z"
-                    fill="#666b79"
+                    fill={colors.text.secondary}
                   />
                 </Svg>
               ) : navigation.id === 'map' && active !== navigation.id ? (
@@ -201,7 +198,7 @@ export function BottomNavigationBar({
                   <Path
                     d="M3.5 5 9 3.2l6 1.9 5.5-1.8v15.4L15 20.8l-6-1.9-5.5 1.8V5ZM9 3.2v15.7m6-13.8v15.7"
                     fill="none"
-                    stroke="#666b79"
+                    stroke={colors.text.secondary}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth={2.2}
@@ -211,23 +208,26 @@ export function BottomNavigationBar({
                 <Svg height={24} viewBox="0 0 24 24" width={24}>
                   <Path
                     d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z"
-                    fill="#666b79"
-                    stroke="#666b79"
+                    fill={colors.text.secondary}
+                    stroke={colors.text.secondary}
                     strokeWidth={0.3}
                   />
                 </Svg>
               ) : (
                 <MaterialIcons
-                  color={active === navigation.id ? '#1f2238' : '#666b79'}
+                  color={active === navigation.id ? colors.text.primary : colors.text.secondary}
                   name={navigation.icon}
                   size={active === navigation.id ? 24 : 23}
                 />
               )}
               <Text
-                style={[
-                  styles.navigationText,
-                  active === navigation.id && styles.activeText,
-                ]}
+                variant="caption2"
+                color={
+                  active === navigation.id
+                    ? colors.text.primary
+                    : colors.text.secondary
+                }
+                style={active === navigation.id && styles.activeText}
               >
                 {navigation.label}
               </Text>
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     zIndex: 20,
     elevation: 20,
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   navigationItems: {
     height: BOTTOM_NAVIGATION_BAR_HEIGHT,
@@ -258,8 +258,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderTopWidth: StyleSheet.hairlineWidth * 1.5,
-    borderTopColor: '#d9dbe0',
-    backgroundColor: '#ffffff',
+    borderTopColor: colors.border.strong,
+    backgroundColor: colors.bg.screen,
   },
   systemNavigationGradient: {
     position: 'absolute',
@@ -282,12 +282,8 @@ const styles = StyleSheet.create({
   pressedNavigation: {
     opacity: 0.82,
   },
-  navigationText: {
-    fontSize: 10,
-    color: '#666b79',
-  },
+  // 선택된 탭만 굵게 보여 줍니다.
   activeText: {
-    color: '#1f2238',
-    fontWeight: '800',
+    fontWeight: fontWeight.bold,
   },
 });

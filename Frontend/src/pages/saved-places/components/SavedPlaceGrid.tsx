@@ -1,10 +1,12 @@
 import React, {useRef} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 
 import {PlaceListRow} from '../../../components/place/PlaceListRow';
 import {getMiddleCategory} from '../../../entities/place/category';
 import type {Place} from '../../../entities/place/types';
 import {LIBRARY_GUTTER} from './libraryTheme';
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 type SavedPlaceGridProps = {
   isEditing?: boolean;
@@ -86,7 +88,7 @@ export function SavedPlaceGrid({
                     selected && styles.selectionIndicatorSelected,
                   ]}>
                   {selected ? (
-                    <Text style={styles.selectionCheck}>✓</Text>
+                    <Text variant="body1Strong" color={colors.text.inverse}>✓</Text>
                   ) : null}
                 </View>
               ) : null
@@ -111,19 +113,13 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#ffffff',
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    borderColor: colors.bg.screen,
+    backgroundColor: colors.overlay.dim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectionIndicatorSelected: {
-    borderColor: '#7186ed',
-    backgroundColor: '#7186ed',
-  },
-  selectionCheck: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '900',
-    lineHeight: 18,
+    borderColor: colors.primary[600],
+    backgroundColor: colors.primary[600],
   },
 });

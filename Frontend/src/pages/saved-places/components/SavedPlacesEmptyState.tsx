@@ -1,5 +1,8 @@
 import React, {useState} from 'react';
-import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Image, Pressable, StyleSheet, View} from 'react-native';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {SavedPlacesGuideNotice} from './SavedPlacesGuideNotice';
 
 type SavedPlacesEmptyStateProps = {
@@ -28,7 +31,7 @@ export function SavedPlacesEmptyState({
         source={require('../../../assets/illustrations/dami-empty-box-small-cropped.png')}
         style={styles.image}
       />
-      <Text style={styles.title}>아직 저장된 장소가 없어요</Text>
+      <Text variant="title3">아직 저장된 장소가 없어요</Text>
       <Text
         testID="saved-places-empty-description"
         onLayout={
@@ -36,6 +39,8 @@ export function SavedPlacesEmptyState({
             ? undefined
             : event => positionGuideAfter(event, 24)
         }
+        variant="body2"
+        color={colors.text.secondary}
         style={styles.description}>
         {isGuest ? (
           <>
@@ -59,7 +64,9 @@ export function SavedPlacesEmptyState({
             styles.loginButton,
             pressed && styles.loginButtonPressed,
           ]}>
-          <Text style={styles.loginButtonText}>로그인하기</Text>
+          <Text variant="body1Strong">
+            로그인하기
+          </Text>
         </Pressable>
       ) : null}
       {guideTopOffset !== null && onOpenGuide ? (
@@ -88,15 +95,7 @@ const styles = StyleSheet.create({
     transform: [{translateX: -16}],
     marginBottom: 24,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
   description: {
-    fontSize: 14,
-    color: '#8e8e93',
-    lineHeight: 22.4,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -104,17 +103,12 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#1F2238',
+    backgroundColor: colors.primary[300],
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 24,
   },
   loginButtonPressed: {
     opacity: 0.82,
-  },
-  loginButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '700',
   },
 });

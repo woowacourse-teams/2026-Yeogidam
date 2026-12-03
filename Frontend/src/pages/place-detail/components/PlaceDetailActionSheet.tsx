@@ -1,6 +1,8 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {AppModal} from '../../../components/AppModal';
 import type {SavedPlacesApiError} from '../../../entities/info/types';
 
@@ -44,8 +46,8 @@ export function PlaceDetailActionSheet({
                 styles.deleteButton,
                 pressed && styles.deleteButtonPressed,
               ]}>
-              <MaterialIcons color="#000000" name="folder-open" size={21} />
-              <Text style={styles.deleteButtonText}>{editFoldersLabel}</Text>
+              <MaterialIcons color={colors.text.primary} name="folder-open" size={21} />
+              <Text variant="body1Strong">{editFoldersLabel}</Text>
             </Pressable>
           ) : null}
           <Pressable
@@ -58,17 +60,22 @@ export function PlaceDetailActionSheet({
               isDeleting && styles.deleteButtonDisabled,
               pressed && styles.deleteButtonPressed,
             ]}>
-            <MaterialIcons color="#7186ed" name="bookmark" size={21} />
-            <Text style={styles.deleteButtonText}>
+            <MaterialIcons color={colors.primary[600]} name="bookmark" size={21} />
+            <Text variant="body1Strong">
               {isDeleting ? '해제 중...' : '북마크 해제'}
             </Text>
           </Pressable>
           {deleteError ? (
             <View style={styles.errorArea}>
-              <Text style={styles.errorText}>{deleteError.message}</Text>
+              <Text
+                variant="body2"
+                color={colors.status.danger}
+                style={styles.errorText}>
+                {deleteError.message}
+              </Text>
               {deleteError.retryable ? (
                 <Pressable onPress={onDelete}>
-                  <Text style={styles.retryText}>재시도</Text>
+                  <Text variant="label">재시도</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -83,12 +90,12 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.32)',
+    backgroundColor: colors.overlay.dim,
   },
   sheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 34,
@@ -98,19 +105,20 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#d9d9df',
+    backgroundColor: colors.border.strong,
   },
   deleteButton: {
     height: 54,
     marginTop: 20,
     borderRadius: 16,
+    // 보조 버튼: 흰 바탕 + primary 300 테두리
     borderWidth: 1,
-    borderColor: '#d9d9df',
+    borderColor: colors.primary[300],
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 8,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     paddingHorizontal: 18,
   },
   deleteButtonPressed: {
@@ -118,11 +126,6 @@ const styles = StyleSheet.create({
   },
   deleteButtonDisabled: {
     opacity: 0.5,
-  },
-  deleteButtonText: {
-    color: '#000000',
-    fontSize: 16,
-    fontWeight: '800',
   },
   errorArea: {
     marginTop: 12,
@@ -133,13 +136,5 @@ const styles = StyleSheet.create({
   },
   errorText: {
     flex: 1,
-    color: '#b42318',
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  retryText: {
-    color: '#1f2238',
-    fontSize: 13,
-    fontWeight: '800',
   },
 });

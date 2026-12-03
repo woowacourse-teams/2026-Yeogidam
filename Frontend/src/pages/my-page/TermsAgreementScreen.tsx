@@ -1,5 +1,8 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 
 import { useScreenAnalytics } from '../../analytics/uiEvents';
 import {
@@ -92,7 +95,11 @@ function buildTermsDocument(
 const TERMS_DOCUMENT = buildTermsDocument(TERMS_DOCUMENT_BLOCKS);
 
 function Paragraph({ text }: { text: string }) {
-  return <Text style={styles.bodyText}>{text}</Text>;
+  return (
+    <Text variant="body2" color={colors.text.secondary}>
+      {text}
+    </Text>
+  );
 }
 
 function ListBlock({
@@ -103,8 +110,20 @@ function ListBlock({
     <View style={styles.list}>
       {items.map((item, index) => (
         <View key={`${index}-${item}`} style={styles.listRow}>
-          <Text style={styles.listMark}>{ordered ? `${index + 1}.` : '•'}</Text>
-          <Text style={styles.listText}>{item}</Text>
+          <Text
+            variant="body2Strong"
+            color={colors.primary[600]}
+            style={styles.listMark}
+          >
+            {ordered ? `${index + 1}.` : '•'}
+          </Text>
+          <Text
+            variant="body2"
+            color={colors.text.secondary}
+            style={styles.listText}
+          >
+            {item}
+          </Text>
         </View>
       ))}
     </View>
@@ -121,8 +140,10 @@ function TableBlock({
         <View key={`${rowIndex}-${row.join('-')}`} style={styles.tableRow}>
           {headers.map((header, columnIndex) => (
             <View key={header} style={styles.tableField}>
-              <Text style={styles.tableLabel}>{header}</Text>
-              <Text style={styles.tableValue}>{row[columnIndex] ?? '-'}</Text>
+              <Text variant="caption1Strong" color={colors.text.tertiary}>
+                {header}
+              </Text>
+              <Text variant="body2">{row[columnIndex] ?? '-'}</Text>
             </View>
           ))}
         </View>
@@ -166,21 +187,21 @@ export function TermsAgreementScreen({ onBack }: TermsAgreementScreenProps) {
             onBack();
           }}
           style={styles.headerAction}>
-          <Text style={styles.back}>‹</Text>
+          <Text variant="title1">‹</Text>
         </Pressable>
-        <Text style={styles.title}>약관 동의</Text>
+        <Text variant="title2">약관 동의</Text>
         <View style={styles.headerAction} />
       </View>
 
       <ScrollView bounces={false} contentContainerStyle={styles.content}>
         <View style={styles.introCard}>
-          <Text style={styles.introTitle}>{TERMS_DOCUMENT.title}</Text>
+          <Text variant="title2">{TERMS_DOCUMENT.title}</Text>
           <ContentList blocks={TERMS_DOCUMENT.introduction} />
         </View>
 
         {TERMS_DOCUMENT.sections.map(section => (
           <View key={section.title} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Text variant="title3">{section.title}</Text>
 
             {section.blocks.length > 0 ? (
               <View style={styles.sectionBody}>
@@ -191,7 +212,7 @@ export function TermsAgreementScreen({ onBack }: TermsAgreementScreenProps) {
             <View style={styles.cardList}>
               {section.subsections.map(subsection => (
                 <View key={subsection.title} style={styles.card}>
-                  <Text style={styles.cardTitle}>{subsection.title}</Text>
+                  <Text variant="headline">{subsection.title}</Text>
                   <ContentList blocks={subsection.blocks} />
                 </View>
               ))}
@@ -206,7 +227,7 @@ export function TermsAgreementScreen({ onBack }: TermsAgreementScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   header: {
     height: 72,
@@ -220,16 +241,6 @@ const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
   },
-  back: {
-    fontSize: 38,
-    lineHeight: 38,
-    color: '#1a1a2e',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
   content: {
     paddingHorizontal: 20,
     paddingBottom: 36,
@@ -237,30 +248,18 @@ const styles = StyleSheet.create({
   },
   introCard: {
     borderRadius: 24,
-    backgroundColor: '#f6f7ff',
+    backgroundColor: colors.bg.highlight,
     padding: 22,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#e0e5ff',
-  },
-  introTitle: {
-    fontSize: 22,
-    lineHeight: 30,
-    fontWeight: '800',
-    color: '#1a1a2e',
+    borderColor: colors.primary[100],
   },
   section: {
     gap: 14,
   },
-  sectionTitle: {
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
   sectionBody: {
     borderRadius: 20,
-    backgroundColor: '#f8f9fd',
+    backgroundColor: colors.bg.highlight,
     padding: 18,
     gap: 12,
   },
@@ -269,22 +268,11 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 20,
-    backgroundColor: '#fbfbfd',
+    backgroundColor: colors.bg.screen,
     padding: 18,
     gap: 12,
     borderWidth: 1,
-    borderColor: '#eceef5',
-  },
-  cardTitle: {
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
-  bodyText: {
-    fontSize: 14,
-    lineHeight: 22,
-    color: '#4c5568',
+    borderColor: colors.border.default,
   },
   list: {
     gap: 7,
@@ -296,16 +284,9 @@ const styles = StyleSheet.create({
   },
   listMark: {
     minWidth: 18,
-    fontSize: 14,
-    lineHeight: 22,
-    fontWeight: '700',
-    color: '#5368c4',
   },
   listText: {
     flex: 1,
-    fontSize: 14,
-    lineHeight: 22,
-    color: '#4c5568',
   },
   table: {
     gap: 10,
@@ -314,22 +295,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     gap: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     borderWidth: 1,
-    borderColor: '#e7eaf4',
+    borderColor: colors.border.default,
   },
   tableField: {
     gap: 3,
-  },
-  tableLabel: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '700',
-    color: '#7c8498',
-  },
-  tableValue: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#1a1a2e',
   },
 });

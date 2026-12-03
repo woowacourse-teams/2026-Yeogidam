@@ -14,7 +14,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
+  type Text as RNText,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -23,6 +23,8 @@ import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {usePostHog} from 'posthog-react-native';
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {trackActionFinished, useScreenAnalytics} from '../../analytics/uiEvents';
 import {getHistoryReelDetail, reportHistoryReel} from '../../entities/content/history-api';
 import {saveMediaPlace} from '../../entities/content/saved-media-api';
@@ -62,7 +64,7 @@ const COLLAPSED_RATIO = 600 / 844;
 const EXPANDED_RATIO = 250 / 844;
 const SHEET_RADIUS = 28;
 const COLLAPSED_CAPTION_LINES = 2;
-const CAPTION_SCRIM_COLOR = 'rgba(13, 13, 31, 0.72)';
+const CAPTION_SCRIM_COLOR = colors.overlay.dim;
 const CAPTION_SHADE_SOLID_START = 0.6;
 const CAPTION_TRANSITION_DURATION_MS = 200;
 const BACKDROP_BLUR_RADIUS = 24;
@@ -258,8 +260,8 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
     : null;
   const sharedDate = formatSharedDate(reel.created_at);
   const screenReaderEnabled = useScreenReaderEnabled();
-  const collapsedCaptionRef = useRef<Text>(null);
-  const fullCaptionRef = useRef<Text>(null);
+  const collapsedCaptionRef = useRef<RNText>(null);
+  const fullCaptionRef = useRef<RNText>(null);
   const [sheetHeaderHeight, setSheetHeaderHeight] = useState(0);
   const thumbnail = reel.local_thumbnail_source
     ? reel.local_thumbnail_source
@@ -606,7 +608,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
           </>
         ) : (
           <LinearGradient
-            colors={['#b9c2ff', '#e6e9ff']}
+            colors={[colors.primary[300], colors.primary[100]]}
             end={{x: 1, y: 1}}
             start={{x: 0, y: 0}}
             style={styles.backdrop}
@@ -615,7 +617,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
         <LinearGradient
           // 접힌 캡션이 시작되는 높이부터 펼친 캡션의 배경과 같은 어둡기로 이어 글씨가 잘 보이게 하고,
           // 시트의 둥근 모서리 뒤로 밝은 원본 이미지가 비치지 않도록 시트 윗선 아래까지 덮습니다.
-          colors={['rgba(0, 0, 0, 0)', CAPTION_SCRIM_COLOR, CAPTION_SCRIM_COLOR]}
+          colors={['transparent', CAPTION_SCRIM_COLOR, CAPTION_SCRIM_COLOR]}
           locations={[0, CAPTION_SHADE_SOLID_START, 1]}
           pointerEvents="none"
           style={[
@@ -641,6 +643,8 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
           {author ? (
             <Text
               accessibilityLabel={authorAccessibilityLabel ?? undefined}
+              variant="caption1"
+              color={colors.text.inverse}
               style={styles.author}>
               {author}
             </Text>
@@ -661,14 +665,16 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                     ),
                   )
                 }
-                style={[styles.caption, styles.captionMeasure]}>
+                variant="body1"
+                color={colors.text.inverse}
+                style={styles.captionMeasure}>
                 {caption}
               </Text>
               <Text
                 ref={collapsedCaptionRef}
                 accessibilityLabel={`캡션, ${captionPreview ?? caption}`}
                 numberOfLines={COLLAPSED_CAPTION_LINES}
-                style={styles.caption}>
+                color={colors.text.inverse}>
                 {captionPreview !== null
                   ? `${captionPreview}${CAPTION_ELLIPSIS}`
                   : caption}
@@ -725,12 +731,14 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                 ]
                   .filter(Boolean)
                   .join(', ')}
+                variant="caption1"
+                color={colors.text.inverse}
                 style={styles.captionMeta}>
                 {[author, sharedDate ? `${sharedDate} 공유` : null]
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
-              <Text ref={fullCaptionRef} style={styles.caption}>
+              <Text ref={fullCaptionRef} color={colors.text.inverse}>
                 {caption}
               </Text>
             </ScrollView>
@@ -744,7 +752,12 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                 styles.foldButton,
                 {bottom: windowHeight - collapsedTop + 8},
               ]}>
-              <Text style={styles.moreText}>접기</Text>
+              <Text
+                variant="body2Strong"
+                color={colors.text.inverse}
+                style={styles.moreText}>
+                접기
+              </Text>
             </Pressable>
           </Animated.View>
         ) : null}
@@ -758,7 +771,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
               onBack();
             }}
             style={styles.backButton}>
-            <MaterialIcons color="#1a1a2e" name="chevron-left" size={28} />
+            <MaterialIcons color={colors.text.primary} name="chevron-left" size={28} />
           </Pressable>
           <View style={styles.topBarActions}>
             {reel.instagram_url ? (
@@ -771,8 +784,8 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                   source={require('../../assets/icons/instagram-logo.png')}
                   style={styles.originalIcon}
                 />
-                <Text style={styles.originalText}>원본</Text>
-                <MaterialIcons color="#1a1a2e" name="north-east" size={13} />
+                <Text variant="label">원본</Text>
+                <MaterialIcons color={colors.text.primary} name="north-east" size={13} />
               </Pressable>
             ) : null}
           </View>
@@ -807,9 +820,11 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
             style={styles.sheetDragArea}>
             <View style={styles.handle} />
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>찾은 장소</Text>
+              <Text variant="body1Strong">찾은 장소</Text>
               {placesState.status === 'ready' ? (
-                <Text style={styles.sheetCount}>{placesCount}</Text>
+                <Text variant="body1Strong" color={colors.primary[600]}>
+                  {placesCount}
+                </Text>
               ) : null}
             </View>
           </Pressable>
@@ -828,11 +843,20 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                 : undefined
             }>
             {placesState.status === 'loading' ? (
-              <Text style={styles.stateText}>장소를 불러오고 있어요.</Text>
+              <Text
+                variant="body2"
+                color={colors.text.tertiary}
+                style={styles.stateText}>장소를 불러오고 있어요.</Text>
             ) : placesState.status === 'error' ? (
-              <Text style={styles.stateText}>장소를 불러오지 못했어요.</Text>
+              <Text
+                variant="body2"
+                color={colors.text.tertiary}
+                style={styles.stateText}>장소를 불러오지 못했어요.</Text>
             ) : placesState.places.length === 0 ? (
-              <Text style={styles.stateText}>
+              <Text
+                variant="body2"
+                color={colors.text.tertiary}
+                style={styles.stateText}>
                 {reel.processing_status === 'COMPLETED'
                   ? '찾은 장소가 없어요.'
                   : reel.processing_status === 'FAILED'
@@ -876,7 +900,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                           }}
                           style={styles.savePlaceButton}>
                           <MaterialIcons
-                            color={item.savedPlaceId ? '#7186ed' : '#8b8e99'}
+                            color={item.savedPlaceId ? colors.primary[600] : colors.text.tertiary}
                             name={item.savedPlaceId ? 'bookmark' : 'bookmark-border'}
                             size={25}
                           />
@@ -893,6 +917,8 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                 <Text
                   accessibilityElementsHidden
                   importantForAccessibility="no"
+                  variant="body2Strong"
+                  color={colors.text.placeholder}
                   style={styles.reportHint}>
                   장소가 빠졌거나 잘못 찾았나요?
                 </Text>
@@ -905,11 +931,13 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
                   onPress={confirmReport}
                   style={styles.reportButton}>
                   <MaterialIcons
-                    color={isReported ? '#a5abc4' : '#5868ed'}
+                    color={isReported ? colors.text.placeholder : colors.primary[600]}
                     name="outlined-flag"
                     size={23}
                   />
-                  <Text style={[styles.reportText, isReported && styles.reportTextDisabled]}>
+                  <Text
+                    variant="headline"
+                    color={isReported ? colors.text.placeholder : colors.primary[600]}>
                     {isReported ? '제보 완료' : '제보하기'}
                   </Text>
                 </Pressable>
@@ -925,7 +953,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace, isGuest
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     overflow: 'hidden',
   },
   backdrop: {
@@ -958,15 +986,7 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
   },
   author: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '500',
     opacity: 0.9,
-  },
-  caption: {
-    color: '#ffffff',
-    fontSize: 16,
-    lineHeight: 26,
   },
   captionMeasure: {
     position: 'absolute',
@@ -982,9 +1002,6 @@ const styles = StyleSheet.create({
     paddingLeft: 24,
   },
   moreText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
     opacity: 0.85,
   },
   scrim: {
@@ -1004,9 +1021,6 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   captionMeta: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '500',
     opacity: 0.9,
   },
   topBar: {
@@ -1028,7 +1042,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: colors.bg.screen,
   },
   originalButton: {
     height: 32,
@@ -1037,17 +1051,12 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: colors.bg.screen,
   },
   originalIcon: {
     width: 16,
     height: 16,
     borderRadius: 4,
-  },
-  originalText: {
-    color: '#1a1a2e',
-    fontSize: 13,
-    fontWeight: '700',
   },
   sheet: {
     position: 'absolute',
@@ -1055,8 +1064,8 @@ const styles = StyleSheet.create({
     right: 0,
     borderTopLeftRadius: SHEET_RADIUS,
     borderTopRightRadius: SHEET_RADIUS,
-    backgroundColor: '#ffffff',
-    shadowColor: '#000000',
+    backgroundColor: colors.bg.screen,
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.12,
     shadowOffset: {width: 0, height: -4},
     shadowRadius: 16,
@@ -1073,22 +1082,12 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     marginBottom: 12,
-    backgroundColor: '#e4e6f5',
+    backgroundColor: colors.border.default,
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  sheetTitle: {
-    color: '#1a1a2e',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  sheetCount: {
-    color: '#5c6fc8',
-    fontSize: 16,
-    fontWeight: '700',
   },
   sheetContent: {
     paddingHorizontal: 20,
@@ -1099,9 +1098,6 @@ const styles = StyleSheet.create({
     paddingBottom: 52,
   },
   reportHint: {
-    color: '#bcbcbc',
-    fontSize: 14,
-    fontWeight: '600',
     textAlign: 'center',
   },
   reportButton: {
@@ -1112,18 +1108,8 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 16,
   },
-  reportText: {
-    color: '#5868ed',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  reportTextDisabled: {
-    color: '#a5abc4',
-  },
   stateText: {
     paddingVertical: 24,
-    color: '#8e8e93',
-    fontSize: 14,
     textAlign: 'center',
   },
   savePlaceButton: {

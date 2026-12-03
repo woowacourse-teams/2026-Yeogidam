@@ -7,22 +7,19 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle} from 'react-native-svg';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {getHistoryReelPlaceCount} from '../../../entities/content/history-api';
 import type {HistoryReel} from '../../../entities/content/types';
 import {focusAccessibility} from '../../../lib/accessibility';
 import {getRecentShareAccessibilityLabel} from '../shareStatusMessages';
-import {
-  getPlaceholderGradient,
-  LIBRARY_COLORS,
-  LIBRARY_GUTTER,
-} from './libraryTheme';
+import {getPlaceholderGradient, LIBRARY_GUTTER} from './libraryTheme';
 
 type SavedPlacesRecentSharesProps = {
   reels: HistoryReel[];
@@ -51,15 +48,16 @@ const THUMBNAIL_SIZE = RING_SIZE - RING_WIDTH * 2 - RING_GAP * 2;
 const ITEM_WIDTH = 64;
 
 const RING_COLORS = {
-  track: '#dcdff0',
-  progress: '#8e9cf6',
-  pendingFill: '#e3e5f2',
-  done: '#6fa882',
-  failed: '#d6d6d6',
-  add: '#c9c6dc',
-  addIcon: '#4a4fc9',
-  labelProcessing: '#4a53d0',
-  labelDone: '#4f8a63',
+  track: colors.primary[100],
+  progress: colors.status.success.ring,
+  pendingFill: colors.bg.toggle,
+  done: colors.status.success.ring,
+  doneMarker: colors.status.success.marker,
+  failed: colors.status.fail.ring,
+  add: colors.border.strong,
+  addIcon: colors.primary[600],
+  labelProcessing: colors.primary[600],
+  labelDone: colors.status.success.marker,
 } as const;
 
 type StoryStatus = 'processing' | 'pending' | 'done' | 'failed';
@@ -251,7 +249,9 @@ function StoryRing({
       </View>
       {status === 'done' && extractedCount !== undefined ? (
         <View style={styles.countMarker}>
-          <Text style={styles.countMarkerText}>{extractedCount}</Text>
+          <Text variant="caption2" color={colors.text.inverse}>
+            {extractedCount}
+          </Text>
         </View>
       ) : null}
     </View>
@@ -302,7 +302,7 @@ export function SavedPlacesRecentShares({
             if (event.nativeEvent.actionName === 'addLink') onPressAdd();
             if (event.nativeEvent.actionName === 'viewAll') onPressViewAll();
           }}>
-          <Text style={styles.title}>최근 공유</Text>
+          <Text variant="headline">최근 공유</Text>
         </View>
         <Pressable
           accessibilityLabel="최근 공유 전체보기"
@@ -310,9 +310,11 @@ export function SavedPlacesRecentShares({
           hitSlop={8}
           onPress={onPressViewAll}
           style={({pressed}) => [styles.viewAll, pressed && styles.pressed]}>
-          <Text style={styles.viewAllText}>전체보기</Text>
+          <Text variant="label" color={colors.text.tertiary}>
+            전체보기
+          </Text>
           <MaterialIcons
-            color={LIBRARY_COLORS.muted}
+            color={colors.text.tertiary}
             name="chevron-right"
             size={20}
           />
@@ -349,11 +351,18 @@ export function SavedPlacesRecentShares({
               />
               <Text
                 numberOfLines={1}
-                style={[
-                  styles.label,
-                  status === 'processing' && styles.labelProcessing,
-                  status === 'done' && styles.labelDone,
-                ]}>
+                variant={
+                  status === 'processing' || status === 'done'
+                    ? 'caption1Strong'
+                    : 'caption1'
+                }
+                color={
+                  status === 'processing'
+                    ? RING_COLORS.labelProcessing
+                    : status === 'done'
+                    ? RING_COLORS.labelDone
+                    : colors.text.tertiary
+                }>
                 {label}
               </Text>
             </Pressable>
@@ -367,7 +376,10 @@ export function SavedPlacesRecentShares({
           <View style={[styles.ring, styles.addRing]}>
             <MaterialIcons color={RING_COLORS.addIcon} name="add" size={26} />
           </View>
-          <Text numberOfLines={1} style={styles.label}>
+          <Text
+            numberOfLines={1}
+            variant="caption1"
+            color={colors.text.tertiary}>
             링크 추가
           </Text>
         </Pressable>
@@ -386,19 +398,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: LIBRARY_GUTTER,
   },
-  title: {
-    color: LIBRARY_COLORS.ink,
-    fontSize: 18,
-    fontWeight: '800',
-  },
   viewAll: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  viewAllText: {
-    color: LIBRARY_COLORS.muted,
-    fontSize: 13,
-    fontWeight: '700',
   },
   row: {
     gap: 6,
@@ -462,7 +464,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: RING_COLORS.add,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   // 완료된 공유에서 저장된 장소 수를 보여 주는 숫자 마커입니다.
   countMarker: {
@@ -474,29 +476,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#ffffff',
-    backgroundColor: RING_COLORS.done,
+    borderColor: colors.bg.screen,
+    backgroundColor: RING_COLORS.doneMarker,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  countMarkerText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 15,
-  },
-  label: {
-    color: LIBRARY_COLORS.muted,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  labelProcessing: {
-    color: RING_COLORS.labelProcessing,
-    fontWeight: '800',
-  },
-  labelDone: {
-    color: RING_COLORS.labelDone,
-    fontWeight: '800',
   },
   pressed: {
     opacity: 0.72,

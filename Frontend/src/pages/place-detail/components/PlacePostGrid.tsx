@@ -4,7 +4,6 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type PressableProps,
 } from 'react-native';
@@ -20,6 +19,8 @@ import {
   LIBRARY_GUTTER,
 } from '../../saved-places/components/libraryTheme';
 import { PlaceTabEmptyState } from './PlaceTabEmptyState';
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 
 type PlacePostGridProps = {
   reels: PlaceReel[];
@@ -192,12 +193,18 @@ export function PostCard({
       {authorUsername ? (
         <View style={styles.accountRow}>
           <InstagramIcon width={18} height={18} />
-          <Text style={styles.account} numberOfLines={1}>
+          <Text
+            variant="caption1"
+            color={colors.text.tertiary}
+            style={styles.account}
+            numberOfLines={1}
+          >
             @{authorUsername.replace(/^@/, '')}
           </Text>
         </View>
       ) : null}
       <Text
+        variant="body2Strong"
         style={styles.title}
         numberOfLines={1}
         ellipsizeMode="tail"
@@ -221,7 +228,13 @@ export function PostState({
 
   return (
     <View style={styles.state}>
-      <Text style={styles.stateMessage}>{message}</Text>
+      <Text
+        variant="body2"
+        color={colors.text.secondary}
+        style={styles.stateMessage}
+      >
+        {message}
+      </Text>
       {onRetry ? (
         <Pressable
           accessibilityRole="button"
@@ -231,7 +244,7 @@ export function PostState({
           }}
           style={styles.retryButton}
         >
-          <Text style={styles.retryText}>다시 시도</Text>
+          <Text variant="body1Strong">다시 시도</Text>
         </Pressable>
       ) : null}
     </View>
@@ -257,7 +270,7 @@ const styles = StyleSheet.create({
   imageClip: {
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#d9dce8',
+    backgroundColor: colors.bg.toggle,
   },
   image: {
     width: '100%',
@@ -271,29 +284,21 @@ const styles = StyleSheet.create({
   },
   account: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#8e8e93',
   },
   title: {
     marginTop: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-    color: '#1a1a2e',
   },
   state: {
     alignItems: 'center',
     paddingHorizontal: 24,
     paddingVertical: 52,
   },
-  stateMessage: { color: '#5f5f70', fontSize: 15, textAlign: 'center' },
+  stateMessage: { textAlign: 'center' },
   retryButton: {
     marginTop: 16,
     borderRadius: 20,
-    backgroundColor: '#DBE0F9',
+    backgroundColor: colors.primary[300],
     paddingHorizontal: 20,
     paddingVertical: 11,
   },
-  retryText: { color: '#2a2a44', fontSize: 14, fontWeight: '700' },
 });

@@ -10,12 +10,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   Animated,
   type LayoutChangeEvent,
 } from 'react-native';
 import {usePostHog} from 'posthog-react-native';
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {
   trackActionFinished,
   useScreenAnalytics,
@@ -219,30 +220,31 @@ function HistoryItem({
               ]}
             >
               <Text
-                style={[
-                  styles.badgeText,
+                variant="caption2"
+                color={
                   completed
-                    ? styles.successText
+                    ? colors.status.success.marker
                     : processing
-                    ? styles.processingText
-                    : styles.failureText,
-                ]}
+                    ? colors.text.tertiary
+                    : colors.status.danger
+                }
               >
                 {label}
               </Text>
             </View>
             </Animated.View>
-            <Text numberOfLines={1} style={styles.title}>
+            <Text numberOfLines={1} variant="body1Strong">
               {title}
             </Text>
           </>
         )}
       </View>
       {!showSkeleton && !processing ? (
-        <Text style={styles.chevron}>›</Text>
+        <Text variant="title1" style={styles.chevron}>›</Text>
       ) : processing ? (
         <Text
           accessibilityElementsHidden
+          variant="title1"
           style={[styles.chevron, styles.hiddenChevron]}
         >
           ›
@@ -331,9 +333,9 @@ function HistorySuccessDetail({
           }}
           style={styles.backButton}
         >
-          <Text style={styles.back}>‹</Text>
+          <Text variant="title1" color={colors.text.secondary}>‹</Text>
         </Pressable>
-        <Text style={styles.headerTitle}>히스토리</Text>
+        <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
         <View style={styles.headerSpacer} />
       </View>
       <ScrollView
@@ -349,8 +351,8 @@ function HistorySuccessDetail({
             resizeMode="cover"
             style={styles.detailThumbnail}
           />
-          <Text style={styles.detailTitle}>장소 분석이 완료되었어요!</Text>
-          <Text style={styles.detailSubtitle}>
+          <Text variant="title3" style={styles.detailTitle}>장소 분석이 완료되었어요!</Text>
+          <Text variant="body2" color={colors.text.secondary} style={styles.detailSubtitle}>
             {loading
               ? '장소를 확인하고 있어요.'
               : `총 ${places.length}개의 장소를 찾았어요`}
@@ -367,21 +369,21 @@ function HistorySuccessDetail({
           style={[styles.originalButton, !originalUrl && styles.disabledButton]}
         >
           <InstagramIcon width={28} height={27} />
-          <Text style={styles.originalText}>원본 릴스로 이동</Text>
-          <Text style={styles.detailChevron}>›</Text>
+          <Text variant="body1Strong" style={styles.originalText}>원본 릴스로 이동</Text>
+          <Text variant="title1">›</Text>
         </Pressable>
-        <Text style={styles.foundTitle}>발견한 장소</Text>
+        <Text variant="title3" style={styles.foundTitle}>발견한 장소</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.placeRow}
         >
           {loading ? (
-            <Text style={styles.placeState}>장소를 불러오는 중이에요.</Text>
+            <Text variant="body2" color={colors.text.tertiary} style={styles.placeState}>장소를 불러오는 중이에요.</Text>
           ) : error ? (
-            <Text style={styles.placeState}>장소를 불러오지 못했어요.</Text>
+            <Text variant="body2" color={colors.text.tertiary} style={styles.placeState}>장소를 불러오지 못했어요.</Text>
           ) : places.length === 0 ? (
-            <Text style={styles.placeState}>발견한 장소가 없어요.</Text>
+            <Text variant="body2" color={colors.text.tertiary} style={styles.placeState}>발견한 장소가 없어요.</Text>
           ) : (
             places.map(place => (
               // 히스토리의 장소는 보관함 저장 장소가 아니어서 상세 화면(삭제 등)으로 이동하지 않는다.
@@ -390,10 +392,10 @@ function HistorySuccessDetail({
                   source={place.local_thumbnail_source ?? { uri: place.thumbnail_url ?? placeThumbnail }}
                   style={styles.placeImage}
                 />
-                <Text numberOfLines={1} style={styles.placeName}>
+                <Text numberOfLines={1} variant="body2Strong" style={styles.placeName}>
                   {place.name}
                 </Text>
-                <Text numberOfLines={1} style={styles.placeAddress}>
+                <Text numberOfLines={1} variant="caption2" color={colors.text.tertiary} style={styles.placeAddress}>
                   {place.road_address ?? place.address ?? ''}
                 </Text>
               </View>
@@ -467,9 +469,9 @@ function HistoryFailureDetail({
           }}
           style={styles.backButton}
         >
-          <Text style={styles.back}>‹</Text>
+          <Text variant="title1" color={colors.text.secondary}>‹</Text>
         </Pressable>
-        <Text style={styles.headerTitle}>히스토리</Text>
+        <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
         <View style={styles.headerSpacer} />
       </View>
       <View
@@ -491,11 +493,14 @@ function HistoryFailureDetail({
             ]}
           />
           <Text
+            variant="title3"
             style={[styles.detailTitle, {marginTop: 24 * compactScale}]}
           >
             장소 분석에 실패했어요ㅠ
           </Text>
           <Text
+            variant="body2"
+            color={colors.text.secondary}
             style={[styles.failureDescription, {marginTop: 6 * compactScale}]}
           >
             {getHistoryFailureMessage(displayReel.failure_reason)}
@@ -516,8 +521,8 @@ function HistoryFailureDetail({
           ]}
         >
           <InstagramIcon width={28} height={27} />
-          <Text style={styles.originalText}>원본 릴스로 이동</Text>
-          <Text style={styles.detailChevron}>›</Text>
+          <Text variant="body1Strong" style={styles.originalText}>원본 릴스로 이동</Text>
+          <Text variant="title1">›</Text>
         </Pressable>
         <View style={styles.failureActions}>
           <Pressable
@@ -555,11 +560,11 @@ function HistoryFailureDetail({
             ]}
           >
             {retrying ? (
-              <ActivityIndicator color="#2a2a44" size="small" style={styles.actionIcon} />
+              <ActivityIndicator color={colors.text.primary} size="small" style={styles.actionIcon} />
             ) : (
               <RetryIcon width={20} height={20} style={styles.actionIcon} />
             )}
-            <Text style={styles.actionText}>
+            <Text variant="body1Strong">
               {retrying ? '다시 시도하는 중...' : '다시 시도하기'}
             </Text>
           </Pressable>
@@ -605,7 +610,7 @@ function HistoryFailureDetail({
             ]}
           >
             <ReportIcon width={20} height={20} style={styles.actionIcon} />
-            <Text style={styles.actionText}>
+            <Text variant="body1Strong">
               {reported ? '제보 완료' : '제보하기'}
             </Text>
           </Pressable>
@@ -1135,9 +1140,9 @@ export function HistoryScreen({
           }}
           style={styles.backButton}
         >
-          <Text style={styles.back}>‹</Text>
+          <Text variant="title1" color={colors.text.secondary}>‹</Text>
         </Pressable>
-        <Text style={styles.headerTitle}>히스토리</Text>
+        <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
         <View style={styles.headerSpacer} />
       </View>
       <ScrollView
@@ -1173,17 +1178,17 @@ export function HistoryScreen({
         showsVerticalScrollIndicator={false}
       >
         {loading && !pendingShare ? (
-          <Text style={styles.stateText}>히스토리를 불러오는 중이에요.</Text>
+          <Text variant="body2" color={colors.text.tertiary} style={styles.stateText}>히스토리를 불러오는 중이에요.</Text>
         ) : error ? (
           <View style={styles.stateBody}>
-            <Text style={styles.stateText}>히스토리를 불러오지 못했어요.</Text>
+            <Text variant="body2" color={colors.text.tertiary} style={styles.stateText}>히스토리를 불러오지 못했어요.</Text>
             <Pressable
               onPress={() => {
                 analytics.button('retry_load');
                 load();
               }}
               style={styles.retryButton}>
-              <Text style={styles.retryText}>다시 시도</Text>
+              <Text variant="body1Strong">다시 시도</Text>
             </Pressable>
           </View>
         ) : displayReels.length === 0 ? (
@@ -1193,8 +1198,8 @@ export function HistoryScreen({
               style={styles.emptyCharacter}
             />
             <View style={styles.emptyText}>
-              <Text style={styles.emptyTitle}>아직 공유된 콘텐츠가 없어요</Text>
-              <Text style={styles.emptyDescription}>
+              <Text variant="title3" style={styles.emptyTitle}>아직 공유된 콘텐츠가 없어요</Text>
+              <Text variant="body2" color={colors.text.secondary} style={styles.emptyDescription}>
                 {guestReels !== undefined ? (
                   <>로그인하고 공유한 콘텐츠의{'\n'}장소 추출 결과를 확인해보세요.</>
                 ) : (
@@ -1213,7 +1218,7 @@ export function HistoryScreen({
                     styles.emptyLoginButton,
                     pressed && styles.emptyLoginButtonPressed,
                   ]}>
-                  <Text style={styles.emptyLoginButtonText}>로그인하기</Text>
+                  <Text variant="body1Strong">로그인하기</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -1224,7 +1229,7 @@ export function HistoryScreen({
               groupOffsetsRef.current.set(date, event.nativeEvent.layout.y);
               evaluateVisibleCards();
             }}>
-              <Text style={styles.date}>{date}</Text>
+              <Text variant="body1Strong" color={colors.text.secondary} style={styles.date}>{date}</Text>
               {dateReels.map(reel => (
                 <HistoryItem
                   key={reel.id}
@@ -1269,10 +1274,10 @@ export function HistoryScreen({
             </View>
           ))
         )}
-        {loadingMore ? <Text style={styles.moreLoadingText}>이전 기록을 불러오는 중이에요.</Text> : null}
+        {loadingMore ? <Text variant="body2" color={colors.text.tertiary} style={styles.moreLoadingText}>이전 기록을 불러오는 중이에요.</Text> : null}
         {loadMoreFailed && !loadingMore ? (
           <View>
-            <Text style={styles.moreLoadingText}>이전 기록을 불러오지 못했어요.</Text>
+            <Text variant="body2" color={colors.text.tertiary} style={styles.moreLoadingText}>이전 기록을 불러오지 못했어요.</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -1281,7 +1286,7 @@ export function HistoryScreen({
               }}
               style={styles.moreButton}
             >
-              <Text style={styles.retryText}>다시 불러오기</Text>
+              <Text variant="body1Strong">다시 불러오기</Text>
             </Pressable>
           </View>
         ) : null}
@@ -1305,7 +1310,7 @@ export function HistoryScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+  container: { flex: 1, backgroundColor: colors.bg.screen },
   header: {
     height: 84,
     paddingHorizontal: 24,
@@ -1319,27 +1324,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  back: {
-    fontSize: 30,
-    lineHeight: 34,
-    color: 'rgba(0,0,0,.61)',
-    fontWeight: '500',
-  },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1a1a2e',
     marginLeft: 17,
   },
   headerSpacer: { flex: 1 },
-  previewToggle: {
-    marginLeft: 'auto',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 14,
-    backgroundColor: '#f3f4fb',
-  },
-  previewToggleText: { fontSize: 12, fontWeight: '700', color: '#5c6fc8' },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
   emptyContent: {
     flexGrow: 1,
@@ -1358,15 +1346,9 @@ const styles = StyleSheet.create({
   },
   emptyText: { alignItems: 'center', width: '100%' },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1a1a2e',
     textAlign: 'center',
   },
   emptyDescription: {
-    fontSize: 14,
-    lineHeight: 22.4,
-    color: '#8e8e93',
     textAlign: 'center',
     marginTop: 8,
   },
@@ -1374,13 +1356,12 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#1F2238',
+    backgroundColor: colors.primary[300],
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 24,
   },
   emptyLoginButtonPressed: { opacity: 0.82 },
-  emptyLoginButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   detailContent: { paddingBottom: 60 },
   detailHero: { alignItems: 'center', marginTop: 48 },
   detailThumbnail: {
@@ -1389,18 +1370,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   detailTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1a1a2e',
     marginTop: 24,
   },
-  detailSubtitle: { fontSize: 14, color: '#8e8e93', marginTop: 8 },
+  detailSubtitle: { marginTop: 8 },
   originalButton: {
     height: 61,
     marginHorizontal: 22,
     marginTop: 49,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,.14)',
+    borderColor: colors.border.default,
     borderRadius: 20,
     paddingHorizontal: 18,
     flexDirection: 'row',
@@ -1410,17 +1388,10 @@ const styles = StyleSheet.create({
   disabledButton: { opacity: 0.45 },
   instagramIcon: { width: 28, height: 27 },
   originalText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#000',
     flex: 1,
     textAlign: 'center',
   },
-  detailChevron: { fontSize: 30, color: '#000' },
   foundTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#000',
     marginTop: 35,
     marginLeft: 32,
   },
@@ -1428,21 +1399,15 @@ const styles = StyleSheet.create({
   placeCard: { width: 98 },
   placeImage: { width: 98, height: 98, borderRadius: 2 },
   placeName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1a1a2e',
     marginTop: 2,
   },
-  placeAddress: { fontSize: 9, color: '#8e8e93', marginTop: 3 },
-  placeState: { fontSize: 13, color: '#8e8e93', paddingTop: 24 },
+  placeAddress: { marginTop: 3 },
+  placeState: { paddingTop: 24 },
   failureContent: { flex: 1 },
   failureHero: { alignItems: 'center' },
   failureOriginalButton: { marginTop: 49 },
   failureActions: { marginTop: 'auto' },
   failureDescription: {
-    fontSize: 14,
-    lineHeight: 22.4,
-    color: '#8e8e93',
     textAlign: 'center',
     marginTop: 6,
   },
@@ -1450,48 +1415,46 @@ const styles = StyleSheet.create({
     height: 40,
     marginHorizontal: 22,
     marginTop: 24,
+    // 보조 버튼: 흰 바탕 + primary 300 테두리
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,.16)',
+    borderColor: colors.primary[300],
+    backgroundColor: colors.bg.screen,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reportActionButton: { marginTop: 13 },
   actionIcon: { position: 'absolute', left: 32 },
-  actionText: { fontSize: 15, fontWeight: '600', color: '#000' },
   group: { marginBottom: 16 },
   stateBody: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 180,
   },
-  stateText: { fontSize: 15, color: '#8e8e93', textAlign: 'center' },
+  stateText: { textAlign: 'center' },
   retryButton: {
     marginTop: 16,
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 18,
-    backgroundColor: '#dbe0f9',
+    backgroundColor: colors.primary[300],
   },
-  retryText: { fontSize: 14, fontWeight: '700', color: '#2a2a44' },
   moreButton: {
     alignItems: 'center',
     marginTop: 18,
     paddingVertical: 13,
     borderRadius: 10,
-    backgroundColor: '#f3f4fb',
+    backgroundColor: colors.bg.highlight,
   },
   moreLoadingText: {
     paddingVertical: 18,
     textAlign: 'center',
-    fontSize: 13,
-    color: '#8e8e93',
   },
-  date: { fontSize: 16, fontWeight: '600', color: '#727070', marginBottom: 8 },
+  date: { marginBottom: 8 },
   item: {
     height: 94,
     borderBottomWidth: 1,
-    borderBottomColor: '#f8f3f3',
+    borderBottomColor: colors.border.default,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 22,
@@ -1500,9 +1463,9 @@ const styles = StyleSheet.create({
     width: 58,
     height: 73,
     borderRadius: 8,
-    backgroundColor: '#eee',
+    backgroundColor: colors.bg.toggle,
   },
-  skeletonBlock: { backgroundColor: '#eeeeF2' },
+  skeletonBlock: { backgroundColor: colors.bg.toggle },
   skeletonBadge: { width: 34, height: 19, borderRadius: 10 },
   skeletonTitle: { width: '72%', height: 16, borderRadius: 5 },
   itemText: { height: 73, flex: 1, justifyContent: 'center', gap: 4 },
@@ -1514,15 +1477,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontSize: 10, fontWeight: '400' },
-  failureBadge: { borderColor: '#fb6f6f' },
-  successBadge: { borderColor: '#34c759' },
-  failureText: { color: 'red' },
-  successText: { color: '#34c759' },
-  processingBadge: { borderColor: '#8e8e93' },
-  processingText: { color: '#8e8e93' },
-  title: { fontSize: 16, fontWeight: '800', color: '#1a1a2e' },
-  chevron: { fontSize: 32, lineHeight: 32, color: '#1c1c1e', marginRight: 5 },
+  failureBadge: { borderColor: colors.status.danger },
+  successBadge: { borderColor: colors.status.success.marker },
+  processingBadge: { borderColor: colors.text.tertiary },
+  chevron: { marginRight: 5 },
   hiddenChevron: { opacity: 0 },
   homeIndicator: {
     position: 'absolute',
@@ -1531,7 +1489,7 @@ const styles = StyleSheet.create({
     width: 139,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.text.primary,
     opacity: 0.2,
   },
 });

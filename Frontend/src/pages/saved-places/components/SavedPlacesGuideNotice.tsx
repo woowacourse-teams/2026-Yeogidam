@@ -1,14 +1,17 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 import Svg, {Path} from 'react-native-svg';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 function OpenBookIcon() {
   return (
     <Svg width={26} height={24} viewBox="0 0 28 26" fill="none">
       <Path
         d="M14 6.2C10.5 3.6 6.1 3.3 2.8 5.2v16.2c3.5-1.8 7.7-1.5 11.2 1.1m0-16.3C17.5 3.6 21.9 3.3 25.2 5.2v16.2c-3.5-1.8-7.7-1.5-11.2 1.1m0-16.3v16.3"
-        stroke="#8589C8"
+        stroke={colors.primary[600]}
         strokeWidth={2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -39,12 +42,12 @@ export function SavedPlacesGuideNotice({
         style={({pressed}) => [styles.card, pressed && styles.pressed]}>
         <View style={styles.content}>
           <OpenBookIcon />
-          <Text numberOfLines={1} style={styles.label}>
+          <Text numberOfLines={1} variant="label" style={styles.label}>
             저장 방법 알아보기
           </Text>
         </View>
         <MaterialIcons
-          color="#87899A"
+          color={colors.text.tertiary}
           name="chevron-right"
           size={22}
           style={styles.chevron}
@@ -65,12 +68,12 @@ const styles = StyleSheet.create({
   card: {
     height: 48,
     borderWidth: 1,
-    borderColor: '#E1E3F6',
+    borderColor: colors.border.default,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.98)',
+    backgroundColor: colors.bg.screen,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1F2238',
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.035,
     shadowOffset: {width: 0, height: 2},
     shadowRadius: 5,
@@ -86,9 +89,6 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
-    color: '#1F2238',
-    fontSize: 13,
-    fontWeight: '700',
   },
   chevron: {
     position: 'absolute',

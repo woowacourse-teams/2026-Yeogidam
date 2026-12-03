@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, StyleSheet, View } from 'react-native';
+
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 
 import {
   SEARCH_BAR_HEIGHT,
@@ -98,7 +101,13 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
         <View style={styles.library}>
           <View style={styles.searchHeaderSpace} />
           <View style={styles.editActionRow}>
-            <Text style={styles.editButtonText}>편집</Text>
+            <Text
+              variant="label"
+              color={colors.text.tertiary}
+              style={styles.editButtonText}
+            >
+              편집
+            </Text>
           </View>
           <Animated.View
             style={{
@@ -143,18 +152,22 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
                 <Image source={place.image} style={styles.photo} />
                 <View style={styles.resultText}>
                   <View style={styles.titleRow}>
-                    <Text numberOfLines={1} style={styles.name}>
+                    <Text numberOfLines={1} variant="body1Strong" style={styles.name}>
                       {place.name}
                     </Text>
                     {getMiddleCategory(place.category) ? (
                       <View style={styles.categoryPill}>
-                        <Text style={styles.category}>
+                        <Text variant="caption1" color={colors.text.tertiary}>
                           {getMiddleCategory(place.category)}
                         </Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.address}>
+                  <Text
+                    variant="caption1"
+                    color={colors.text.tertiary}
+                    style={styles.address}
+                  >
                     {place.fullAddress || place.address}
                   </Text>
                 </View>
@@ -177,12 +190,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: CANVAS_WIDTH,
     height: CANVAS_HEIGHT,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   library: {
     flex: 1,
     paddingTop: 8,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   searchHeaderSpace: {
     height: SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2,
@@ -195,14 +208,10 @@ const styles = StyleSheet.create({
   editButtonText: {
     paddingHorizontal: 4,
     paddingVertical: 2,
-    color: '#7b7d8b',
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 18,
   },
   mapLayer: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     overflow: 'hidden',
   },
   map: {
@@ -217,10 +226,10 @@ const styles = StyleSheet.create({
     height: SHEET_HEIGHT,
     paddingTop: 14,
     paddingHorizontal: 13,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    shadowColor: '#000000',
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.15,
     shadowRadius: 16,
     elevation: 8,
@@ -230,7 +239,7 @@ const styles = StyleSheet.create({
     width: 97,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.text.primary,
     opacity: 0.15,
     marginBottom: 9,
   },
@@ -256,26 +265,16 @@ const styles = StyleSheet.create({
   },
   name: {
     flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1a1a2e',
   },
   categoryPill: {
     borderWidth: 1.5,
-    borderColor: '#C9C9CE',
+    borderColor: colors.border.strong,
     borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 2,
     marginLeft: 8,
   },
-  category: {
-    color: '#77777D',
-    fontSize: 12,
-  },
   address: {
-    fontSize: 12,
-    color: '#8e8e93',
-    lineHeight: 18,
     marginTop: 7,
   },
 });

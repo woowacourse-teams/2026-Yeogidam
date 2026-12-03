@@ -1,5 +1,8 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text} from 'react-native';
+import {Pressable, StyleSheet} from 'react-native';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 type SettingListProps = {
   items: {
@@ -21,8 +24,10 @@ export function SettingList({items}: SettingListProps) {
             styles.row,
             item.onPress && pressed && styles.rowPressed,
           ]}>
-          <Text style={styles.text}>{item.label}</Text>
-          <Text style={styles.arrow}>›</Text>
+          <Text>{item.label}</Text>
+          <Text variant="title2" color={colors.text.placeholder}>
+            ›
+          </Text>
         </Pressable>
       ))}
     </>
@@ -34,20 +39,12 @@ const styles = StyleSheet.create({
     height: 58,
     marginHorizontal: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e5ea',
+    borderBottomColor: colors.border.default,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   rowPressed: {
-    backgroundColor: '#f7f8ff',
-  },
-  text: {
-    fontSize: 15,
-    color: '#1a1a2e',
-  },
-  arrow: {
-    fontSize: 25,
-    color: '#aeaeb2',
+    backgroundColor: colors.bg.highlight,
   },
 });

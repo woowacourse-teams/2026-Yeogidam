@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '@design-system/tokens';
 import { usePostHog } from 'posthog-react-native';
 import Config from 'react-native-config';
 
@@ -1876,20 +1877,28 @@ function App() {
     else goBackMainTab();
   };
 
-  const wrapScreen = (content: React.ReactNode, map = false) => (
-    <SafeAreaView edges={map ? ['left', 'right'] : ['top', 'left', 'right']} style={styles.safeArea}>
+  // 디자인 토큰을 적용한 화면은 상태 표시줄 영역도 같은 배경(bg.screen)으로 칠해 경계선이 생기지 않게 한다.
+  // 모든 화면에 토큰을 적용하면 styles.safeArea 기본값을 bg.screen으로 바꾸고 이 분기를 지운다.
+  const wrapScreen = (content: React.ReactNode, map = false, tokenized = false) => (
+    <SafeAreaView
+      edges={map ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={[styles.safeArea, tokenized && styles.tokenizedBackground]}>
       {content}
     </SafeAreaView>
   );
   const screenLayers: BackScreen[] = flowState.kind === 'auth'
     ? flowState.stack.map((screen, index) => ({
         key: `auth-${index}-${screen}`,
-        content: wrapScreen(renderScreen(screen)),
+        content: wrapScreen(renderScreen(screen), false, true),
       }))
     : [...visitedTabsRef.current].map(tab => ({
         key: tab,
         content: wrapScreen(
-          <View style={styles.container}>
+          <View
+            style={[
+              styles.container,
+              TOKENIZED_TABS.has(tab) && styles.tokenizedBackground,
+            ]}>
             {renderScreen(tab)}
             {tab !== 'history' && !(tab === 'saved' && isSavedPlacesEditing) ? (
               <BottomNavigationBar
@@ -1899,14 +1908,14 @@ function App() {
                 onNavigate={navigateMainTab}
               />
             ) : null}
-          </View>, tab === 'map',
+          </View>, tab === 'map', TOKENIZED_TABS.has(tab),
         ),
       }));
   if (flowState.kind === 'main' && flowState.detailSource !== null) {
-    screenLayers.push({key: 'detail', content: wrapScreen(renderScreen('detail'))});
+    screenLayers.push({key: 'detail', content: wrapScreen(renderScreen('detail'), false, true)});
   }
   if (flowState.kind === 'main' && myPageOverlay !== null) {
-    screenLayers.push({key: `myPage-${myPageOverlay}`, content: wrapScreen(renderMyPageOverlay())});
+    screenLayers.push({key: `myPage-${myPageOverlay}`, content: wrapScreen(renderMyPageOverlay(), false, true)});
   }
   if (flowState.kind === 'main' && reelDetail !== null) {
     screenLayers.push({
@@ -1914,7 +1923,7 @@ function App() {
       content: isReelInProgress(reelDetail)
         ? // 처리 중인 릴스는 하단 탭을 둔 채 진행 화면을 보여 주고, 끝나면 상세로 바꾼다.
           wrapScreen(
-            <View style={styles.container}>
+            <View style={[styles.container, styles.tokenizedBackground]}>
               <ReelProcessingScreen
                 reel={reelDetail}
                 onBack={() => setReelDetail(null)}
@@ -1933,6 +1942,8 @@ function App() {
                 }}
               />
             </View>,
+            false,
+            true,
           )
         : // 원본 이미지가 상태 표시줄 아래까지 채워지도록 위쪽 안전 영역은 화면 안에서 처리한다.
           wrapScreen(
@@ -1955,6 +1966,8 @@ function App() {
           layer.kind === 'place'
             ? wrapScreen(
                 renderDetailPlaceLayer(layer.place),
+                false,
+                true,
               )
             : wrapScreen(
                 <ReelDetailScreen
@@ -1984,10 +1997,10 @@ function App() {
   if (isOnboardingVisible) {
     return (
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle="dark-content" backgroundColor={colors.bg.screen} />
         <SafeAreaView
           edges={['top', 'left', 'right', 'bottom']}
-          style={styles.safeArea}
+          style={[styles.safeArea, styles.tokenizedBackground]}
         >
           <OnboardingScreen
             backRequest={onboardingBackRequest}
@@ -2008,7 +2021,21 @@ function App() {
     <SafeAreaProvider>
       <StatusBar
         barStyle="dark-content"
-        backgroundColor={isMapScreen ? 'transparent' : '#ffffff'}
+        backgroundColor={
+          isMapScreen
+            ? 'transparent'
+            : (TOKENIZED_TABS.has(currentScreen) && activeLayerKey === currentScreen) ||
+              flowState.kind === 'auth' ||
+              activeLayerKey === 'detail' ||
+              activeLayerKey.startsWith('myPage-') ||
+              (reelDetail !== null &&
+                isReelInProgress(reelDetail) &&
+                activeLayerKey === `reelDetail-${reelDetail.id}`) ||
+              (topDetailLayerIndex >= 0 &&
+                detailLayers[topDetailLayerIndex].kind === 'place')
+            ? colors.bg.screen
+            : '#ffffff'
+        }
         translucent={isMapScreen}
       />
       <SwipeBackStack
@@ -2104,6 +2131,9 @@ function App() {
   );
 }
 
+// 디자인 토큰을 적용한 탭. 상태 표시줄 영역까지 bg.screen으로 칠한다.
+const TOKENIZED_TABS: ReadonlySet<string> = new Set(['saved', 'history', 'my']);
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -2112,6 +2142,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  tokenizedBackground: {
+    backgroundColor: colors.bg.screen,
   },
 });
 

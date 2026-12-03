@@ -4,11 +4,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
 
+import {Text} from '@design-system/Text';
+import {colors, typography} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
 import type {
   AccountDeletionProvider,
@@ -81,9 +82,9 @@ export function AccountDeletionScreen({
             onBack();
           }}
           style={styles.headerAction}>
-          <Text style={styles.back}>‹</Text>
+          <Text variant="title1">‹</Text>
         </Pressable>
-        <Text style={styles.title}>회원탈퇴</Text>
+        <Text variant="title2">회원탈퇴</Text>
         <View style={styles.headerAction} />
       </View>
 
@@ -92,16 +93,16 @@ export function AccountDeletionScreen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <View style={styles.warningCard}>
-          <Text style={styles.warningTitle}>탈퇴 후에는 복구할 수 없어요.</Text>
-          <Text style={styles.warningBody}>
+          <Text variant="headline">탈퇴 후에는 복구할 수 없어요.</Text>
+          <Text variant="body2" style={styles.warningBody}>
             프로필, 저장한 장소, 계정 정보가 모두 삭제됩니다. 계속하려면 아래
             확인 절차를 완료해주세요.
           </Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>1. 복구 불가 안내 확인</Text>
-          <Text style={styles.sectionBody}>
+          <Text variant="body1Strong">1. 복구 불가 안내 확인</Text>
+          <Text variant="body2" color={colors.text.secondary}>
             탈퇴를 진행하려면 아래 입력칸에 정확히 `DELETE`를 입력해주세요.
           </Text>
           <TextInput
@@ -111,15 +112,15 @@ export function AccountDeletionScreen({
             autoCorrect={false}
             onChangeText={setConfirmation}
             placeholder="DELETE"
-            placeholderTextColor="#b8b8bf"
+            placeholderTextColor={colors.text.placeholder}
             style={styles.confirmationInput}
             value={confirmation}
           />
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>2. 로그인 계정 다시 인증</Text>
-          <Text style={styles.sectionBody}>
+          <Text variant="body1Strong">2. 로그인 계정 다시 인증</Text>
+          <Text variant="body2" color={colors.text.secondary}>
             {provider
               ? `회원탈퇴 버튼을 누르면 ${PROVIDER_LABELS[provider]} 인증 창이 열려요. 가입한 계정으로 인증하면 바로 탈퇴가 진행돼요.`
               : '로그인 계정을 확인하지 못했어요. 잠시 후 다시 시도해주세요.'}
@@ -128,9 +129,14 @@ export function AccountDeletionScreen({
 
         {error ? (
           <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error.message}</Text>
+            <Text variant="body2" color={colors.status.danger}>
+              {error.message}
+            </Text>
             {error.requestId ? (
-              <Text style={styles.requestIdText}>requestId: {error.requestId}</Text>
+              <Text
+                variant="caption1"
+                color={colors.text.tertiary}
+                style={styles.requestIdText}>requestId: {error.requestId}</Text>
             ) : null}
           </View>
         ) : null}
@@ -143,7 +149,7 @@ export function AccountDeletionScreen({
             !isReadyToDelete && styles.deleteButtonDisabled,
             pressed && isReadyToDelete && styles.deleteButtonPressed,
           ]}>
-          <Text style={styles.deleteButtonText}>
+          <Text variant="body1Strong">
             {isDeleting ? '회원탈퇴 진행 중...' : '회원탈퇴'}
           </Text>
         </Pressable>
@@ -155,7 +161,7 @@ export function AccountDeletionScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   header: {
     height: 72,
@@ -169,16 +175,6 @@ const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
   },
-  back: {
-    fontSize: 38,
-    lineHeight: 38,
-    color: '#1a1a2e',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
   content: {
     paddingHorizontal: 24,
     paddingTop: 8,
@@ -187,80 +183,50 @@ const styles = StyleSheet.create({
   warningCard: {
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#d1d5db',
-    backgroundColor: '#ffffff',
+    borderColor: colors.border.strong,
+    backgroundColor: colors.bg.screen,
     paddingHorizontal: 18,
     paddingVertical: 20,
   },
-  warningTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#121212',
-  },
   warningBody: {
     marginTop: 10,
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#121212',
   },
   section: {
     marginTop: 28,
     gap: 10,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
-  sectionBody: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#5f6372',
-  },
   confirmationInput: {
     height: 52,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
-    backgroundColor: '#ffffff',
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.screen,
     paddingHorizontal: 16,
-    fontSize: 16,
-    color: '#121212',
+    ...typography.body1,
+    color: colors.text.primary,
   },
   errorBox: {
     marginTop: 24,
     borderRadius: 18,
-    backgroundColor: '#fff5f5',
+    backgroundColor: colors.bg.highlight,
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  errorText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#7c2d2d',
-  },
   requestIdText: {
     marginTop: 8,
-    fontSize: 12,
-    color: '#8b5d5d',
   },
   deleteButton: {
     height: 54,
     borderRadius: 27,
-    backgroundColor: '#121212',
+    backgroundColor: colors.primary[300],
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 28,
   },
   deleteButtonDisabled: {
-    backgroundColor: '#9ca3af',
+    backgroundColor: colors.border.default,
   },
   deleteButtonPressed: {
     opacity: 0.88,
-  },
-  deleteButtonText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#ffffff',
   },
 });

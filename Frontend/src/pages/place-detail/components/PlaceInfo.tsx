@@ -6,10 +6,12 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { usePostHog } from 'posthog-react-native';
+
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 
 import {
   capturePlaceMapViewed,
@@ -89,8 +91,12 @@ export function PlaceInfo({
           pressed && styles.actionPressed,
         ]}
       >
-        <Text style={styles.kakaoMark}>{isGooglePlace ? 'G' : 'K'}</Text>
-        <Text style={styles.directionsLabel}>{mapLabel}</Text>
+        <Text variant="body2Strong" color={colors.primary[700]}>
+          {isGooglePlace ? 'G' : 'K'}
+        </Text>
+        <Text variant="label" color={colors.primary[700]}>
+          {mapLabel}
+        </Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -103,8 +109,8 @@ export function PlaceInfo({
           pressed && styles.actionPressed,
         ]}
       >
-        <MaterialIcons color="#1a1a2e" name="content-copy" size={15} />
-        <Text style={styles.copyLabel}>주소 복사</Text>
+        <MaterialIcons color={colors.text.primary} name="content-copy" size={15} />
+        <Text variant="label">주소 복사</Text>
       </Pressable>
     </View>
   );
@@ -114,7 +120,9 @@ export function PlaceInfo({
       <View style={styles.summary}>
         {showTitle ? (
           <View style={styles.titleRow}>
-            <Text style={styles.name}>{place.name}</Text>
+            <Text variant="title2" style={styles.name}>
+              {place.name}
+            </Text>
             {onPressMore ? (
               <Pressable
                 accessibilityRole="button"
@@ -127,7 +135,7 @@ export function PlaceInfo({
                 }}
                 style={styles.moreButton}
               >
-                <MaterialIcons color="#1a1a2e" name="more-vert" size={24} />
+                <MaterialIcons color={colors.text.primary} name="more-vert" size={24} />
               </Pressable>
             ) : null}
           </View>
@@ -140,8 +148,12 @@ export function PlaceInfo({
             accessibilityLabel={`카테고리, ${getMiddleCategory(place.category)}`}
             style={styles.metaRow}
           >
-            <MaterialIcons color="#85869A" name="sell" size={16} />
-            <Text style={styles.category} numberOfLines={1}>
+            <MaterialIcons color={colors.text.tertiary} name="sell" size={16} />
+            <Text
+              variant="body2"
+              color={colors.text.secondary}
+              style={styles.category}
+              numberOfLines={1}>
               {getMiddleCategory(place.category)}
             </Text>
           </View>
@@ -152,8 +164,12 @@ export function PlaceInfo({
             accessibilityLabel={`주소, ${place.fullAddress}`}
             style={styles.addressRow}
           >
-            <MaterialIcons color="#85869A" name="place" size={17} />
-            <Text style={styles.address} numberOfLines={1}>
+            <MaterialIcons color={colors.text.tertiary} name="place" size={17} />
+            <Text
+              variant="body2"
+              color={colors.text.secondary}
+              style={styles.address}
+              numberOfLines={1}>
               {place.fullAddress}
             </Text>
           </View>
@@ -230,9 +246,6 @@ const styles = StyleSheet.create({
   },
   name: {
     flex: 1,
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#1a1a2e',
   },
   moreButton: {
     width: 40,
@@ -244,9 +257,6 @@ const styles = StyleSheet.create({
   },
   category: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#66666F',
   },
   metaRow: {
     minHeight: 22,
@@ -275,26 +285,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   mapButton: {
-    backgroundColor: '#E7E9FF',
-  },
-  kakaoMark: {
-    fontSize: 15,
-    lineHeight: 18,
-    fontWeight: '800',
-    color: '#4456C8',
-  },
-  directionsLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#4456C8',
+    backgroundColor: colors.primary[100],
   },
   copyButton: {
-    backgroundColor: '#F1F1F5',
-  },
-  copyLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1a1a2e',
+    backgroundColor: colors.bg.highlight,
   },
   actionPressed: {
     opacity: 0.58,
@@ -309,8 +303,6 @@ const styles = StyleSheet.create({
   address: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 14,
-    color: '#55555F',
   },
   imageContainer: {
     marginHorizontal: 24,
@@ -318,7 +310,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     overflow: 'hidden',
     borderRadius: 16,
-    backgroundColor: '#d9dce8',
+    backgroundColor: colors.bg.toggle,
   },
   image: {
     width: '100%',

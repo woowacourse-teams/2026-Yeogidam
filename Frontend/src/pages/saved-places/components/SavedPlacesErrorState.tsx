@@ -1,5 +1,8 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 import type {SavedPlacesApiError} from '../../../entities/info/types';
 
@@ -14,7 +17,7 @@ export function SavedPlacesErrorState({error, onRetry}: SavedPlacesErrorStatePro
       <Text style={styles.message}>{error.message}</Text>
       {error.retryable ? (
         <Pressable onPress={onRetry} style={styles.button}>
-          <Text style={styles.buttonText}>다시 시도</Text>
+          <Text variant="body1Strong">다시 시도</Text>
         </Pressable>
       ) : null}
     </View>
@@ -23,7 +26,6 @@ export function SavedPlacesErrorState({error, onRetry}: SavedPlacesErrorStatePro
 
 const styles = StyleSheet.create({
   content: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
-  message: {color: '#2a2a44', fontSize: 16, textAlign: 'center'},
-  button: {marginTop: 16, borderRadius: 20, backgroundColor: '#DBE0F9', paddingHorizontal: 20, paddingVertical: 11},
-  buttonText: {color: '#2a2a44', fontSize: 14, fontWeight: '700'},
+  message: {textAlign: 'center'},
+  button: {marginTop: 16, borderRadius: 20, backgroundColor: colors.primary[300], paddingHorizontal: 20, paddingVertical: 11},
 });

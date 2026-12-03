@@ -1,5 +1,8 @@
 import React, {useEffect, useState} from 'react';
-import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Image, Pressable, StyleSheet, View} from 'react-native';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 import type {User} from '../../../entities/user/types';
 
@@ -40,20 +43,29 @@ export function ProfileSection({
               onError={() => setHasAvatarLoadError(true)}
             />
           ) : (
-            <Text style={styles.avatarText}>{avatarInitial}</Text>
+            <Text variant="title1" color={colors.text.inverse}>
+              {avatarInitial}
+            </Text>
           )}
         </View>
         {isProfileUnavailable ? (
           <View style={styles.unavailableBadge}>
-            <Text style={styles.unavailableBadgeText}>!</Text>
+            <Text variant="body1Strong" color={colors.text.inverse}>
+              !
+            </Text>
           </View>
         ) : null}
       </View>
-      <Text style={styles.name}>
+      <Text variant="headline" style={styles.name}>
         {isProfileUnavailable ? '프로필을 불러오지 못했습니다.' : user.nickname}
       </Text>
       {!isProfileUnavailable && user.description ? (
-        <Text style={styles.description}>{user.description}</Text>
+        <Text
+          variant="body2"
+          color={colors.text.secondary}
+          style={styles.description}>
+          {user.description}
+        </Text>
       ) : null}
       {onPressEditProfile ? (
         <Pressable
@@ -62,7 +74,7 @@ export function ProfileSection({
             styles.editButton,
             pressed && styles.editButtonPressed,
           ]}>
-          <Text style={styles.editButtonText}>프로필 수정하기</Text>
+          <Text variant="body1Strong">프로필 수정하기</Text>
         </Pressable>
       ) : null}
       {bottomContent}
@@ -75,7 +87,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 54,
     borderBottomWidth: 8,
-    borderBottomColor: '#f5f3ee',
+    borderBottomColor: colors.bg.highlight,
   },
   unavailableContainer: {
     paddingTop: 56,
@@ -88,7 +100,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#dbe0f9',
+    backgroundColor: colors.primary[100],
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -100,36 +112,20 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#8e8e93',
+    backgroundColor: colors.text.tertiary,
     borderWidth: 2,
-    borderColor: '#ffffff',
+    borderColor: colors.bg.screen,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  unavailableBadgeText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 18,
   },
   avatarImage: {
     width: '100%',
     height: '100%',
   },
-  avatarText: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
   name: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#1a1a2e',
     marginTop: 12,
   },
   description: {
-    fontSize: 13,
-    color: '#8e8e93',
     marginTop: 6,
   },
   editButton: {
@@ -137,18 +133,14 @@ const styles = StyleSheet.create({
     minHeight: 38,
     paddingHorizontal: 16,
     borderRadius: 19,
+    // 보조 버튼: 흰 바탕 + primary 300 테두리
     borderWidth: 1,
-    borderColor: '#d8dbe7',
+    borderColor: colors.primary[300],
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   editButtonPressed: {
-    backgroundColor: '#f6f7fb',
-  },
-  editButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#2a2a44',
+    backgroundColor: colors.bg.highlight,
   },
 });

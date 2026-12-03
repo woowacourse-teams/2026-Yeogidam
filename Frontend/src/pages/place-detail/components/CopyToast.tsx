@@ -7,7 +7,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 
 type CopyToastContextValue = {
   showCopyToast: (message: string) => void;
@@ -112,7 +115,9 @@ function CopyToast({
         { bottom: bottomOffset, opacity, transform: [{ translateY }] },
       ]}
     >
-      <Text style={styles.text}>{message}</Text>
+      <Text variant="body2Strong" color={colors.text.inverse} style={styles.text}>
+        {message}
+      </Text>
     </Animated.View>
   );
 }
@@ -129,16 +134,13 @@ const styles = StyleSheet.create({
     height: 52,
     paddingHorizontal: 20,
     borderRadius: 12,
-    backgroundColor: '#1B1B1B',
+    backgroundColor: colors.text.primary,
     alignItems: 'flex-start',
     justifyContent: 'center',
     zIndex: 20,
     elevation: 20,
   },
   text: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#FFFFFF',
     textAlign: 'left',
   },
 });

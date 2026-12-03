@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { colors } from '@design-system/tokens';
 
 const SKELETON_CARD_COUNT = 6;
 
@@ -70,11 +71,11 @@ const styles = StyleSheet.create({
     height: 248,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: 'rgba(241, 243, 251, 0.58)',
+    backgroundColor: colors.bg.highlight,
   },
   image: {
     flex: 1,
-    backgroundColor: 'rgba(223, 229, 251, 0.54)',
+    backgroundColor: colors.bg.toggle,
   },
   label: {
     position: 'absolute',
@@ -87,12 +88,12 @@ const styles = StyleSheet.create({
     width: '68%',
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(255, 255, 255, 0.52)',
+    backgroundColor: colors.bg.screen,
   },
   address: {
     width: '88%',
     height: 12,
     borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+    backgroundColor: colors.bg.screen,
   },
 });

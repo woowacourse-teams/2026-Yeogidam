@@ -1,5 +1,8 @@
 import React, {useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 
 import {AuthScaffold} from './components/AuthScaffold';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
@@ -53,27 +56,29 @@ export function EmailLoginScreen({
           onLogin();
         }}
         style={({pressed}) => [styles.primaryButton, pressed && styles.pressed]}>
-        <Text style={styles.primaryButtonText}>로그인</Text>
+        <Text variant="body1Strong">로그인</Text>
       </Pressable>
 
       <View style={styles.footerRow}>
-        <Text style={styles.footerText}>계정이 없으신가요?</Text>
+        <Text variant="body2" color={colors.text.secondary}>계정이 없으신가요?</Text>
         <Pressable
           hitSlop={8}
           onPress={() => {
             button('signup');
             onOpenSignup();
           }}>
-          <Text style={styles.footerLink}>회원가입</Text>
+          <Text variant="body2Strong">회원가입</Text>
         </Pressable>
-        <Text style={styles.footerDivider}>|</Text>
+        <Text variant="body2" color={colors.border.strong}>
+          |
+        </Text>
         <Pressable
           hitSlop={8}
           onPress={() => {
             button('terms');
             onOpenTerms();
           }}>
-          <Text style={styles.footerLink}>약관 동의</Text>
+          <Text variant="body2Strong">약관 동의</Text>
         </Pressable>
       </View>
     </AuthScaffold>
@@ -90,15 +95,10 @@ const styles = StyleSheet.create({
   primaryButton: {
     height: 54,
     borderRadius: 27,
-    backgroundColor: '#121212',
+    backgroundColor: colors.primary[300],
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 24,
-  },
-  primaryButtonText: {
-    fontSize: 17,
-    fontWeight: '500',
-    color: '#ffffff',
   },
   footerRow: {
     flexDirection: 'row',
@@ -106,19 +106,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginTop: 18,
-  },
-  footerText: {
-    fontSize: 14,
-    color: '#7d7d84',
-  },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#121212',
-  },
-  footerDivider: {
-    fontSize: 14,
-    color: '#d1d1d6',
   },
   pressed: {
     opacity: 0.8,
