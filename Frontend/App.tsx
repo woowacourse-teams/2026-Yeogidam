@@ -1897,7 +1897,7 @@ function App() {
           <View
             style={[
               styles.container,
-              tab === 'saved' && styles.tokenizedBackground,
+              TOKENIZED_TABS.has(tab) && styles.tokenizedBackground,
             ]}>
             {renderScreen(tab)}
             {tab !== 'history' && !(tab === 'saved' && isSavedPlacesEditing) ? (
@@ -1908,7 +1908,7 @@ function App() {
                 onNavigate={navigateMainTab}
               />
             ) : null}
-          </View>, tab === 'map', tab === 'saved',
+          </View>, tab === 'map', TOKENIZED_TABS.has(tab),
         ),
       }));
   if (flowState.kind === 'main' && flowState.detailSource !== null) {
@@ -2024,7 +2024,7 @@ function App() {
         backgroundColor={
           isMapScreen
             ? 'transparent'
-            : (currentScreen === 'saved' && activeLayerKey === 'saved') ||
+            : (TOKENIZED_TABS.has(currentScreen) && activeLayerKey === currentScreen) ||
               activeLayerKey === 'detail' ||
               (reelDetail !== null &&
                 isReelInProgress(reelDetail) &&
@@ -2128,6 +2128,9 @@ function App() {
     </SafeAreaProvider>
   );
 }
+
+// 디자인 토큰을 적용한 탭. 상태 표시줄 영역까지 bg.screen으로 칠한다.
+const TOKENIZED_TABS: ReadonlySet<string> = new Set(['saved', 'history']);
 
 const styles = StyleSheet.create({
   safeArea: {
