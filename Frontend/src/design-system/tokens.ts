@@ -7,20 +7,24 @@
  *
  * 키 경로는 Figma 변수 이름과 1:1로 맞춘다. (예: `text/secondary` → colors.text.secondary)
  * 값을 바꿀 때는 Figma를 먼저 바꾸고 여기를 따라 바꾼다.
+ *
+ * 이 파일에는 값과 단계(밝기·크기 순서)만 적는다. 어떤 역할에 어떤 토큰을 쓰는지는 README.md에 적는다.
  * 간격·radius는 Figma에 아직 정의되지 않아 두지 않는다.
  */
 import type { TextStyle } from 'react-native';
 
-// 다른 색 토큰이 같은 값을 쓸 때 이 단계를 참조하도록 먼저 선언한다.
+/**
+ * 브랜드 보라 10단계. 50이 가장 밝고 900이 가장 어둡다. 500이 브랜드 기준색이다.
+ * 흰 배경 대비: 500 = 2.39, 600 = 4.60, 700 = 6.46, 800 = 8.87, 900 = 12.49
+ * 다른 색 토큰이 같은 값을 쓸 때 이 단계를 참조하도록 먼저 선언한다.
+ */
 const primary = {
   50: '#F3F5FF',
   100: '#E5EAFF',
   200: '#CFD9FF',
   300: '#B8C6FE',
   400: '#A3B4FE',
-  /** 브랜드 기준색. 흰 배경 대비 2.39라 글자색으로 쓰지 않는다. */
   500: '#8FA2FF',
-  /** 600부터 흰 배경 위 글자·아이콘에 쓸 수 있다 (대비 4.5 이상). */
   600: '#5E6ECB',
   700: '#4A57AC',
   800: '#39448A',
@@ -29,53 +33,56 @@ const primary = {
 
 export const colors = {
   primary,
+  /** 배경 3단계. screen이 가장 밝고 toggle이 가장 진하다. */
   bg: {
-    /** 화면 전체 배경 */
+    /** 1단계: 무채색 기본 바탕 */
     screen: '#FAFAFA',
-    /** 연보라 강조 카드 (다시 불러오기·릴 카드) */
+    /** 2단계: 연보라 틴트 */
     highlight: '#F3F4FB',
-    /** 보기 전환 토글 바탕 */
+    /** 3단계: highlight보다 한 단계 진한 연보라 */
     toggle: '#EEF0FB',
   },
+  /** 글자 4단계 + 반전. primary가 가장 진하고 placeholder가 가장 연하다. */
   text: {
-    /** 제목·장소 이름·선택된 탭 */
+    /** 1단계: 가장 진함 */
     primary: '#2C2C2C',
-    /** 설명 문장·안내문구·모달 본문 */
+    /** 2단계 */
     secondary: '#666B79',
-    /** 인스타 아이디·날짜·주소·선택 안 된 탭 */
+    /** 3단계 */
     tertiary: '#8E8E93',
-    /** 검색 placeholder·비활성 글자 */
+    /** 4단계: 가장 연함 */
     placeholder: '#A9A9AE',
-    /** 색 배경 위 글자 */
+    /** 반전: 흰색 */
     inverse: '#FFFFFF',
   },
+  /** 테두리 2단계 */
   border: {
-    /** 로그인 입력·소셜 버튼 */
+    /** 연함 */
     default: '#E4E4E7',
-    /** 로그인 하단 구분 글자 */
+    /** 진함 */
     strong: '#D1D1D6',
   },
   overlay: {
-    /** 모달 딤 (52%) */
+    /** 검정 52% */
     dim: 'rgba(0, 0, 0, 0.52)',
   },
   status: {
-    /** 오류 */
+    /** 빨강 */
     danger: '#E5484D',
     success: {
-      /** 최근 공유 성공 (링) */
+      /** = primary 500 */
       ring: primary[500],
-      /** 최근 공유 성공 (마커·글씨) */
+      /** = primary 600 */
       marker: primary[600],
     },
     fail: {
-      /** 최근 공유 실패 (링) */
+      /** 회색 */
       ring: '#D6D6D6',
-      /** 최근 공유 실패 (마커) */
+      /** 회색 */
       marker: '#D6D6D6',
     },
   },
-  /** 보관함 폴더·지도 핀 색 */
+  /** 7색 팔레트 (같은 밝기대의 파스텔) */
   folder: {
     red: '#FF8A80',
     orange: '#FFB74D',
@@ -87,14 +94,11 @@ export const colors = {
   },
 } as const;
 
+/** 굵기 4단계 */
 export const fontWeight = {
-  /** 본문·캡션 */
   regular: '400',
-  /** 라벨·탭 */
   medium: '500',
-  /** 소제목·강조 */
   semibold: '600',
-  /** 큰 제목 */
   bold: '700',
 } as const satisfies Record<string, TextStyle['fontWeight']>;
 
@@ -104,74 +108,74 @@ type TypographyToken = Pick<
 >;
 
 /**
- * 크기 / 줄높이 / 굵기 / 자간.
- * Figma 자간(%)은 RN에서 px로 넣어야 해서 fontSize × 비율로 환산했다.
+ * 타이포 10단계. 위에서 아래로 크기가 작아진다.
+ * 주석은 크기/줄높이·굵기·자간. Figma 자간(%)은 RN에서 px로 넣어야 해서 fontSize × 비율로 환산했다.
  */
 export const typography = {
-  /** 28/38·700·-2% — 온보딩·큰 화면 제목 */
+  /** 28/38·700·-2% */
   title1: {
     fontSize: 28,
     lineHeight: 38,
     fontWeight: fontWeight.bold,
     letterSpacing: -0.56,
   },
-  /** 24/32·700·-2% — 화면 제목 */
+  /** 24/32·700·-2% */
   title2: {
     fontSize: 24,
     lineHeight: 32,
     fontWeight: fontWeight.bold,
     letterSpacing: -0.48,
   },
-  /** 20/28·600·-1% — 섹션 제목·모달 제목 */
+  /** 20/28·600·-1% */
   title3: {
     fontSize: 20,
     lineHeight: 28,
     fontWeight: fontWeight.semibold,
     letterSpacing: -0.2,
   },
-  /** 18/26·600·-1% — 카드 제목·장소 이름 */
+  /** 18/26·600·-1% */
   headline: {
     fontSize: 18,
     lineHeight: 26,
     fontWeight: fontWeight.semibold,
     letterSpacing: -0.18,
   },
-  /** 16/24·400 — 본문 기본 */
+  /** 16/24·400 */
   body1: {
     fontSize: 16,
     lineHeight: 24,
     fontWeight: fontWeight.regular,
     letterSpacing: 0,
   },
-  /** 16/24·600 — 강조 본문·주 버튼 */
+  /** 16/24·600 */
   body1Strong: {
     fontSize: 16,
     lineHeight: 24,
     fontWeight: fontWeight.semibold,
     letterSpacing: 0,
   },
-  /** 14/20·400 — 보조 본문·목록 설명 */
+  /** 14/20·400 */
   body2: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: fontWeight.regular,
     letterSpacing: 0,
   },
-  /** 14/20·500 — 칩·보조 버튼·탭 */
+  /** 14/20·500 */
   label: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: fontWeight.medium,
     letterSpacing: 0,
   },
-  /** 12/16·400 — 거리·날짜 등 메타 정보 */
+  /** 12/16·400 */
   caption1: {
     fontSize: 12,
     lineHeight: 16,
     fontWeight: fontWeight.regular,
     letterSpacing: 0,
   },
-  /** 11/14·500 — 하단 탭 라벨·배지 전용 */
+  /** 11/14·500 */
   caption2: {
     fontSize: 11,
     lineHeight: 14,
