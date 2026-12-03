@@ -108,7 +108,7 @@ type TypographyToken = Pick<
 >;
 
 /**
- * 타이포 10단계. 위에서 아래로 크기가 작아진다.
+ * 타이포 13단계. 위에서 아래로 크기가 작아진다.
  * 주석은 크기/줄높이·굵기·자간. Figma 자간(%)은 RN에서 px로 넣어야 해서 fontSize × 비율로 환산했다.
  */
 export const typography = {
@@ -161,6 +161,13 @@ export const typography = {
     fontWeight: fontWeight.regular,
     letterSpacing: 0,
   },
+  /** 14/20·600 */
+  body2Strong: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: fontWeight.semibold,
+    letterSpacing: 0,
+  },
   /** 14/20·500 */
   label: {
     fontSize: 14,
@@ -175,11 +182,25 @@ export const typography = {
     fontWeight: fontWeight.regular,
     letterSpacing: 0,
   },
+  /** 12/16·600 */
+  caption1Strong: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: fontWeight.semibold,
+    letterSpacing: 0,
+  },
   /** 11/14·500 */
   caption2: {
     fontSize: 11,
     lineHeight: 14,
     fontWeight: fontWeight.medium,
+    letterSpacing: 0,
+  },
+  /** 11/14·600 */
+  caption2Strong: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: fontWeight.semibold,
     letterSpacing: 0,
   },
 } as const satisfies Record<string, TypographyToken>;

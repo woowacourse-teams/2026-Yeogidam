@@ -20,7 +20,7 @@ import {
 } from '../../saved-places/components/libraryTheme';
 import { PlaceTabEmptyState } from './PlaceTabEmptyState';
 import { Text } from '@design-system/Text';
-import { colors, fontWeight } from '@design-system/tokens';
+import { colors } from '@design-system/tokens';
 
 type PlacePostGridProps = {
   reels: PlaceReel[];
@@ -204,7 +204,7 @@ export function PostCard({
         </View>
       ) : null}
       <Text
-        variant="body2"
+        variant="body2Strong"
         style={styles.title}
         numberOfLines={1}
         ellipsizeMode="tail"
@@ -285,10 +285,8 @@ const styles = StyleSheet.create({
   account: {
     flex: 1,
   },
-  // 2열 카드라 카드 제목에 headline(18) 대신 body2(14)를 쓰고 굵기만 올립니다.
   title: {
     marginTop: 1,
-    fontWeight: fontWeight.semibold,
   },
   state: {
     alignItems: 'center',

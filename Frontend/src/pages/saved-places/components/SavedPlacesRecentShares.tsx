@@ -14,7 +14,7 @@ import Svg, {Circle} from 'react-native-svg';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
 import {Text} from '@design-system/Text';
-import {colors, fontWeight} from '@design-system/tokens';
+import {colors} from '@design-system/tokens';
 import {getHistoryReelPlaceCount} from '../../../entities/content/history-api';
 import type {HistoryReel} from '../../../entities/content/types';
 import {focusAccessibility} from '../../../lib/accessibility';
@@ -351,17 +351,17 @@ export function SavedPlacesRecentShares({
               />
               <Text
                 numberOfLines={1}
-                variant="caption1"
+                variant={
+                  status === 'processing' || status === 'done'
+                    ? 'caption1Strong'
+                    : 'caption1'
+                }
                 color={
                   status === 'processing'
                     ? RING_COLORS.labelProcessing
                     : status === 'done'
                     ? RING_COLORS.labelDone
                     : colors.text.tertiary
-                }
-                style={
-                  (status === 'processing' || status === 'done') &&
-                  styles.labelStrong
                 }>
                 {label}
               </Text>
@@ -480,10 +480,6 @@ const styles = StyleSheet.create({
     backgroundColor: RING_COLORS.doneMarker,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  // 처리 중·완료 라벨은 한 단계 굵게 보여 줍니다.
-  labelStrong: {
-    fontWeight: fontWeight.semibold,
   },
   pressed: {
     opacity: 0.72,
