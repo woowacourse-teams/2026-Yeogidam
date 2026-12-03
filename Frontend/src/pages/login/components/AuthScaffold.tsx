@@ -5,12 +5,13 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../../analytics/uiEvents';
 
 type AuthScaffoldProps = {
@@ -46,7 +47,7 @@ export function AuthScaffold({
             onBack();
           }}
           style={styles.closeButton}>
-          <MaterialIcons color="#121212" name="close" size={34} />
+          <MaterialIcons color={colors.text.primary} name="close" size={34} />
         </Pressable>
       ) : (
         <View style={styles.closeButtonSpacer} />
@@ -61,8 +62,17 @@ export function AuthScaffold({
 
       {title ? (
         <View style={styles.copySection}>
-          <Text style={styles.title}>{title}</Text>
-          {description ? <Text style={styles.description}>{description}</Text> : null}
+          <Text variant="title1" style={styles.title}>
+            {title}
+          </Text>
+          {description ? (
+            <Text
+              variant="body2"
+              color={colors.text.secondary}
+              style={styles.description}>
+              {description}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -74,7 +84,7 @@ export function AuthScaffold({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   content: {
     paddingHorizontal: 28,
@@ -102,17 +112,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 28,
-    lineHeight: 36,
-    fontWeight: '700',
-    color: '#121212',
     textAlign: 'center',
   },
   description: {
     marginTop: 10,
-    fontSize: 15,
-    lineHeight: 22,
-    color: '#7d7d84',
     textAlign: 'center',
   },
 });

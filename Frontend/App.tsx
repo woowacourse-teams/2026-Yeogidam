@@ -1889,7 +1889,7 @@ function App() {
   const screenLayers: BackScreen[] = flowState.kind === 'auth'
     ? flowState.stack.map((screen, index) => ({
         key: `auth-${index}-${screen}`,
-        content: wrapScreen(renderScreen(screen)),
+        content: wrapScreen(renderScreen(screen), false, true),
       }))
     : [...visitedTabsRef.current].map(tab => ({
         key: tab,
@@ -2025,6 +2025,7 @@ function App() {
           isMapScreen
             ? 'transparent'
             : (TOKENIZED_TABS.has(currentScreen) && activeLayerKey === currentScreen) ||
+              flowState.kind === 'auth' ||
               activeLayerKey === 'detail' ||
               activeLayerKey.startsWith('myPage-') ||
               (reelDetail !== null &&

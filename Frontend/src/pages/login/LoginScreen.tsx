@@ -4,11 +4,12 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
 import {AuthScaffold} from './components/AuthScaffold';
 import type {NormalizedAuthError} from '../../lib/auth/errors';
@@ -121,15 +122,19 @@ export function LoginScreen({
               {'imageSource' in button ? (
                 <Image source={button.imageSource} style={styles.socialIconImage} />
               ) : (
-                <MaterialIcons color="#121212" name={button.icon} size={24} />
+                <MaterialIcons color={colors.text.primary} name={button.icon} size={24} />
               )}
             </View>
-            <Text style={[styles.socialLabel, styles[`${button.variant}Label`]]}>
+            <Text
+              variant="body1Strong"
+              color={
+                button.variant === 'kakao' ? KAKAO_LABEL_COLOR : colors.text.primary
+              }>
               {button.label}
             </Text>
             {button.variant === pendingSocialProvider ? (
               <View style={styles.loadingIndicator}>
-                <ActivityIndicator color="#191919" size="small" />
+                <ActivityIndicator color={colors.text.primary} size="small" />
               </View>
             ) : null}
           </Pressable>
@@ -146,15 +151,24 @@ export function LoginScreen({
             onBrowseAsGuest();
           }}
           style={({pressed}) => [styles.browseButton, pressed && styles.pressed]}>
-          <Text style={styles.browseText}>로그인 없이 둘러보기</Text>
+          <Text
+            variant="body2"
+            color={colors.text.secondary}
+            style={styles.browseText}>
+            로그인 없이 둘러보기
+          </Text>
         </Pressable>
       ) : null}
 
       {socialLoginError ? (
         <View style={styles.errorBox}>
-          <Text style={styles.errorMessage}>{socialLoginError.message}</Text>
+          <Text variant="body2Strong" color={colors.status.danger}>
+            {socialLoginError.message}
+          </Text>
           {socialLoginError.retryable ? (
-            <Text style={styles.retryMessage}>로그인 버튼을 다시 눌러 재시도해주세요.</Text>
+            <Text variant="body2" color={colors.status.danger}>
+              로그인 버튼을 다시 눌러 재시도해주세요.
+            </Text>
           ) : null}
         </View>
       ) : null}
@@ -163,9 +177,15 @@ export function LoginScreen({
         <View style={styles.linkRow}>
           {footerLinks.map((label, index) => (
             <React.Fragment key={label}>
-              {index > 0 ? <Text style={styles.linkDivider}>|</Text> : null}
+              {index > 0 ? (
+                <Text variant="body2" color={colors.border.strong}>
+                  |
+                </Text>
+              ) : null}
               <Pressable hitSlop={8} onPress={footerLinkActions[label]}>
-                <Text style={styles.linkText}>{label}</Text>
+                <Text variant="body2Strong" color={colors.text.secondary}>
+                  {label}
+                </Text>
               </Pressable>
             </React.Fragment>
           ))}
@@ -174,6 +194,10 @@ export function LoginScreen({
     </AuthScaffold>
   );
 }
+
+// 카카오 로그인 버튼 가이드의 글자색(도메인 값, README 공통 규칙 3).
+// eslint-disable-next-line no-restricted-syntax
+const KAKAO_LABEL_COLOR = '#191919';
 
 const styles = StyleSheet.create({
   main: {
@@ -189,8 +213,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   browseText: {
-    color: '#52525b',
-    fontSize: 14,
     textDecorationLine: 'underline',
   },
   socialButton: {
@@ -202,17 +224,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   kakaoButton: {
+    // 카카오 로그인 버튼 가이드의 브랜드 색이라 디자인 토큰이 아닌 도메인 값입니다(README 공통 규칙 3).
+    // eslint-disable-next-line no-restricted-syntax
     backgroundColor: '#fee500',
   },
   appleButton: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: colors.border.default,
   },
   googleButton: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: colors.border.default,
   },
   iconWrap: {
     position: 'absolute',
@@ -236,19 +260,6 @@ const styles = StyleSheet.create({
   googleIconWrap: {
     backgroundColor: 'transparent',
   },
-  socialLabel: {
-    fontSize: 18,
-    fontWeight: '500',
-  },
-  kakaoLabel: {
-    color: '#191919',
-  },
-  appleLabel: {
-    color: '#121212',
-  },
-  googleLabel: {
-    color: '#121212',
-  },
   footer: {
     alignItems: 'center',
     marginTop: 18,
@@ -258,15 +269,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-  },
-  linkDivider: {
-    fontSize: 15,
-    color: '#d1d1d6',
-  },
-  linkText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#666666',
   },
   pressed: {
     opacity: 0.78,
@@ -281,19 +283,9 @@ const styles = StyleSheet.create({
   errorBox: {
     marginTop: 18,
     borderRadius: 16,
-    backgroundColor: '#fff7ed',
+    backgroundColor: colors.bg.highlight,
     paddingHorizontal: 16,
     paddingVertical: 14,
     gap: 4,
-  },
-  errorMessage: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#9a3412',
-  },
-  retryMessage: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#c2410c',
   },
 });
