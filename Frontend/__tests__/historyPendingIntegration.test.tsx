@@ -5,9 +5,9 @@ import {saveContent} from '../src/entities/content/api';
 import {getHistoryReels} from '../src/entities/content/history-api';
 import {getSharedSaveState, setSharedSaveState} from '../src/lib/reel-save-state';
 import {HistoryScreen} from '../src/pages/history/HistoryScreen';
-import {SavedPlacesLinkDialog} from '../src/pages/saved-places/components/SavedPlacesLinkDialog';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
-import {SavedPlacesScreen} from '../src/pages/saved-places/SavedPlacesScreen';
+import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {SavedBoxScreen} from '../src/pages/saved-box';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -82,7 +82,7 @@ test('보관함에서 링크를 저장하면 열려 있는 히스토리에 처�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />
+        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -110,7 +110,7 @@ test('저장을 누른 직후(서버 응답 전)에도 임시 항목이 보인�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />
+        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -137,7 +137,7 @@ test('링크를 저장한 뒤 히스토리를 처음 열어도 처리 중 항목
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />,
+      <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
     );
   });
   await ReactTestRenderer.act(async () => {
@@ -151,7 +151,7 @@ test('링크를 저장한 뒤 히스토리를 처음 열어도 처리 중 항목
   await ReactTestRenderer.act(async () => {
     renderer.update(
       <>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />
+        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -177,7 +177,7 @@ test('즉시 완료된 링크도 서버 목록에 나타날 때까지 히스토�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />
+        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -190,7 +190,7 @@ test('즉시 완료된 링크도 서버 목록에 나타날 때까지 히스토�
   });
 
   expect(historyItemIds(renderer)).toEqual(['8']);
-  expect(renderer.root.findByType(SavedPlacesRecentShares).props.reels.map(
+  expect(renderer.root.findByType(RecentShares).props.reels.map(
     (reel: {id: string}) => reel.id,
   )).toEqual(['8']);
   expect(getSharedSaveState()?.status).toBe('COMPLETED');
@@ -229,7 +229,7 @@ test('서버가 실패 상태로 접수한 링크도 히스토리에 바로 표�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />
+        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -241,7 +241,7 @@ test('서버가 실패 상태로 접수한 링크도 히스토리에 바로 표�
     await renderer.root.findByType(SavedPlacesLinkDialog).props.onSubmit();
   });
   expect(historyItemIds(renderer)).toEqual(['8']);
-  expect(renderer.root.findByType(SavedPlacesRecentShares).props.reels.map(
+  expect(renderer.root.findByType(RecentShares).props.reels.map(
     (reel: {id: string}) => reel.id,
   )).toEqual(['8']);
   await ReactTestRenderer.act(async () => renderer.unmount());

@@ -9,15 +9,15 @@ import {clearRecentShares, subscribeRecentShares} from '../src/entities/content/
 import {deleteSavedMedia, getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
-import {SavedPlacesLinkDialog} from '../src/pages/saved-places/components/SavedPlacesLinkDialog';
-import {SavedPostGrid} from '../src/pages/saved-places/components/SavedPostGrid';
-import {SavedPlaceGrid} from '../src/pages/saved-places/components/SavedPlaceGrid';
-import {SavedPlacesViewToggle} from '../src/pages/saved-places/components/SavedPlacesViewToggle';
-import {SavedPlacesScreen} from '../src/pages/saved-places/SavedPlacesScreen';
+import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
+import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
+import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
+import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {SavedBoxScreen} from '../src/pages/saved-box';
 import {showAlert} from '../src/lib/app-alert';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import {announce, focusAccessibility} from '../src/lib/accessibility';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(
@@ -93,7 +93,7 @@ async function render(onEditModeChange?: (isEditing: boolean) => void) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPlacesScreen onEditModeChange={onEditModeChange} onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen onEditModeChange={onEditModeChange} onOpenDetail={jest.fn()} />,
     );
   });
   return renderer;
@@ -140,7 +140,7 @@ test('인스타그램 공유가 완료되면 보관함이 열려 있어도 게�
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPlacesScreen
+      <SavedBoxScreen
         onOpenDetail={jest.fn()}
         onSharedResultConsumed={onSharedResultConsumed}
       />,
@@ -168,7 +168,7 @@ test('인스타그램 공유가 완료되면 보관함이 열려 있어도 게�
     });
   });
   expect(jest.mocked(getSavedMedia).mock.calls.length).toBe(initialPostRequests + 1);
-  expect(renderer.root.findByType(SavedPostGrid).props.reels.map(
+  expect(renderer.root.findByType(PostGrid).props.reels.map(
     (reel: HistoryReel) => reel.id,
   )).toEqual(['8']);
 
@@ -183,7 +183,7 @@ test('인스타그램 공유의 게시물 반영이 두 번의 조회보다 늦�
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPlacesScreen onOpenDetail={jest.fn()} onSharedResultConsumed={onSharedResultConsumed} />,
+      <SavedBoxScreen onOpenDetail={jest.fn()} onSharedResultConsumed={onSharedResultConsumed} />,
     );
   });
   jest.mocked(getSavedMedia)
@@ -210,7 +210,7 @@ test('인스타그램 공유의 게시물 반영이 두 번의 조회보다 늦�
   expect(onSharedResultConsumed).not.toHaveBeenCalled();
 
   await tick(1500);
-  expect(renderer.root.findByType(SavedPostGrid).props.reels.map(
+  expect(renderer.root.findByType(PostGrid).props.reels.map(
     (reel: HistoryReel) => reel.id,
   )).toEqual(['8']);
   expect(onSharedResultConsumed).toHaveBeenCalledWith('share-8');
@@ -237,7 +237,7 @@ test('히스토리의 처리 중 공유가 완료되면 보관함의 게시물�
   });
   expect(jest.mocked(getSavedMedia).mock.calls.length).toBeGreaterThan(postRequestsBeforeCompletion);
   expect(jest.mocked(getSavedPlaces).mock.calls.length).toBeGreaterThan(placeRequestsBeforeCompletion);
-  expect(renderer.root.findByType(SavedPostGrid).props.reels.map(
+  expect(renderer.root.findByType(PostGrid).props.reels.map(
     (reel: HistoryReel) => reel.id,
   )).toEqual(['8']);
   subscription.unsubscribe();
@@ -287,7 +287,7 @@ test('링크가 즉시 완료돼도 게시물 목록 반영이 늦으면 장소�
   expect(jest.mocked(getSavedMedia).mock.calls.length).toBe(2);
   await tick(700);
 
-  expect(renderer.root.findByType(SavedPostGrid).props.reels.map(
+  expect(renderer.root.findByType(PostGrid).props.reels.map(
     (reel: HistoryReel) => reel.id,
   )).toEqual(['8']);
   expect(jest.mocked(getSavedPlaces).mock.calls.length).toBeGreaterThanOrEqual(placesBeforeSave + 2);
@@ -315,7 +315,7 @@ test('게시물이 먼저 반영돼도 저장 장소가 늦으면 장소를 다�
     renderer.root.findByType(SavedPlacesViewToggle).props.onChangeView('places');
   });
 
-  expect(renderer.root.findByType(SavedPlaceGrid).props.places.map(
+  expect(renderer.root.findByType(PlaceGrid).props.places.map(
     (place: {id: string}) => place.id,
   )).toEqual(['place-1']);
   await ReactTestRenderer.act(async () => renderer.unmount());
@@ -344,18 +344,18 @@ test('목록 조회가 연속으로 실패하면 세 번째에 처리 상태 확
 });
 
 test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 기존 빈 화면을 유지한다', async () => {
-  const {SavedPlacesSkeleton} = require('../src/pages/saved-places/components/SavedPlacesSkeleton');
-  const {SavedPlacesEmptyState} = require('../src/pages/saved-places/components/SavedPlacesEmptyState');
-  const {SavedPlacesErrorState} = require('../src/pages/saved-places/components/SavedPlacesErrorState');
+  const {SavedPlacesSkeleton} = require('../src/pages/saved-box/components/SavedPlacesSkeleton');
+  const {SavedPlacesEmptyState} = require('../src/pages/saved-box/components/SavedPlacesEmptyState');
+  const {SavedPlacesErrorState} = require('../src/pages/saved-box/components/SavedPlacesErrorState');
   const renderer = await render();
-  const onOpenDetail = renderer.root.findByType(SavedPlacesScreen).props.onOpenDetail;
+  const onOpenDetail = renderer.root.findByType(SavedBoxScreen).props.onOpenDetail;
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedPlacesScreen isActive={false} onOpenDetail={onOpenDetail} />);
+    renderer.update(<SavedBoxScreen isActive={false} onOpenDetail={onOpenDetail} />);
   });
   let rejectQuery!: (error: unknown) => void;
   jest.mocked(getSavedPlaces).mockImplementationOnce(() => new Promise((_, reject) => { rejectQuery = reject; }));
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedPlacesScreen isActive onOpenDetail={onOpenDetail} />);
+    renderer.update(<SavedBoxScreen isActive onOpenDetail={onOpenDetail} />);
   });
   expect(renderer.root.findAllByType(SavedPlacesSkeleton)).toHaveLength(0);
   expect(renderer.root.findAllByType(SavedPlacesEmptyState)).toHaveLength(1);
@@ -373,7 +373,7 @@ test('게시물 탭은 saved-media 목록을 그리고 다음 커서로 이어 �
     .mockResolvedValueOnce({reels: [historyReel('81', 'COMPLETED')], nextCursor: cursor})
     .mockResolvedValueOnce({reels: [historyReel('80', 'COMPLETED')], nextCursor: null});
   const renderer = await render();
-  expect(renderer.root.findByType(SavedPostGrid).props.reels.map((reel: HistoryReel) => reel.id)).toEqual(['81']);
+  expect(renderer.root.findByType(PostGrid).props.reels.map((reel: HistoryReel) => reel.id)).toEqual(['81']);
   const list = renderer.root.findAllByType(ScrollView).find(node => typeof node.props.onScroll === 'function');
   await ReactTestRenderer.act(async () => {
     list?.props.onScroll({nativeEvent: {
@@ -383,7 +383,7 @@ test('게시물 탭은 saved-media 목록을 그리고 다음 커서로 이어 �
     }});
   });
   expect(getSavedMedia).toHaveBeenCalledWith(cursor);
-  expect(renderer.root.findByType(SavedPostGrid).props.reels.map((reel: HistoryReel) => reel.id)).toEqual(['81', '80']);
+  expect(renderer.root.findByType(PostGrid).props.reels.map((reel: HistoryReel) => reel.id)).toEqual(['81', '80']);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -405,7 +405,7 @@ test('게시물 편집에서 선택한 ID를 삭제 API로 보내고 목록을 �
   const renderer = await render(onEditModeChange);
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesViewToggle).props.onPressEdit();
-    renderer.root.findByType(SavedPostGrid).props.onToggleReelSelection('81');
+    renderer.root.findByType(PostGrid).props.onToggleReelSelection('81');
   });
   expect(onEditModeChange).toHaveBeenCalledWith(true);
   // 편집 모드에 들어가면 스크린 리더로 알려 준다.
@@ -435,7 +435,7 @@ test('장소 편집은 북마크 해제를 안내하고 저장 장소 ID로 해�
   });
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesViewToggle).props.onPressEdit();
-    renderer.root.findByType(SavedPlaceGrid).props.onTogglePlaceSelection('1');
+    renderer.root.findByType(PlaceGrid).props.onTogglePlaceSelection('1');
   });
   await ReactTestRenderer.act(async () => {
     renderer.root.findByProps({accessibilityLabel: '선택한 장소 1개 북마크 해제하기'}).props.onPress();
@@ -489,7 +489,7 @@ describe('장소 찾기 상태 안내', () => {
     await saveLink(renderer);
 
     // 닫히는 중에는 아직 옮기지 않는다.
-    const recentShares = () => renderer.root.findByType(SavedPlacesRecentShares);
+    const recentShares = () => renderer.root.findByType(RecentShares);
     expect(recentShares().props.focusRequest).toBeNull();
     expect(focusAccessibility).not.toHaveBeenCalled();
 

@@ -6,7 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
 import type { HistoryReel } from '../entities/content/types';
-import { getPlaceholderGradient } from '../pages/saved-places/components/libraryTheme';
+import { getPlaceholderGradient } from '../pages/saved-box/components/libraryTheme';
 
 export const RING_SIZE = 56;
 const RING_WIDTH = 2;
@@ -24,9 +24,9 @@ const RING_COLORS = {
   labelDone: colors.status.success.marker,
 } as const;
 
-export type StoryStatus = 'processing' | 'pending' | 'done' | 'failed';
+export type ShareStatus = 'processing' | 'pending' | 'done' | 'failed';
 
-function StoryThumbnail({ reel, index }: { reel: HistoryReel; index: number }) {
+function ShareThumbnail({ reel, index }: { reel: HistoryReel; index: number }) {
   const source = reel.local_thumbnail_source
     ? reel.local_thumbnail_source
     : reel.instagram_thumbnail_url
@@ -107,8 +107,8 @@ function ProgressRing() {
   );
 }
 
-type StoryRingProps = {
-  status: StoryStatus;
+type ShareStatusRingProps = {
+  status: ShareStatus;
   reel: HistoryReel;
   index: number;
   extractedCount?: number;
@@ -116,12 +116,15 @@ type StoryRingProps = {
   label?: string;
 };
 
-export default function StoryRing({label, ...ringProps}: StoryRingProps) {
+export default function ShareStatusRing({
+  label,
+  ...ringProps
+}: ShareStatusRingProps) {
   if (!label) {
     return <Ring {...ringProps} />;
   }
 
-  const {status} = ringProps;
+  const { status } = ringProps;
 
   return (
     <View style={styles.labeled}>
@@ -137,8 +140,8 @@ export default function StoryRing({label, ...ringProps}: StoryRingProps) {
           status === 'processing'
             ? RING_COLORS.labelProcessing
             : status === 'done'
-              ? RING_COLORS.labelDone
-              : colors.text.tertiary
+            ? RING_COLORS.labelDone
+            : colors.text.tertiary
         }
       >
         {label}
@@ -152,7 +155,7 @@ function Ring({
   reel,
   index,
   extractedCount,
-}: Omit<StoryRingProps, 'label'>) {
+}: Omit<ShareStatusRingProps, 'label'>) {
   if (status === 'pending') {
     return (
       <View style={[styles.ring, styles.pendingRing]}>
@@ -166,7 +169,7 @@ function Ring({
       <View style={styles.ringBox}>
         <ProgressRing />
         <View style={styles.thumbnailHolder}>
-          <StoryThumbnail index={index} reel={reel} />
+          <ShareThumbnail index={index} reel={reel} />
         </View>
       </View>
     );
@@ -183,7 +186,7 @@ function Ring({
       ]}
     >
       <View style={styles.thumbnailHolder}>
-        <StoryThumbnail index={index} reel={reel} />
+        <ShareThumbnail index={index} reel={reel} />
       </View>
       {status === 'done' && extractedCount !== undefined ? (
         <View style={styles.countMarker}>

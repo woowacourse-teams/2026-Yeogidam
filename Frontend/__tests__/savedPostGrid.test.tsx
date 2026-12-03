@@ -3,7 +3,7 @@ import {Image, StyleSheet, useWindowDimensions} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import type {HistoryReel} from '../src/entities/content/types';
-import {SavedPostGrid} from '../src/pages/saved-places/components/SavedPostGrid';
+import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 
 jest.mock('react-native-linear-gradient', () => 'LinearGradient');
 
@@ -15,11 +15,11 @@ const reel = {
   created_at: '2026-11-04T00:00:00Z',
 } as HistoryReel;
 
-async function renderGrid(props: Partial<React.ComponentProps<typeof SavedPostGrid>>) {
+async function renderGrid(props: Partial<React.ComponentProps<typeof PostGrid>>) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPostGrid onPressReel={jest.fn()} reels={[reel]} {...props} />,
+      <PostGrid onPressReel={jest.fn()} reels={[reel]} {...props} />,
     );
   });
   return renderer.root.findAll(

@@ -10,7 +10,7 @@ import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import {
   LIBRARY_GRID_GAP,
   LIBRARY_GUTTER,
-} from '../../saved-places/components/libraryTheme';
+} from '../../saved-box/components/libraryTheme';
 import { PlaceTabEmptyState } from './PlaceTabEmptyState';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';

@@ -4,7 +4,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import {searchSavedMedia} from '../src/entities/content/saved-media-api';
 import {searchSavedPlaces} from '../src/entities/info/api';
 import type {Place} from '../src/entities/place/types';
-import {useSavedLibrarySearch} from '../src/pages/saved-places/useSavedLibrarySearch';
+import {useSavedLibrarySearch} from '../src/pages/saved-box/useSavedLibrarySearch';
 
 jest.mock('../src/entities/info/api', () => ({searchSavedPlaces: jest.fn()}));
 jest.mock('../src/entities/content/saved-media-api', () => ({searchSavedMedia: jest.fn()}));

@@ -3,14 +3,16 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
-import StoryRing from '../../../components/StoryRing';
+import ShareStatusRing, {
+  type ShareStatus,
+} from '../../../components/ShareStatusRing';
 import { getHistoryReelPlaceCount } from '../../../entities/content/history-api';
 import type { HistoryReel } from '../../../entities/content/types';
 import { focusAccessibility } from '../../../lib/accessibility';
 import { getRecentShareAccessibilityLabel } from '../shareStatusMessages';
 import { LIBRARY_GUTTER } from './libraryTheme';
 
-type SavedPlacesRecentSharesProps = {
+type RecentSharesProps = {
   reels: HistoryReel[];
   onPressAdd: () => void;
   /** 오른쪽 위 "전체보기"를 눌렀을 때 히스토리 화면으로 이동합니다. */
@@ -39,9 +41,7 @@ const RING_COLORS = {
   addIcon: colors.primary[600],
 } as const;
 
-type StoryStatus = 'processing' | 'pending' | 'done' | 'failed';
-
-function toStoryStatus(status: HistoryReel['processing_status']): StoryStatus {
+function toShareStatus(status: HistoryReel['processing_status']): ShareStatus {
   switch (status) {
     case 'COMPLETED':
       return 'done';
@@ -95,7 +95,7 @@ function useExtractedPlaceCounts(reels: HistoryReel[]) {
   return counts;
 }
 
-function getStoryLabel(status: StoryStatus) {
+function getShareStatusLabel(status: ShareStatus) {
   switch (status) {
     case 'processing':
       return '장소 찾는 중';
@@ -108,13 +108,13 @@ function getStoryLabel(status: StoryStatus) {
   }
 }
 
-export function SavedPlacesRecentShares({
+export function RecentShares({
   reels,
   onPressAdd,
   onPressViewAll,
   onPressReel,
   focusRequest = null,
-}: SavedPlacesRecentSharesProps) {
+}: RecentSharesProps) {
   const visibleReels = reels.slice(0, MAX_RECENT_REELS);
   const counts = useExtractedPlaceCounts(visibleReels);
   const itemRefs = useRef(new Map<string, View>());
@@ -175,9 +175,9 @@ export function SavedPlacesRecentShares({
 
       <View style={styles.row}>
         {visibleReels.map((reel, index) => {
-          const status = toStoryStatus(reel.processing_status);
+          const status = toShareStatus(reel.processing_status);
           const extractedCount = counts[reel.id];
-          const label = getStoryLabel(status);
+          const label = getShareStatusLabel(status);
 
           return (
             <Pressable
@@ -194,7 +194,7 @@ export function SavedPlacesRecentShares({
               onPress={() => onPressReel?.(reel)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >
-              <StoryRing
+              <ShareStatusRing
                 index={index}
                 reel={reel}
                 extractedCount={extractedCount}

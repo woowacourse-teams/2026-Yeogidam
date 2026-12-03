@@ -117,7 +117,7 @@ import { AccountDeletionScreen } from './src/pages/my-page/AccountDeletionScreen
 import { MyPageScreen } from './src/pages/my-page/MyPageScreen';
 import { TermsAgreementScreen } from './src/pages/my-page/TermsAgreementScreen';
 import { PlaceDetailScreen } from './src/pages/place-detail/PlaceDetailScreen';
-import { SavedPlacesScreen } from './src/pages/saved-places/SavedPlacesScreen';
+import { SavedBoxScreen } from './src/pages/saved-box';
 import { SplashScreen } from './src/pages/splash/SplashScreen';
 import {
   clearShareResult,
@@ -1666,7 +1666,7 @@ function App() {
     if (screen === 'saved') {
       // 대기함 복원 시 onOpenInbox={() => openMainScreen('inBox')} 연결을 되살립니다.
       return (
-        <SavedPlacesScreen
+        <SavedBoxScreen
           key={
             isAuthenticated === false
               ? `guest-saved-${tabRefreshCount.saved}`

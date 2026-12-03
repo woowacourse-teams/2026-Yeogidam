@@ -5,9 +5,9 @@ import ReactTestRenderer from 'react-test-renderer';
 import {BottomNavigationBar} from '../src/components/BottomNavigationBar';
 import {CategoryFilterChips} from '../src/components/CategoryFilterChips';
 import {PlaceTabs} from '../src/pages/place-detail/components/PlaceTabs';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
-import {SavedPlacesViewToggle} from '../src/pages/saved-places/components/SavedPlacesViewToggle';
-import {getRecentShareAccessibilityLabel} from '../src/pages/saved-places/shareStatusMessages';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {getRecentShareAccessibilityLabel} from '../src/pages/saved-box/shareStatusMessages';
 import type {HistoryReel} from '../src/entities/content/types';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -97,7 +97,7 @@ describe('최근 공유', () => {
     const onPressAdd = jest.fn();
     const onPressViewAll = jest.fn();
     const renderer = await render(
-      <SavedPlacesRecentShares
+      <RecentShares
         onPressAdd={onPressAdd}
         onPressViewAll={onPressViewAll}
         reels={[reel]}

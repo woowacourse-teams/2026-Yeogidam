@@ -10,8 +10,8 @@ import type {Place} from '../src/entities/place/types';
 import {CopyToastProvider} from '../src/pages/place-detail/components/CopyToast';
 import {PlaceDetailHeader} from '../src/pages/place-detail/components/PlaceDetailHeader';
 import {PlaceInfo} from '../src/pages/place-detail/components/PlaceInfo';
-import {SavedPlaceGrid} from '../src/pages/saved-places/components/SavedPlaceGrid';
-import {SavedPostGrid} from '../src/pages/saved-places/components/SavedPostGrid';
+import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
+import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('../src/assets/icons/place-detail/instagram-outline.svg', () => 'InstagramIcon');
@@ -75,7 +75,7 @@ function findByLabelPrefix(
 
 describe('보관함 카드 (S6)', () => {
   test('게시물 카드는 종류·제목·작성자를 읽는다', async () => {
-    const renderer = await render(<SavedPostGrid onPressReel={jest.fn()} reels={[reel]} />);
+    const renderer = await render(<PostGrid onPressReel={jest.fn()} reels={[reel]} />);
 
     const labels = findByLabelPrefix(renderer, '게시물, ').map(
       node => node.props.accessibilityLabel,
@@ -84,7 +84,7 @@ describe('보관함 카드 (S6)', () => {
   });
 
   test('장소 카드는 종류·이름·카테고리를 읽는다', async () => {
-    const renderer = await render(<SavedPlaceGrid onPressPlace={jest.fn()} places={[place]} />);
+    const renderer = await render(<PlaceGrid onPressPlace={jest.fn()} places={[place]} />);
 
     const labels = findByLabelPrefix(renderer, '장소, ').map(
       node => node.props.accessibilityLabel,
@@ -94,7 +94,7 @@ describe('보관함 카드 (S6)', () => {
 
   test('편집 중에는 이름 뒤에 선택 여부를 값으로 읽는다 (S4)', async () => {
     const renderer = await render(
-      <SavedPlaceGrid
+      <PlaceGrid
         isEditing
         onPressPlace={jest.fn()}
         places={[place]}

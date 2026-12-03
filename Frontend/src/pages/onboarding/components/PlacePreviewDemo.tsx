@@ -11,7 +11,7 @@ import {
 } from '../../../components/SearchBar';
 import type { StepMediaFrame } from '../../../components/StepPager';
 import { ONBOARDING_PLACES } from '../../../entities/onboarding/data';
-import { SavedPlaceGrid } from '../../saved-places/components/SavedPlaceGrid';
+import { PlaceGrid } from '../../saved-box/components/PlaceGrid';
 
 // 실제 화면 크기로 그린 뒤 프레임에 맞게 줄인다.
 const CANVAS_WIDTH = 402;
@@ -121,7 +121,7 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
               ],
             }}
           >
-            <SavedPlaceGrid places={ONBOARDING_PLACES} onPressPlace={noop} />
+            <PlaceGrid places={ONBOARDING_PLACES} onPressPlace={noop} />
           </Animated.View>
         </View>
 
@@ -181,7 +181,7 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
   );
 }
 
-// 보관함·지도 시트 스타일은 SavedPlacesScreen, PlaceResultSheet와 같은 값을 쓴다.
+// 보관함·지도 시트 스타일은 SavedBoxScreen, PlaceResultSheet와 같은 값을 쓴다.
 const styles = StyleSheet.create({
   viewport: {
     overflow: 'hidden',

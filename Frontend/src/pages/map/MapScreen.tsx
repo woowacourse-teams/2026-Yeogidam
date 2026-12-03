@@ -91,7 +91,7 @@ import {
 } from '../../lib/location-permission';
 
 import type { BackGestureRegion } from '../../components/navigation/SwipeBackStack';
-import { SEARCH_QUERY_MAX_LENGTH } from '../saved-places/useSavedLibrarySearch';
+import { SEARCH_QUERY_MAX_LENGTH } from '../saved-box/useSavedLibrarySearch';
 import {
   filterPlacesByKeyword,
   isAuthenticationError,

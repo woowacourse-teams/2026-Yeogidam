@@ -56,7 +56,7 @@ import { takePrefetchedSavedPlaces } from '../../entities/info/savedPlacesPrefet
 import type { SavedPlacesApiError } from '../../entities/info/types';
 import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
-import { SavedPlaceGrid } from './components/SavedPlaceGrid';
+import { PlaceGrid } from './components/PlaceGrid';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
 import { SavedPlacesLinkDialog } from './components/SavedPlacesLinkDialog';
 import {
@@ -69,12 +69,12 @@ import {
   useScreenReaderEnabled,
   visuallyHiddenTextStyle,
 } from '../../lib/accessibility';
-import { SavedPlacesRecentShares } from './components/SavedPlacesRecentShares';
+import { RecentShares } from './components/RecentShares';
 import {
   type SavedLibraryView,
   SavedPlacesViewToggle,
 } from './components/SavedPlacesViewToggle';
-import { SavedPostGrid } from './components/SavedPostGrid';
+import { PostGrid } from './components/PostGrid';
 import {
   INITIAL_BAR_REVEAL,
   INITIAL_BAR_SCROLL_STATE,
@@ -178,7 +178,7 @@ type ShareApiDiagnostics = {
   queryFailureReason: string | null;
 };
 
-type SavedPlacesScreenProps = {
+type SavedBoxScreenProps = {
   isActive?: boolean;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onOpenDetail: (place: Place, context?: SavedPlaceViewContext) => void;
@@ -204,7 +204,7 @@ type SavedPlacesScreenProps = {
   onSharedResultConsumed?: (requestId?: string) => Promise<void>;
 };
 
-export function SavedPlacesScreen({
+export function SavedBoxScreen({
   isActive: isScreenActive = true,
   onNestedBackStateChange,
   onOpenDetail,
@@ -223,7 +223,7 @@ export function SavedPlacesScreen({
   places: providedPlaces,
   onDeleteGuestPlaces,
   onSharedResultConsumed,
-}: SavedPlacesScreenProps) {
+}: SavedBoxScreenProps) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('saved');
   const initialScrollOffsetRef = useRef(initialScrollOffset);
@@ -2050,7 +2050,7 @@ export function SavedPlacesScreen({
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
           >
-            <SavedPlacesRecentShares
+            <RecentShares
               reels={recentRowReels}
               onPressReel={handleOpenRecentReel}
               onPressViewAll={handleOpenHistory}
@@ -2087,7 +2087,7 @@ export function SavedPlacesScreen({
               />
             ) : libraryView === 'places' ? (
               <>
-                <SavedPlaceGrid
+                <PlaceGrid
                   isEditing={isEditing}
                   places={filteredPlaces}
                   onLongPressPlace={enterEditMode}
@@ -2128,7 +2128,7 @@ export function SavedPlacesScreen({
               </>
             ) : (
               <>
-                <SavedPostGrid
+                <PostGrid
                   isEditing={isEditingPosts}
                   reels={visiblePostReels}
                   onLongPressReel={enterPostEditMode}

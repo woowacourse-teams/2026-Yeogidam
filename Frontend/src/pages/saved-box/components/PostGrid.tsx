@@ -8,7 +8,7 @@ import {LIBRARY_GRID_GAP, LIBRARY_GUTTER} from './libraryTheme';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
-type SavedPostGridProps = {
+type PostGridProps = {
   isEditing?: boolean;
   reels: HistoryReel[];
   onLongPressReel?: () => void;
@@ -22,14 +22,14 @@ function getPostTitle(reel: HistoryReel) {
   return normalizeReelTitle(reel.instagram_description, reel.instagram_title);
 }
 
-export function SavedPostGrid({
+export function PostGrid({
   isEditing = false,
   reels,
   onLongPressReel,
   onPressReel,
   onToggleReelSelection,
   selectedReelIds,
-}: SavedPostGridProps) {
+}: PostGridProps) {
   // 길게 눌러 편집을 시작한 뒤 손을 뗄 때 이어지는 누름은 상세로 넘기지 않습니다.
   const didLongPressRef = useRef(false);
   const {width} = useWindowDimensions();

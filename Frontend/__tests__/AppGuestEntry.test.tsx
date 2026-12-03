@@ -24,7 +24,7 @@ import {getCurrentProfile} from '../src/entities/info/api';
 import {signInWithGoogle} from '../src/lib/auth/signInWithGoogle';
 import {OnboardingScreen} from '../src/pages/onboarding/OnboardingScreen';
 import {LoginScreen} from '../src/pages/login/LoginScreen';
-import {SavedPlacesScreen} from '../src/pages/saved-places/SavedPlacesScreen';
+import {SavedBoxScreen} from '../src/pages/saved-box';
 import {MapScreen} from '../src/pages/map/MapScreen';
 import {HistoryScreen} from '../src/pages/history/HistoryScreen';
 import {ReelDetailScreen} from '../src/pages/reel-detail/ReelDetailScreen';
@@ -115,8 +115,8 @@ jest.mock('../src/pages/login/LoginScreen', () => ({
   LoginScreen: () => null,
 }));
 
-jest.mock('../src/pages/saved-places/SavedPlacesScreen', () => ({
-  SavedPlacesScreen: () => null,
+jest.mock('../src/pages/saved-box', () => ({
+  SavedBoxScreen: () => null,
 }));
 
 jest.mock('../src/pages/map/MapScreen', () => ({
@@ -230,7 +230,7 @@ test('나중에 선택한 버전은 앱 재시작 후에도 숨기고 새 버전
 
   expect(recommendedModal?.props.visible).toBe(false);
   expect(await getDismissedRecommendedVersion()).toBe('1.2.0');
-  expect(renderer.root.findAllByType(SavedPlacesScreen)).toHaveLength(1);
+  expect(renderer.root.findAllByType(SavedBoxScreen)).toHaveLength(1);
   await ReactTestRenderer.act(async () => renderer.unmount());
 
   const afterRestart = await renderGuestMain();
@@ -293,7 +293,7 @@ test('로그아웃 상태로 열면 온보딩 뒤 로그인 화면을 보여준�
 test('사용자 가이드가 열리면 바깥 화면 뒤로가기 제스처가 가이드를 닫지 않는다', async () => {
   const renderer = await renderGuestMain();
   await ReactTestRenderer.act(async () => {
-    renderer.root.findByType(SavedPlacesScreen).props.onOpenGuide();
+    renderer.root.findByType(SavedBoxScreen).props.onOpenGuide();
   });
 
   const stack = renderer.root.findByType(SwipeBackStack);
@@ -325,7 +325,7 @@ test('온보딩 중에도 필수 업데이트를 표시한다', async () => {
 test('온보딩 뒤 둘러보기를 고른 비회원은 목데이터 없는 보관함에 진입한다', async () => {
   const renderer = await renderGuestMain();
 
-  const saved = renderer.root.findByType(SavedPlacesScreen);
+  const saved = renderer.root.findByType(SavedBoxScreen);
   expect(saved.props.isGuest).toBe(true);
   expect(saved.props.places).toEqual([]);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
@@ -346,7 +346,7 @@ test('구버전 체험 결과가 남아도 비회원 보관함에는 목데이�
   const renderer = await renderAfterSplash();
   await completeOnboarding(renderer);
 
-  expect(renderer.root.findByType(SavedPlacesScreen).props.places).toEqual([]);
+  expect(renderer.root.findByType(SavedBoxScreen).props.places).toEqual([]);
   expect(renderer.root.findAllByType(BottomNavigationBar)).toHaveLength(1);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
   expect(clearShareResult).toHaveBeenCalledWith('guest-practice-request');
@@ -370,7 +370,7 @@ test('구버전의 로그인 유도 결과가 남아도 비회원 홈으로 이�
 
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
   expect(clearShareResult).toHaveBeenCalledWith('guest-login-request');
-  expect(renderer.root.findByType(SavedPlacesScreen).props.places).toEqual([]);
+  expect(renderer.root.findByType(SavedBoxScreen).props.places).toEqual([]);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -395,7 +395,7 @@ test('비회원이 다른 게시물을 공유하면 로그인 화면으로 이�
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(LoginScreen).props.onBrowseAsGuest();
   });
-  expect(renderer.root.findByType(SavedPlacesScreen).props.places).toEqual([]);
+  expect(renderer.root.findByType(SavedBoxScreen).props.places).toEqual([]);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -469,7 +469,7 @@ test('둘러보기 중 이전 공유가 열려 있어도 공유 화면에서 로
     expect(loginProps.onClose).toEqual(expect.any(Function));
     await ReactTestRenderer.act(async () => loginProps.onClose());
     expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
-    expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(true);
+    expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(true);
 
     // 돌아온 뒤 폴링이 계속 돌아도 로그인 화면이 다시 열리지 않는다.
     await pollOnce();
@@ -486,14 +486,14 @@ test('둘러보기 중 이전 공유가 열려 있어도 공유 화면에서 로
 test('비회원 기능에서 연 로그인 화면은 X로 이전 화면에 돌아온다', async () => {
   const renderer = await renderGuestMain();
 
-  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(true);
+  expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(true);
   await ReactTestRenderer.act(async () => {
     // 토큰 회전은 화면 흐름을 바꾸지 않습니다.
     authChangeHandler('TOKEN_REFRESHED', null);
   });
-  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(true);
+  expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(true);
   await ReactTestRenderer.act(async () => {
-    renderer.root.findByType(SavedPlacesScreen).props.onRequireLogin();
+    renderer.root.findByType(SavedBoxScreen).props.onRequireLogin();
   });
   expect(renderer.root.findAllByType(OnboardingScreen)).toHaveLength(0);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);
@@ -502,7 +502,7 @@ test('비회원 기능에서 연 로그인 화면은 X로 이전 화면에 돌�
   expect(loginProps.onBrowseAsGuest).toBeUndefined();
   expect(loginProps.onClose).toEqual(expect.any(Function));
   await ReactTestRenderer.act(async () => loginProps.onClose());
-  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(true);
+  expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(true);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -565,13 +565,13 @@ test('비회원 지도 인터랙션은 공통 로그인 안내 모달을 연다'
 
 test('현재 탭을 다시 누르면 네비게이션은 유지하고 화면만 새로고침한다', async () => {
   const renderer = await renderGuestMain();
-  const initialSaved = renderer.root.findByType(SavedPlacesScreen);
+  const initialSaved = renderer.root.findByType(SavedBoxScreen);
   const initialSavedBar = activeBar(renderer);
 
   await ReactTestRenderer.act(async () => {
     activeBar(renderer).props.onNavigate('saved');
   });
-  const refreshedSaved = renderer.root.findByType(SavedPlacesScreen);
+  const refreshedSaved = renderer.root.findByType(SavedBoxScreen);
   expect(refreshedSaved).not.toBe(initialSaved);
   expect(activeBar(renderer)).toBe(initialSavedBar);
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('saved');
@@ -581,14 +581,14 @@ test('현재 탭을 다시 누르면 네비게이션은 유지하고 화면만 �
   });
   const initialMap = renderer.root.findByType(MapScreen);
   const initialMapBar = activeBar(renderer);
-  expect(renderer.root.findByType(SavedPlacesScreen)).toBe(refreshedSaved);
+  expect(renderer.root.findByType(SavedBoxScreen)).toBe(refreshedSaved);
 
   await ReactTestRenderer.act(async () => {
     activeBar(renderer).props.onNavigate('map');
   });
   expect(renderer.root.findByType(MapScreen)).not.toBe(initialMap);
   expect(activeBar(renderer)).toBe(initialMapBar);
-  expect(renderer.root.findByType(SavedPlacesScreen)).toBe(refreshedSaved);
+  expect(renderer.root.findByType(SavedBoxScreen)).toBe(refreshedSaved);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -608,13 +608,13 @@ test('보관함과 히스토리의 성공 게시물은 같은 릴스 상세 화�
   const renderer = await renderGuestMain();
 
   await ReactTestRenderer.act(async () => {
-    renderer.root.findByType(SavedPlacesScreen).props.onOpenReel(completedReel);
+    renderer.root.findByType(SavedBoxScreen).props.onOpenReel(completedReel);
   });
   expect(renderer.root.findByType(ReelDetailScreen).props.reel).toBe(completedReel);
 
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(ReelDetailScreen).props.onBack();
-    renderer.root.findByType(SavedPlacesScreen).props.onOpenHistory();
+    renderer.root.findByType(SavedBoxScreen).props.onOpenHistory();
   });
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(HistoryScreen).props.onOpenReel(completedReel);
@@ -672,12 +672,12 @@ test('비회원도 히스토리와 내 정보 화면을 열 수 있다', async (
 test('로그아웃하면 회원 메인에서 온보딩을 다시 보여준 뒤 로그인 화면으로 이동한다', async () => {
   restoreSpringSession();
   const renderer = await renderAfterSplash();
-  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(false);
+  expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(false);
 
   await ReactTestRenderer.act(async () => {
     authChangeHandler('SIGNED_OUT', null);
   });
-  expect(renderer.root.findAllByType(SavedPlacesScreen)).toHaveLength(0);
+  expect(renderer.root.findAllByType(SavedBoxScreen)).toHaveLength(0);
   expect(renderer.root.findAllByType(OnboardingScreen)).toHaveLength(1);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
 
@@ -689,7 +689,7 @@ test('로그아웃하면 회원 메인에서 온보딩을 다시 보여준 뒤 �
   const onBrowseAsGuest = renderer.root.findByType(LoginScreen).props.onBrowseAsGuest;
   expect(onBrowseAsGuest).toEqual(expect.any(Function));
   await ReactTestRenderer.act(async () => onBrowseAsGuest());
-  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(true);
+  expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(true);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -707,7 +707,7 @@ test('v1 공유 추출이 완료되고 saveMode가 없어도 보관함을 연다
 
   const renderer = await renderAfterSplash();
 
-  expect(renderer.root.findAllByType(SavedPlacesScreen)).toHaveLength(1);
+  expect(renderer.root.findAllByType(SavedBoxScreen)).toHaveLength(1);
   expect(renderer.root.findAllByType(HistoryScreen)).toHaveLength(0);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
@@ -717,7 +717,7 @@ test('같은 설치에서 로그인한 기록이 있어도 세션이 없으면 �
 
   expect(renderer.root.findAllByType(OnboardingScreen)).toHaveLength(1);
   await completeOnboarding(renderer);
-  expect(renderer.root.findAllByType(SavedPlacesScreen)).toHaveLength(0);
+  expect(renderer.root.findAllByType(SavedBoxScreen)).toHaveLength(0);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
@@ -767,7 +767,7 @@ test('세션이 복원되면 온보딩 없이 회원 메인으로 들어가고 �
   const renderer = await renderAfterSplash();
 
   expect(renderer.root.findAllByType(OnboardingScreen)).toHaveLength(0);
-  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(false);
+  expect(renderer.root.findByType(SavedBoxScreen).props.isGuest).toBe(false);
   expect(rememberSignInOnThisInstall).toHaveBeenCalledTimes(1);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
@@ -797,7 +797,7 @@ test('복원된 세션이 무효화되면 온보딩 뒤 로그인 화면으로 �
     authChangeHandler('SIGNED_OUT', null);
   });
   expect(renderer.root.findAllByType(OnboardingScreen)).toHaveLength(1);
-  expect(renderer.root.findAllByType(SavedPlacesScreen)).toHaveLength(0);
+  expect(renderer.root.findAllByType(SavedBoxScreen)).toHaveLength(0);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
   await completeOnboarding(renderer);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);
@@ -927,7 +927,7 @@ describe('처리 중인 릴스 열기', () => {
     const renderer = await renderGuestMain();
     await ReactTestRenderer.act(async () => {
       renderer.root
-        .findByType(SavedPlacesScreen)
+        .findByType(SavedBoxScreen)
         .props.onOpenReel(sharedReel('PROCESSING'));
     });
     return renderer;

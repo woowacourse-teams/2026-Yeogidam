@@ -66,7 +66,7 @@ Android는 기존 공유 세션이 있으면 이 상태들을 WorkManager에 다
 
 앱은 여러 로컬 결과 중 현재 표시 중인 요청이 있으면 그 결과를, 없으면 정렬된 결과의 마지막 항목을 선택한다. `LOGIN_REQUIRED`이고 앱 세션도 없으면 로그인 화면으로 전환한다. `SAVED`·`WAITING_FOR_NETWORK`·`WAITING_FOR_AUTH`는 화면용 릴스 상태로 넘기지 않고 대기한다. 나머지 전송 상태는 `SharedSaveState`로 전달하고 저장 장소 또는 받은 장소 화면을 연다(`App.tsx`, `src/lib/reel-save-state.ts`). `SharedSaveState`는 메모리 상태이며, 앱 재시작 후 원본은 네이티브 결과 저장소에서 다시 읽는다.
 
-저장 장소 화면(`src/pages/saved-places/SavedPlacesScreen.tsx`)은 `reelId`가 없는 요청에 API 응답 대기 상태를 표시한다. 실제 `reelId`가 있는 처리 중 릴스는 서버의 `processing_status`를 확인하고 3초 간격으로 조회한다. 완료되면 저장 장소를 다시 조회한 뒤 해당 로컬 공유 결과를 소비한다. 처리 상태 조회와 실제 API 전송은 서로 다른 단계다.
+저장 장소 화면(`src/pages/saved-box/SavedPlacesScreen.tsx`)은 `reelId`가 없는 요청에 API 응답 대기 상태를 표시한다. 실제 `reelId`가 있는 처리 중 릴스는 서버의 `processing_status`를 확인하고 3초 간격으로 조회한다. 완료되면 저장 장소를 다시 조회한 뒤 해당 로컬 공유 결과를 소비한다. 처리 상태 조회와 실제 API 전송은 서로 다른 단계다.
 
 ## 변경 요구사항과 맞닿는 지점
 
@@ -85,4 +85,4 @@ Android는 기존 공유 세션이 있으면 이 상태들을 WorkManager에 다
 | iOS 인증·로컬 결과·백그라운드 전송 | `ios/Shared/ShareIntentStorage.swift` |
 | 네이티브와 React Native 연결 | `ios/Frontend/ShareIntentModule.swift`, `src/lib/share-intent/index.ts` |
 | 앱의 인증·결과 선택·재개 | `App.tsx` |
-| 추출 결과 표시·상태 조회 | `src/pages/saved-places/SavedPlacesScreen.tsx`, `src/entities/content/api.ts` |
+| 추출 결과 표시·상태 조회 | `src/pages/saved-box/SavedPlacesScreen.tsx`, `src/entities/content/api.ts` |

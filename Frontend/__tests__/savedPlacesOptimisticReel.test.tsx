@@ -8,9 +8,9 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {showAlert} from '../src/lib/app-alert';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import type {HistoryReel} from '../src/entities/content/types';
-import {SavedPlacesLinkDialog} from '../src/pages/saved-places/components/SavedPlacesLinkDialog';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
-import {SavedPlacesScreen} from '../src/pages/saved-places/SavedPlacesScreen';
+import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {SavedBoxScreen} from '../src/pages/saved-box';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -72,7 +72,7 @@ async function renderAndSave() {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />,
+      <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
     );
   });
   await ReactTestRenderer.act(async () => {
@@ -85,7 +85,7 @@ async function renderAndSave() {
 }
 
 const rowReels = (renderer: ReactTestRenderer.ReactTestRenderer) =>
-  renderer.root.findByType(SavedPlacesRecentShares).props.reels as HistoryReel[];
+  renderer.root.findByType(RecentShares).props.reels as HistoryReel[];
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -109,7 +109,7 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
   };
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
-    renderer = ReactTestRenderer.create(<SavedPlacesRecentShares {...props} />);
+    renderer = ReactTestRenderer.create(<RecentShares {...props} />);
   });
 
   expect(getHistoryReelPlaceCount).toHaveBeenCalledTimes(1);
@@ -117,7 +117,7 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
   expect(renderer.root.findAllByType(Text).map(node => node.props.children)).toContain(2);
 
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedPlacesRecentShares {...props} reels={[{...reel}]} />);
+    renderer.update(<RecentShares {...props} reels={[{...reel}]} />);
   });
   expect(getHistoryReelPlaceCount).toHaveBeenCalledTimes(1);
   await ReactTestRenderer.act(async () => renderer.unmount());
@@ -129,14 +129,14 @@ test('최근 공유 장소 수 조회 실패 시 완료 항목은 계속 표시�
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedPlacesRecentShares reels={[reel]} onPressAdd={jest.fn()} onPressViewAll={jest.fn()} />,
+      <RecentShares reels={[reel]} onPressAdd={jest.fn()} onPressViewAll={jest.fn()} />,
     );
   });
 
   expect(renderer.root.findAllByType(Text).map(node => node.props.children)).toContain('완료');
   await ReactTestRenderer.act(async () => {
     renderer.update(
-      <SavedPlacesRecentShares reels={[{...reel}]} onPressAdd={jest.fn()} onPressViewAll={jest.fn()} />,
+      <RecentShares reels={[{...reel}]} onPressAdd={jest.fn()} onPressViewAll={jest.fn()} />,
     );
   });
   expect(getHistoryReelPlaceCount).toHaveBeenCalledTimes(1);
@@ -185,7 +185,7 @@ describe('기기에 남은 실패 공유', () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <SavedPlacesScreen onOpenDetail={jest.fn()} places={places as never} />,
+        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
       );
     });
     await tick(60_000); // 최근 공유 목록을 가져온다
@@ -236,7 +236,7 @@ describe('최근 공유 링 누르기', () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <SavedPlacesScreen
+        <SavedBoxScreen
           onOpenDetail={jest.fn()}
           onOpenHistory={onOpenHistory}
           onOpenFailedReel={onOpenFailedReel}
@@ -254,7 +254,7 @@ describe('최근 공유 링 누르기', () => {
   ) =>
     ReactTestRenderer.act(async () =>
       renderer.root
-        .findByType(SavedPlacesRecentShares)
+        .findByType(RecentShares)
         .props.onPressReel({...serverReel('8'), processing_status: status}),
     );
 
@@ -284,7 +284,7 @@ describe('최근 공유 링 누르기', () => {
   test('보관함에서 삭제한 공유는 상세로 들어가지 않고 안내한다', async () => {
     const {renderer, onOpenReel, onOpenHistory} = await renderWithHandlers();
     await ReactTestRenderer.act(async () => {
-      renderer.root.findByType(SavedPlacesRecentShares).props.onPressReel({
+      renderer.root.findByType(RecentShares).props.onPressReel({
         ...serverReel('8'),
         processing_status: 'COMPLETED',
         deleted_from_library: true,

@@ -2,7 +2,7 @@ import React from 'react';
 import {View} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
-import {SavedPlacesEmptyState} from '../src/pages/saved-places/components/SavedPlacesEmptyState';
+import {SavedPlacesEmptyState} from '../src/pages/saved-box/components/SavedPlacesEmptyState';
 
 test('비회원 빈 보관함은 로그인 버튼을 제공한다', async () => {
   const onLogin = jest.fn();
