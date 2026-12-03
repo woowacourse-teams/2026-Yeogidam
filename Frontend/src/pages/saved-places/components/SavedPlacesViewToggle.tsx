@@ -90,8 +90,8 @@ const styles = StyleSheet.create({
     borderRadius: 13,
   },
   segmentSelected: {
-    backgroundColor: '#ffffff',
-    shadowColor: '#1a1a4d',
+    backgroundColor: colors.bg.screen,
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.08,
     shadowOffset: {width: 0, height: 6},
     shadowRadius: 20,

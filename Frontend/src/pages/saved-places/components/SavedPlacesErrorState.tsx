@@ -17,7 +17,7 @@ export function SavedPlacesErrorState({error, onRetry}: SavedPlacesErrorStatePro
       <Text style={styles.message}>{error.message}</Text>
       {error.retryable ? (
         <Pressable onPress={onRetry} style={styles.button}>
-          <Text variant="label">다시 시도</Text>
+          <Text variant="body1Strong">다시 시도</Text>
         </Pressable>
       ) : null}
     </View>
@@ -27,5 +27,5 @@ export function SavedPlacesErrorState({error, onRetry}: SavedPlacesErrorStatePro
 const styles = StyleSheet.create({
   content: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
   message: {textAlign: 'center'},
-  button: {marginTop: 16, borderRadius: 20, backgroundColor: colors.primary[100], paddingHorizontal: 20, paddingVertical: 11},
+  button: {marginTop: 16, borderRadius: 20, backgroundColor: colors.primary[300], paddingHorizontal: 20, paddingVertical: 11},
 });

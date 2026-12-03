@@ -11,7 +11,7 @@ function OpenBookIcon() {
     <Svg width={26} height={24} viewBox="0 0 28 26" fill="none">
       <Path
         d="M14 6.2C10.5 3.6 6.1 3.3 2.8 5.2v16.2c3.5-1.8 7.7-1.5 11.2 1.1m0-16.3C17.5 3.6 21.9 3.3 25.2 5.2v16.2c-3.5-1.8-7.7-1.5-11.2 1.1m0-16.3v16.3"
-        stroke="#8589C8"
+        stroke={colors.primary[600]}
         strokeWidth={2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -70,10 +70,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.default,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.98)',
+    backgroundColor: colors.bg.screen,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1F2238',
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.035,
     shadowOffset: {width: 0, height: 2},
     shadowRadius: 5,

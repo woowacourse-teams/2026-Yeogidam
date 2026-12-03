@@ -47,15 +47,14 @@ const RING_GAP = 3;
 const THUMBNAIL_SIZE = RING_SIZE - RING_WIDTH * 2 - RING_GAP * 2;
 const ITEM_WIDTH = 64;
 
-// track·pendingFill·add는 아직 맞는 토큰이 없어 값을 그대로 둡니다.
 const RING_COLORS = {
-  track: '#dcdff0',
+  track: colors.primary[100],
   progress: colors.status.success.ring,
-  pendingFill: '#e3e5f2',
+  pendingFill: colors.bg.toggle,
   done: colors.status.success.ring,
   doneMarker: colors.status.success.marker,
   failed: colors.status.fail.ring,
-  add: '#c9c6dc',
+  add: colors.border.strong,
   addIcon: colors.primary[600],
   labelProcessing: colors.primary[600],
   labelDone: colors.status.success.marker,
@@ -465,7 +464,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: RING_COLORS.add,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   // 완료된 공유에서 저장된 장소 수를 보여 주는 숫자 마커입니다.
   countMarker: {
@@ -477,7 +476,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#ffffff',
+    borderColor: colors.bg.screen,
     backgroundColor: RING_COLORS.doneMarker,
     alignItems: 'center',
     justifyContent: 'center',

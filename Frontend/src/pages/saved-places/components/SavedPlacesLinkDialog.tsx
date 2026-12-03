@@ -83,13 +83,13 @@ export function SavedPlacesLinkDialog({
           ) : null}
           <View style={styles.actions}>
             <Pressable disabled={isSubmitting} hitSlop={8} onPress={onClose} style={styles.cancelButton}>
-              <Text variant="label">취소</Text>
+              <Text variant="body1Strong">취소</Text>
             </Pressable>
             <Pressable disabled={isSubmitting} onPress={onSubmit} style={styles.confirmButton}>
               {isSubmitting ? (
                 <ActivityIndicator color={colors.text.primary} />
               ) : (
-                <Text variant="label">{submitLabel}</Text>
+                <Text variant="body1Strong">{submitLabel}</Text>
               )}
             </Pressable>
           </View>
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   },
   dialog: {
     borderRadius: 28,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 16,
@@ -148,19 +148,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  // 보조 버튼: 흰 바탕 + primary 300 테두리
   cancelButton: {
     flex: 1,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.primary[200],
+    borderWidth: 1,
+    borderColor: colors.primary[300],
+    backgroundColor: colors.bg.screen,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // 주 버튼: primary 300 바탕
   confirmButton: {
     flex: 1.45,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.primary[200],
+    backgroundColor: colors.primary[300],
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,

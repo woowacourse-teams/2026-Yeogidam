@@ -4,7 +4,6 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type PressableProps,
 } from 'react-native';
@@ -20,7 +19,7 @@ import {
   LIBRARY_GUTTER,
 } from '../../saved-places/components/libraryTheme';
 import { PlaceTabEmptyState } from './PlaceTabEmptyState';
-import { Text as DSText } from '@design-system/Text';
+import { Text } from '@design-system/Text';
 import { colors, fontWeight } from '@design-system/tokens';
 
 type PlacePostGridProps = {
@@ -194,24 +193,24 @@ export function PostCard({
       {authorUsername ? (
         <View style={styles.accountRow}>
           <InstagramIcon width={18} height={18} />
-          <DSText
+          <Text
             variant="caption1"
             color={colors.text.tertiary}
             style={styles.account}
             numberOfLines={1}
           >
             @{authorUsername.replace(/^@/, '')}
-          </DSText>
+          </Text>
         </View>
       ) : null}
-      <DSText
+      <Text
         variant="body2"
         style={styles.title}
         numberOfLines={1}
         ellipsizeMode="tail"
       >
         {title}
-      </DSText>
+      </Text>
     </Pressable>
   );
 }
@@ -229,7 +228,13 @@ export function PostState({
 
   return (
     <View style={styles.state}>
-      <Text style={styles.stateMessage}>{message}</Text>
+      <Text
+        variant="body2"
+        color={colors.text.secondary}
+        style={styles.stateMessage}
+      >
+        {message}
+      </Text>
       {onRetry ? (
         <Pressable
           accessibilityRole="button"
@@ -239,7 +244,7 @@ export function PostState({
           }}
           style={styles.retryButton}
         >
-          <Text style={styles.retryText}>다시 시도</Text>
+          <Text variant="body1Strong">다시 시도</Text>
         </Pressable>
       ) : null}
     </View>
@@ -265,7 +270,7 @@ const styles = StyleSheet.create({
   imageClip: {
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#d9dce8',
+    backgroundColor: colors.bg.toggle,
   },
   image: {
     width: '100%',
@@ -290,13 +295,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 52,
   },
-  stateMessage: { color: '#5f5f70', fontSize: 15, textAlign: 'center' },
+  stateMessage: { textAlign: 'center' },
   retryButton: {
     marginTop: 16,
     borderRadius: 20,
-    backgroundColor: '#DBE0F9',
+    backgroundColor: colors.primary[300],
     paddingHorizontal: 20,
     paddingVertical: 11,
   },
-  retryText: { color: '#2a2a44', fontSize: 14, fontWeight: '700' },
 });

@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef} from 'react';
 import {Animated, StyleSheet} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
+import {colors} from '@design-system/tokens';
 
 /** 위로 이만큼만 스크롤해도 바를 다시 보여 줍니다. */
 export const BAR_REVEAL_UP_DISTANCE = 4;
@@ -136,6 +137,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 5,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
 });

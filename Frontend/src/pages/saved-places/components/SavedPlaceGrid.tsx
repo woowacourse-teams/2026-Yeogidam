@@ -1,10 +1,11 @@
 import React, {useRef} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 
 import {PlaceListRow} from '../../../components/place/PlaceListRow';
 import {getMiddleCategory} from '../../../entities/place/category';
 import type {Place} from '../../../entities/place/types';
 import {LIBRARY_GUTTER} from './libraryTheme';
+import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
 type SavedPlaceGridProps = {
@@ -87,7 +88,7 @@ export function SavedPlaceGrid({
                     selected && styles.selectionIndicatorSelected,
                   ]}>
                   {selected ? (
-                    <Text style={styles.selectionCheck}>✓</Text>
+                    <Text variant="body1Strong" color={colors.text.inverse}>✓</Text>
                   ) : null}
                 </View>
               ) : null
@@ -112,20 +113,13 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#ffffff',
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    borderColor: colors.bg.screen,
+    backgroundColor: colors.overlay.dim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectionIndicatorSelected: {
     borderColor: colors.primary[600],
     backgroundColor: colors.primary[600],
-  },
-  // 체크 표시는 글자가 아니라 아이콘이라 타이포 토큰 대신 크기를 직접 둡니다.
-  selectionCheck: {
-    color: colors.text.inverse,
-    fontSize: 15,
-    fontWeight: '900',
-    lineHeight: 18,
   },
 });

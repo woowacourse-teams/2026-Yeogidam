@@ -75,7 +75,11 @@ export function SavedPlacesSearchPanel({
                 </View>
                 <Text>{item}</Text>
               </View>
-              <MaterialIcons color="#c8c9d2" name="chevron-right" size={24} />
+              <MaterialIcons
+                color={colors.text.placeholder}
+                name="chevron-right"
+                size={24}
+              />
             </Pressable>
           ))
         ) : (
@@ -94,7 +98,7 @@ export function SavedPlacesSearchPanel({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   // 보관함 상단 검색창과 같은 좌우 여백(20)에 맞춰, 검색창을 눌렀을 때 폭이 바뀌지 않게 합니다.
   searchBarWrap: {

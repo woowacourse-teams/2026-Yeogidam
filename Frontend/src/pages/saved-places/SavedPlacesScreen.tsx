@@ -1959,7 +1959,7 @@ export function SavedPlacesScreen({
           <Text
             numberOfLines={1}
             variant="body2"
-            color={ERROR_BANNER_TEXT}
+            color={colors.status.danger}
             style={styles.errorText}>
             {error.message}
           </Text>
@@ -1986,7 +1986,7 @@ export function SavedPlacesScreen({
           <Text
             numberOfLines={2}
             variant="body2"
-            color={ERROR_BANNER_TEXT}
+            color={colors.status.danger}
             style={styles.deleteErrorText}>
             {deleteError.message}
           </Text>
@@ -2042,7 +2042,7 @@ export function SavedPlacesScreen({
               <RefreshControl
                 colors={[colors.primary[500]]}
                 onRefresh={refreshSavedPlaces}
-                progressBackgroundColor="#ffffff"
+                progressBackgroundColor={colors.bg.screen}
                 refreshing={isRefreshing}
                 tintColor={colors.primary[500]}
               />
@@ -2250,7 +2250,7 @@ export function SavedPlacesScreen({
             key="saved-places-delete-action-content"
             style={styles.deleteActionContent}
           >
-            <Text variant="body1Strong" color={colors.text.inverse}>
+            <Text variant="body1Strong">
               {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0
                 ? isEditingPosts
                   ? isDeleting ? '삭제 중...' : '삭제하기'
@@ -2315,16 +2315,13 @@ export function SavedPlacesScreen({
   );
 }
 
-// 오류 배너 글자·배경은 상태색 글자용 값이 정해지지 않아 기존 값을 둡니다.
-const ERROR_BANNER_TEXT = '#7c2d2d';
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   deleteAction: {
-    backgroundColor: '#000000',
+    backgroundColor: colors.primary[300],
     justifyContent: 'center',
   },
   deleteActionPressed: {
@@ -2344,14 +2341,14 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   deleteErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: '#fff5f5',
+    backgroundColor: colors.bg.highlight,
     paddingHorizontal: 24,
     paddingVertical: 10,
   },
@@ -2373,7 +2370,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   bannerBelowHeader: {
     marginTop: SAVED_HEADER_HEIGHT,
@@ -2391,7 +2388,7 @@ const styles = StyleSheet.create({
   libraryBar: {
     gap: 16,
     paddingBottom: 8,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   libraryBarPlaceholder: {
     opacity: 0,
@@ -2405,7 +2402,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: '#fff5f5',
+    backgroundColor: colors.bg.highlight,
     paddingHorizontal: 24,
     paddingVertical: 10,
   },

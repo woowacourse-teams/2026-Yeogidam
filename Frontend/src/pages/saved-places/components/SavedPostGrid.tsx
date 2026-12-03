@@ -1,10 +1,11 @@
 import React, {useRef} from 'react';
-import {StyleSheet, Text, useWindowDimensions, View} from 'react-native';
+import {StyleSheet, useWindowDimensions, View} from 'react-native';
 
 import type {HistoryReel} from '../../../entities/content/types';
 import {normalizeReelTitle} from '../../../entities/content/title';
 import {PostCard} from '../../place-detail/components/PlacePostGrid';
 import {LIBRARY_GRID_GAP, LIBRARY_GUTTER} from './libraryTheme';
+import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
 type SavedPostGridProps = {
@@ -79,7 +80,7 @@ export function SavedPostGrid({
                         styles.selectionIndicator,
                         selected && styles.selectionIndicatorSelected,
                       ]}>
-                      {selected ? <Text style={styles.selectionCheck}>✓</Text> : null}
+                      {selected ? <Text variant="body1Strong" color={colors.text.inverse}>✓</Text> : null}
                     </View>
                   ) : null
                 }
@@ -133,20 +134,13 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#ffffff',
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    borderColor: colors.bg.screen,
+    backgroundColor: colors.overlay.dim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectionIndicatorSelected: {
     borderColor: colors.primary[600],
     backgroundColor: colors.primary[600],
-  },
-  // 체크 표시는 글자가 아니라 아이콘이라 타이포 토큰 대신 크기를 직접 둡니다.
-  selectionCheck: {
-    color: colors.text.inverse,
-    fontSize: 15,
-    fontWeight: '900',
-    lineHeight: 18,
   },
 });

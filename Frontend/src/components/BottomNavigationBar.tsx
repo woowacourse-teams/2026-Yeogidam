@@ -53,13 +53,9 @@ export function SystemNavigationGradient() {
   return (
     <LinearGradient
       pointerEvents="none"
-      colors={[
-        'rgba(31, 34, 56, 0.08)',
-        'rgba(31, 34, 56, 0.24)',
-        'rgba(31, 34, 56, 0.42)',
-      ]}
+      colors={['transparent', colors.overlay.dim]}
       end={{ x: 0.5, y: 1 }}
-      locations={[0, 0.52, 1]}
+      locations={[0, 1]}
       start={{ x: 0.5, y: 0 }}
       style={[styles.systemNavigationGradient, { height: bottom }]}
     />
@@ -76,8 +72,8 @@ export const bottomNavigationBarContainerStyle: ViewStyle = {
   paddingHorizontal: 10,
   paddingVertical: 8,
   borderRadius: 999,
-  backgroundColor: '#ffffff',
-  shadowColor: '#000000',
+  backgroundColor: colors.bg.screen,
+  shadowColor: colors.text.primary,
   shadowOpacity: 0.09,
   shadowOffset: {
     width: 0,
@@ -252,7 +248,7 @@ const styles = StyleSheet.create({
     zIndex: 20,
     elevation: 20,
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   navigationItems: {
     height: BOTTOM_NAVIGATION_BAR_HEIGHT,
@@ -263,7 +259,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderTopWidth: StyleSheet.hairlineWidth * 1.5,
     borderTopColor: colors.border.strong,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   systemNavigationGradient: {
     position: 'absolute',

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '@design-system/tokens';
 import { usePostHog } from 'posthog-react-native';
 import Config from 'react-native-config';
 
@@ -1876,8 +1877,12 @@ function App() {
     else goBackMainTab();
   };
 
-  const wrapScreen = (content: React.ReactNode, map = false) => (
-    <SafeAreaView edges={map ? ['left', 'right'] : ['top', 'left', 'right']} style={styles.safeArea}>
+  // 디자인 토큰을 적용한 화면은 상태 표시줄 영역도 같은 배경(bg.screen)으로 칠해 경계선이 생기지 않게 한다.
+  // 모든 화면에 토큰을 적용하면 styles.safeArea 기본값을 bg.screen으로 바꾸고 이 분기를 지운다.
+  const wrapScreen = (content: React.ReactNode, map = false, tokenized = false) => (
+    <SafeAreaView
+      edges={map ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={[styles.safeArea, tokenized && styles.tokenizedBackground]}>
       {content}
     </SafeAreaView>
   );
@@ -1899,7 +1904,7 @@ function App() {
                 onNavigate={navigateMainTab}
               />
             ) : null}
-          </View>, tab === 'map',
+          </View>, tab === 'map', tab === 'saved',
         ),
       }));
   if (flowState.kind === 'main' && flowState.detailSource !== null) {
@@ -2008,7 +2013,13 @@ function App() {
     <SafeAreaProvider>
       <StatusBar
         barStyle="dark-content"
-        backgroundColor={isMapScreen ? 'transparent' : '#ffffff'}
+        backgroundColor={
+          isMapScreen
+            ? 'transparent'
+            : currentScreen === 'saved' && activeLayerKey === 'saved'
+            ? colors.bg.screen
+            : '#ffffff'
+        }
         translucent={isMapScreen}
       />
       <SwipeBackStack
@@ -2112,6 +2123,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  tokenizedBackground: {
+    backgroundColor: colors.bg.screen,
   },
 });
 

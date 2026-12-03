@@ -64,7 +64,7 @@ export function SavedPlacesEmptyState({
             styles.loginButton,
             pressed && styles.loginButtonPressed,
           ]}>
-          <Text variant="body1Strong" color={colors.text.inverse}>
+          <Text variant="body1Strong">
             로그인하기
           </Text>
         </Pressable>
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#1F2238',
+    backgroundColor: colors.primary[300],
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 24,
