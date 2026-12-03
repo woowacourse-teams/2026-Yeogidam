@@ -1915,7 +1915,7 @@ function App() {
     screenLayers.push({key: 'detail', content: wrapScreen(renderScreen('detail'), false, true)});
   }
   if (flowState.kind === 'main' && myPageOverlay !== null) {
-    screenLayers.push({key: `myPage-${myPageOverlay}`, content: wrapScreen(renderMyPageOverlay())});
+    screenLayers.push({key: `myPage-${myPageOverlay}`, content: wrapScreen(renderMyPageOverlay(), false, true)});
   }
   if (flowState.kind === 'main' && reelDetail !== null) {
     screenLayers.push({
@@ -2026,6 +2026,7 @@ function App() {
             ? 'transparent'
             : (TOKENIZED_TABS.has(currentScreen) && activeLayerKey === currentScreen) ||
               activeLayerKey === 'detail' ||
+              activeLayerKey.startsWith('myPage-') ||
               (reelDetail !== null &&
                 isReelInProgress(reelDetail) &&
                 activeLayerKey === `reelDetail-${reelDetail.id}`) ||
@@ -2130,7 +2131,7 @@ function App() {
 }
 
 // 디자인 토큰을 적용한 탭. 상태 표시줄 영역까지 bg.screen으로 칠한다.
-const TOKENIZED_TABS: ReadonlySet<string> = new Set(['saved', 'history']);
+const TOKENIZED_TABS: ReadonlySet<string> = new Set(['saved', 'history', 'my']);
 
 const styles = StyleSheet.create({
   safeArea: {

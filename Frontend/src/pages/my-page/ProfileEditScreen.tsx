@@ -4,12 +4,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
 
 import {usePostHog} from 'posthog-react-native';
+import {Text} from '@design-system/Text';
+import {colors, typography} from '@design-system/tokens';
 
 import {
   trackActionFinished,
@@ -107,9 +108,9 @@ export function ProfileEditScreen({
             onBack();
           }}
           style={styles.headerAction}>
-          <Text style={styles.back}>‹</Text>
+          <Text variant="title1">‹</Text>
         </Pressable>
-        <Text style={styles.title}>프로필 수정</Text>
+        <Text variant="title2">프로필 수정</Text>
         <Pressable
           disabled={!hasChanges || isSaving}
           onPress={handleSave}
@@ -118,7 +119,7 @@ export function ProfileEditScreen({
             (!hasChanges || isSaving) && styles.saveButtonDisabled,
             pressed && hasChanges && !isSaving && styles.saveButtonPressed,
           ]}>
-          <Text style={styles.saveButtonText}>
+          <Text variant="body1Strong">
             {isSaving ? '저장 중...' : '저장'}
           </Text>
         </Pressable>
@@ -129,11 +130,14 @@ export function ProfileEditScreen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <View style={styles.avatarPreview}>
-          <Text style={styles.avatarInitial}>
+          <Text variant="title1" color={colors.text.inverse}>
             {(nickname.trim().charAt(0) || '여').toUpperCase()}
           </Text>
         </View>
-        <Text style={styles.avatarHint}>
+        <Text
+          variant="body2"
+          color={colors.text.secondary}
+          style={styles.avatarHint}>
           프로필 이미지 URL을 비워두면 기본 아바타로 표시됩니다.
         </Text>
 
@@ -146,7 +150,7 @@ export function ProfileEditScreen({
             value={nickname}
           />
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>소개</Text>
+            <Text variant="body2Strong">소개</Text>
             <TextInput
               // VoiceOver의 두 손가락 문지르기(Z) 제스처로 키보드를 내립니다. 빈 곳 탭은 스크린 리더에서 쓸 수 없어요.
               onAccessibilityEscape={Keyboard.dismiss}
@@ -154,7 +158,7 @@ export function ProfileEditScreen({
               numberOfLines={4}
               onChangeText={setDescription}
               placeholder="프로필 소개를 입력하세요"
-              placeholderTextColor="#b8b8bf"
+              placeholderTextColor={colors.text.placeholder}
               style={styles.textArea}
               textAlignVertical="top"
               value={description}
@@ -174,7 +178,9 @@ export function ProfileEditScreen({
 
         {saveError ? (
           <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{saveError.message}</Text>
+            <Text variant="body2" color={colors.status.danger}>
+              {saveError.message}
+            </Text>
           </View>
         ) : null}
 
@@ -186,7 +192,7 @@ export function ProfileEditScreen({
             (!hasChanges || isSaving) && styles.primaryButtonDisabled,
             pressed && hasChanges && !isSaving && styles.primaryButtonPressed,
           ]}>
-          <Text style={styles.primaryButtonText}>
+          <Text variant="body1Strong">
             {isSaving ? '저장 중...' : '저장하기'}
           </Text>
         </Pressable>
@@ -198,7 +204,7 @@ export function ProfileEditScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   header: {
     height: 72,
@@ -212,35 +218,20 @@ const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
   },
-  back: {
-    fontSize: 38,
-    lineHeight: 38,
-    color: '#1a1a2e',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
   saveButton: {
     minWidth: 64,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#1f2238',
+    backgroundColor: colors.primary[300],
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
   saveButtonDisabled: {
-    backgroundColor: '#d6d8e2',
+    backgroundColor: colors.border.default,
   },
   saveButtonPressed: {
     opacity: 0.88,
-  },
-  saveButtonText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '700',
   },
   content: {
     paddingHorizontal: 24,
@@ -251,21 +242,13 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 42,
-    backgroundColor: '#dbe0f9',
+    backgroundColor: colors.primary[100],
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
   avatarHint: {
     marginTop: 14,
-    fontSize: 13,
-    lineHeight: 20,
-    color: '#8e8e93',
     textAlign: 'center',
   },
   form: {
@@ -275,53 +258,37 @@ const styles = StyleSheet.create({
   fieldGroup: {
     gap: 8,
   },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#121212',
-  },
   textArea: {
     minHeight: 120,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
-    backgroundColor: '#ffffff',
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.screen,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
-    fontSize: 16,
-    color: '#121212',
-    lineHeight: 22,
+    ...typography.body1,
+    color: colors.text.primary,
   },
   errorBox: {
     marginTop: 20,
     borderRadius: 18,
-    backgroundColor: '#fff5f5',
+    backgroundColor: colors.bg.highlight,
     paddingHorizontal: 16,
     paddingVertical: 14,
-  },
-  errorText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#7c2d2d',
   },
   primaryButton: {
     height: 54,
     borderRadius: 27,
-    backgroundColor: '#121212',
+    backgroundColor: colors.primary[300],
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 24,
   },
   primaryButtonDisabled: {
-    backgroundColor: '#d6d8e2',
+    backgroundColor: colors.border.default,
   },
   primaryButtonPressed: {
     opacity: 0.88,
-  },
-  primaryButtonText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#ffffff',
   },
 });
