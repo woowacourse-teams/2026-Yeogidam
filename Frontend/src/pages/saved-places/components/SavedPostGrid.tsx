@@ -3,7 +3,7 @@ import {StyleSheet, useWindowDimensions, View} from 'react-native';
 
 import type {HistoryReel} from '../../../entities/content/types';
 import {normalizeReelTitle} from '../../../entities/content/title';
-import {PostCard} from '../../place-detail/components/PlacePostGrid';
+import {PostCard} from '../../../components/PostCard';
 import {LIBRARY_GRID_GAP, LIBRARY_GUTTER} from './libraryTheme';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
