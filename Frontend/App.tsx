@@ -1894,7 +1894,11 @@ function App() {
     : [...visitedTabsRef.current].map(tab => ({
         key: tab,
         content: wrapScreen(
-          <View style={styles.container}>
+          <View
+            style={[
+              styles.container,
+              tab === 'saved' && styles.tokenizedBackground,
+            ]}>
             {renderScreen(tab)}
             {tab !== 'history' && !(tab === 'saved' && isSavedPlacesEditing) ? (
               <BottomNavigationBar
@@ -1919,7 +1923,7 @@ function App() {
       content: isReelInProgress(reelDetail)
         ? // 처리 중인 릴스는 하단 탭을 둔 채 진행 화면을 보여 주고, 끝나면 상세로 바꾼다.
           wrapScreen(
-            <View style={styles.container}>
+            <View style={[styles.container, styles.tokenizedBackground]}>
               <ReelProcessingScreen
                 reel={reelDetail}
                 onBack={() => setReelDetail(null)}
@@ -1938,6 +1942,8 @@ function App() {
                 }}
               />
             </View>,
+            false,
+            true,
           )
         : // 원본 이미지가 상태 표시줄 아래까지 채워지도록 위쪽 안전 영역은 화면 안에서 처리한다.
           wrapScreen(
@@ -2020,6 +2026,9 @@ function App() {
             ? 'transparent'
             : (currentScreen === 'saved' && activeLayerKey === 'saved') ||
               activeLayerKey === 'detail' ||
+              (reelDetail !== null &&
+                isReelInProgress(reelDetail) &&
+                activeLayerKey === `reelDetail-${reelDetail.id}`) ||
               (topDetailLayerIndex >= 0 &&
                 detailLayers[topDetailLayerIndex].kind === 'place')
             ? colors.bg.screen

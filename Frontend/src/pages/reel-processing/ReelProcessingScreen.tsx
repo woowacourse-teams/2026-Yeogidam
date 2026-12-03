@@ -6,12 +6,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
 import {subscribeRecentShares} from '../../entities/content/recent-shares-poller';
 import {normalizeReelTitle} from '../../entities/content/title';
@@ -159,7 +160,7 @@ export function ReelProcessingScreen({
           hitSlop={8}
           onPress={goBack}
           style={styles.backButton}>
-          <MaterialIcons color="#1a1a2e" name="chevron-left" size={30} />
+          <MaterialIcons color={colors.text.primary} name="chevron-left" size={30} />
         </Pressable>
       </View>
       <Pressable
@@ -171,7 +172,9 @@ export function ReelProcessingScreen({
         }}
         style={styles.tooltip}>
         <View style={styles.tooltipCaret} />
-        <Text style={styles.tooltipText}>보관함에서 기다리기</Text>
+        <Text variant="label" color={colors.text.inverse}>
+          보관함에서 기다리기
+        </Text>
       </Pressable>
 
       <ScrollView
@@ -183,15 +186,17 @@ export function ReelProcessingScreen({
             <Image source={thumbnail} style={styles.reelThumbnail} />
           ) : (
             <LinearGradient
-              colors={['#b9c2ff', '#e6e9ff']}
+              colors={[colors.primary[300], colors.primary[100]]}
               end={{x: 1, y: 1}}
               start={{x: 0, y: 0}}
               style={styles.reelThumbnail}
             />
           )}
           <View style={styles.reelText}>
-            <Text style={styles.reelLabel}>공유한 릴스</Text>
-            <Text numberOfLines={1} style={styles.reelTitle}>
+            <Text variant="caption1" color={colors.text.tertiary}>
+              공유한 릴스
+            </Text>
+            <Text numberOfLines={1} variant="body1Strong">
               {title}
             </Text>
           </View>
@@ -208,8 +213,13 @@ export function ReelProcessingScreen({
 
         {isFailed ? (
           <View style={styles.failure}>
-            <Text style={styles.statusText}>릴스에서 장소를 찾지 못했어요</Text>
-            <Text style={styles.failureDescription}>
+            <Text variant="title3" style={styles.statusText}>
+              릴스에서 장소를 찾지 못했어요
+            </Text>
+            <Text
+              variant="body2"
+              color={colors.text.secondary}
+              style={styles.failureDescription}>
               히스토리에서 자세한 내용을 확인하고 다시 시도할 수 있어요.
               {__DEV__ && failedReel?.failure_reason
                 ? `\n(${failedReel.failure_reason})`
@@ -223,15 +233,17 @@ export function ReelProcessingScreen({
                 callbacksRef.current.onFailed(failedReel as HistoryReel);
               }}
               style={styles.failureButton}>
-              <Text style={styles.failureButtonText}>히스토리에서 확인하기</Text>
+              <Text variant="body1Strong">히스토리에서 확인하기</Text>
             </Pressable>
           </View>
         ) : (
           <>
-            <Text style={styles.statusText}>
+            <Text variant="title3" style={styles.statusText}>
               {isWaiting ? '순서를 기다리는 중…' : '릴스 살펴보는 중… '}
               {isWaiting ? null : (
-                <Text style={styles.percentText}>{percent}%</Text>
+                <Text variant="title3" color={colors.primary[600]}>
+                  {percent}%
+                </Text>
               )}
             </Text>
             <View style={styles.progressTrack}>
@@ -259,7 +271,7 @@ export function ReelProcessingScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   topRow: {
     height: 52,
@@ -279,7 +291,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 12,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.text.primary,
   },
   tooltipCaret: {
     position: 'absolute',
@@ -292,12 +304,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 7,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderBottomColor: '#1a1a2e',
-  },
-  tooltipText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '500',
+    borderBottomColor: colors.text.primary,
   },
   content: {
     paddingHorizontal: 20,
@@ -310,7 +317,7 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 10,
     borderRadius: 16,
-    backgroundColor: '#f3f4fb',
+    backgroundColor: colors.bg.highlight,
   },
   reelThumbnail: {
     width: 40,
@@ -322,15 +329,6 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  reelLabel: {
-    color: '#8e8e93',
-    fontSize: 12,
-  },
-  reelTitle: {
-    color: '#1a1a2e',
-    fontSize: 15,
-    fontWeight: '800',
-  },
   illustrationRing: {
     alignSelf: 'center',
     width: 240,
@@ -338,7 +336,7 @@ const styles = StyleSheet.create({
     marginTop: 36,
     borderRadius: 120,
     borderWidth: 1.5,
-    borderColor: '#cdd0f0',
+    borderColor: colors.primary[200],
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -347,7 +345,7 @@ const styles = StyleSheet.create({
     height: 150,
     borderRadius: 75,
     overflow: 'hidden',
-    backgroundColor: '#e4e6fc',
+    backgroundColor: colors.primary[100],
   },
   illustration: {
     width: '100%',
@@ -357,14 +355,6 @@ const styles = StyleSheet.create({
   statusText: {
     marginTop: 22,
     textAlign: 'center',
-    color: '#1a1a2e',
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  percentText: {
-    color: '#4a53d0',
-    fontSize: 20,
-    fontWeight: '800',
   },
   progressTrack: {
     alignSelf: 'center',
@@ -373,12 +363,12 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: 3,
     overflow: 'hidden',
-    backgroundColor: '#efeff5',
+    backgroundColor: colors.bg.toggle,
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: '#5c63d8',
+    backgroundColor: colors.primary[600],
   },
   failure: {
     alignItems: 'center',
@@ -386,9 +376,6 @@ const styles = StyleSheet.create({
   },
   failureDescription: {
     textAlign: 'center',
-    color: '#8e8e93',
-    fontSize: 14,
-    lineHeight: 21,
   },
   failureButton: {
     marginTop: 12,
@@ -397,12 +384,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: '#1a1a2e',
-  },
-  failureButtonText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '700',
+    backgroundColor: colors.primary[300],
   },
   skeletonList: {
     marginTop: 36,
@@ -417,7 +399,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 14,
-    backgroundColor: '#eeeff5',
+    backgroundColor: colors.bg.toggle,
   },
   skeletonLines: {
     flex: 1,
@@ -427,13 +409,13 @@ const styles = StyleSheet.create({
     width: 146,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#eeeff5',
+    backgroundColor: colors.bg.toggle,
   },
   skeletonLineLong: {
     width: 212,
     maxWidth: '100%',
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#eeeff5',
+    backgroundColor: colors.bg.toggle,
   },
 });
