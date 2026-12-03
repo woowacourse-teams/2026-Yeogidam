@@ -1997,10 +1997,10 @@ function App() {
   if (isOnboardingVisible) {
     return (
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <StatusBar barStyle="dark-content" backgroundColor={colors.bg.screen} />
         <SafeAreaView
           edges={['top', 'left', 'right', 'bottom']}
-          style={styles.safeArea}
+          style={[styles.safeArea, styles.tokenizedBackground]}
         >
           <OnboardingScreen
             backRequest={onboardingBackRequest}

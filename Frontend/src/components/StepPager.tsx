@@ -9,11 +9,12 @@ import {
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
 
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 import { useStepAnalytics } from '../analytics/uiEvents';
 
 export type StepMediaFrame = {
@@ -344,9 +345,19 @@ export function StepPager({
               >
                 <View style={styles.header}>
                   {stepPage.eyebrow ? (
-                    <Text style={styles.eyebrow}>{stepPage.eyebrow}</Text>
+                    <Text
+                      variant="body1Strong"
+                      color={colors.primary[600]}
+                      style={styles.centered}
+                    >
+                      {stepPage.eyebrow}
+                    </Text>
                   ) : null}
-                  <Text accessibilityRole="header" style={styles.title}>
+                  <Text
+                    accessibilityRole="header"
+                    variant="title2"
+                    style={styles.centered}
+                  >
                     {stepPage.title}
                   </Text>
                 </View>
@@ -396,7 +407,7 @@ export function StepPager({
               pressed && styles.buttonPressed,
             ]}
           >
-            <Text style={styles.buttonText}>이전</Text>
+            <Text variant="body1Strong">이전</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -411,7 +422,7 @@ export function StepPager({
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.buttonText}>{nextLabel}</Text>
+          <Text variant="body1Strong">{nextLabel}</Text>
         </Pressable>
       </View>
     </View>
@@ -421,7 +432,7 @@ export function StepPager({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   content: {
     flex: 1,
@@ -451,10 +462,10 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#d9dbe1',
+    backgroundColor: colors.border.strong,
   },
   dotActive: {
-    backgroundColor: '#4f6ef7',
+    backgroundColor: colors.primary[600],
   },
   header: {
     alignItems: 'center',
@@ -464,24 +475,14 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 32,
   },
-  eyebrow: {
-    color: '#4f6ef7',
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  title: {
-    color: '#141c2d',
-    fontSize: 22,
-    fontWeight: '800',
-    lineHeight: 32,
+  centered: {
     textAlign: 'center',
   },
   frame: {
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#e1e3e8',
-    backgroundColor: '#ffffff',
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.screen,
   },
   mediaLayer: {
     position: 'absolute',
@@ -515,8 +516,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   primaryButton: {
-    backgroundColor: '#b7c3f9',
-    shadowColor: '#4f6ef7',
+    backgroundColor: colors.primary[300],
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.18,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -524,15 +525,10 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     borderWidth: 1,
-    borderColor: '#b7c3f9',
-    backgroundColor: '#ffffff',
+    borderColor: colors.primary[300],
+    backgroundColor: colors.bg.screen,
   },
   buttonPressed: {
     opacity: 0.82,
-  },
-  buttonText: {
-    color: '#141c2d',
-    fontSize: 18,
-    fontWeight: '800',
   },
 });
