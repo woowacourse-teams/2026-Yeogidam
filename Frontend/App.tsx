@@ -76,6 +76,11 @@ import {
   onSpringSessionChange,
   syncStoredSessionToShare,
 } from './src/lib/auth/spring-session';
+import {
+  getSessionMemberId,
+  setSession,
+  useSession,
+} from './src/lib/auth/session';
 import { flushShareAnalytics } from './src/lib/share-intent/posthog-share';
 import { getAppUpdatePolicy, type AppUpdatePolicy } from './src/lib/app-update-policy';
 import { showAlert } from './src/lib/app-alert';
@@ -420,13 +425,15 @@ function App() {
   const [selectedPlaceViewContext, setSelectedPlaceViewContext] =
     useState<SavedPlaceViewContext | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const session = useSession();
+  // 아직 Keychain을 확인하지 않았으면 null입니다.
+  const isAuthenticated =
+    session.status === 'loading' ? null : session.status === 'member';
   useEffect(() => {
     setAnalyticsGuestMode(isAuthenticated === null ? null : !isAuthenticated);
   }, [isAuthenticated]);
-  const activeUserIdRef = useRef<string | null>(null);
-  // PMF 설문처럼 회원별로 보여 줄 UI가 다시 그려지도록 상태로도 둔다.
-  const [activeUserId, setActiveUserId] = useState<string | null>(null);
+  // PMF 설문처럼 회원별로 보여 줄 UI가 다시 그려지도록 회원 ID를 따로 꺼내 둔다.
+  const activeUserId = session.status === 'member' ? session.memberId : null;
   // 이벤트 안내가 먼저 뜨도록, 뜰지 확인되기 전까지는 막혀 있다고 본다.
   const [isEventNoticeBlocking, setIsEventNoticeBlocking] = useState(true);
   const [isWhatsNewBlocking, setIsWhatsNewBlocking] = useState(true);
@@ -872,10 +879,8 @@ function App() {
         return;
       }
       if (!tokens) {
-        activeUserIdRef.current = null;
-        setActiveUserId(null);
         clearRecentShares();
-        setIsAuthenticated(false);
+        setSession({ status: 'guest' });
         if (!hasTrackedAppOpenedRef.current) {
           trackAppOpened(posthog, false);
           hasTrackedAppOpenedRef.current = true;
@@ -898,10 +903,8 @@ function App() {
       if (memberId) await loadSavedLibraryCache(memberId).catch(() => undefined);
       else setSavedLibraryCacheOwner(null);
       if (!isMounted) return;
-      if (activeUserIdRef.current !== memberId) clearRecentShares();
-      activeUserIdRef.current = memberId;
-      setActiveUserId(memberId);
-      setIsAuthenticated(true);
+      if (getSessionMemberId() !== memberId) clearRecentShares();
+      setSession({ status: 'member', memberId });
       // 공유 익스텐션에 세션이 비어 있을 수 있어 먼저 채운 뒤 대기 중인 공유를 재개합니다.
       syncStoredSessionToShare()
         .catch(() => undefined)
@@ -975,10 +978,8 @@ function App() {
       if (event === 'SIGNED_OUT') {
         clearSavedLibraryCache().catch(() => undefined);
         loginEntryRef.current = null;
-        activeUserIdRef.current = null;
-        setActiveUserId(null);
         clearRecentShares();
-        setIsAuthenticated(false);
+        setSession({ status: 'guest' });
         setFlowState(INITIAL_FLOW_STATE);
         setIsOnboardingVisible(true);
         setMyPageOverlay(null);
@@ -990,10 +991,8 @@ function App() {
 
       setSocialLoginError(null);
       setSavedLibraryCacheOwner(memberId);
-      if (activeUserIdRef.current !== memberId) clearRecentShares();
-      activeUserIdRef.current = memberId;
-      setActiveUserId(memberId);
-      setIsAuthenticated(true);
+      if (getSessionMemberId() !== memberId) clearRecentShares();
+      setSession({ status: 'member', memberId });
       setIsOnboardingVisible(false);
       setSelectedPlace(null);
       setSelectedPlaceViewContext(null);
@@ -1548,7 +1547,7 @@ function App() {
       }
       serverSideFailure = true;
       // 서버·네트워크 실패는 탈퇴된 것처럼 처리하고 운영팀이 서버에서 수동으로 탈퇴를 마무리한다.
-      // TODO(sentry): 탈퇴 서버 실패 알림 (회원 ID: activeUserIdRef.current, 제공자: currentProfile?.oauthProvider, error)
+      // TODO(sentry): 탈퇴 서버 실패 알림 (회원 ID: getSessionMemberId(), 제공자: currentProfile?.oauthProvider, error)
     }
 
     // 세션을 지우면 PostHog 식별이 초기화되므로 그 전에 기록한다.
@@ -1573,10 +1572,8 @@ function App() {
     setCurrentProfile(null);
     setProfileError(null);
     setMyPageOverlay(null);
-    activeUserIdRef.current = null;
-    setActiveUserId(null);
-        clearRecentShares();
-    setIsAuthenticated(false);
+    clearRecentShares();
+    setSession({ status: 'guest' });
     setFlowState(INITIAL_FLOW_STATE);
     showAlert('회원탈퇴 완료', '회원탈퇴가 완료되었어요.');
   };
@@ -1675,8 +1672,6 @@ function App() {
           isActive={currentScreen === 'saved' && myPageOverlay === null && reelDetail === null && detailLayers.length === 0}
           onNestedBackStateChange={reportSavedBackState}
           initialScrollOffset={savedPlacesScrollOffsetRef.current}
-          isGuest={isAuthenticated === false}
-          places={isAuthenticated === false ? [] : undefined}
           onAuthenticationRequired={requestLogin}
           onOpenGuide={() => setMyPageOverlay('guide')}
           onShowGuestLoginPrompt={handleShowGuestLoginPrompt}

@@ -6,6 +6,7 @@ import {
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
 import { clearShareResult } from '../../lib/share-intent';
+import { useIsGuest } from '../../lib/auth/session';
 
 import {
   SEARCH_BAR_HEIGHT,
@@ -180,11 +181,12 @@ type ShareApiDiagnostics = {
   queryFailureReason: string | null;
 };
 
+const EMPTY_GUEST_PLACES: Place[] = [];
+
 type SavedBoxScreenProps = {
   isActive?: boolean;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onOpenDetail: (place: Place, context?: SavedPlaceViewContext) => void;
-  isGuest?: boolean;
   initialScrollOffset?: number;
   onScrollOffsetChange?: (offset: number) => void;
   onAuthenticationRequired?: () => void;
@@ -197,9 +199,9 @@ type SavedBoxScreenProps = {
   onOpenFailedReel?: (reel: HistoryReel) => void;
   /** 게시물 카드를 눌렀을 때 해당 게시물의 상세 페이지를 엽니다. */
   onOpenReel?: (reel: HistoryReel) => void;
-  /** Allows previews/tests to provide a fixed list instead of calling the API. */
   onRequireLogin?: () => void;
   // onOpenInbox?: () => void;
+  /** 미리보기·테스트에서 API 대신 고정 목록을 쓸 때 넘깁니다. 비회원은 넘기지 않아도 빈 목록을 씁니다. */
   places?: Place[];
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
@@ -209,7 +211,6 @@ export function SavedBoxScreen({
   isActive: isScreenActive = true,
   onNestedBackStateChange,
   onOpenDetail,
-  isGuest = false,
   initialScrollOffset = 0,
   onScrollOffsetChange,
   onAuthenticationRequired,
@@ -221,9 +222,12 @@ export function SavedBoxScreen({
   onOpenReel,
   onRequireLogin,
   // onOpenInbox,
-  places: providedPlaces,
+  places: placesProp,
   onDeleteGuestPlaces,
 }: SavedBoxScreenProps) {
+  const isGuest = useIsGuest();
+  // 비회원은 서버 보관함이 없어 빈 목록에서 시작합니다.
+  const providedPlaces = placesProp ?? (isGuest ? EMPTY_GUEST_PLACES : undefined);
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('saved');
   const initialScrollOffsetRef = useRef(initialScrollOffset);
