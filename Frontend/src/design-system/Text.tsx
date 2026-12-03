@@ -12,6 +12,8 @@ export type TextProps = RNTextProps & {
   variant?: TypographyVariant;
   /** 글자색. `colors` 토큰 값을 넘긴다. 기본값은 `colors.text.primary`. */
   color?: string;
+  /** 스크린 리더 포커스 이동 등에 쓰는 react-native Text ref. React 19라 props로 그대로 전달된다. */
+  ref?: React.Ref<RNText>;
 };
 
 /**
