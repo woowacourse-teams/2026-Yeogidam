@@ -24,6 +24,7 @@ import {
   toMenuPriceRange,
   toWeeklyHours,
 } from '../placeDetailFormat';
+import { colors } from '@design-system/tokens';
 import type { PlaceResource } from '../usePlaceDetailData';
 import { PlaceBlogList } from './PlaceBlogList';
 import { PlaceDetailHeader } from './PlaceDetailHeader';
@@ -389,20 +390,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     minHeight: 0,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   content: {
     flexGrow: 1,
   },
   tabsContainer: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   pinnedTabs: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   pinnedTabsHidden: {
     opacity: 0,

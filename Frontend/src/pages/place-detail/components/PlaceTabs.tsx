@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from '@design-system/Text';
+import { colors, fontWeight } from '@design-system/tokens';
 
 export const DEFAULT_PLACE_TABS = ['게시물', '정보', '블로그'] as const;
 
@@ -53,7 +56,11 @@ export function PlaceTabs({
           accessibilityValue={tab === activeTab ? { text: '선택됨' } : undefined}
         >
           <Text
-            style={tab === activeTab ? styles.activeTab : styles.inactiveTab}
+            variant="label"
+            color={
+              tab === activeTab ? colors.text.primary : colors.text.tertiary
+            }
+            style={tab === activeTab && styles.activeTab}
           >
             {tab}
           </Text>
@@ -85,12 +92,12 @@ export function PlaceTabs({
 const styles = StyleSheet.create({
   container: {
     height: 56,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
     borderBottomWidth: 1,
-    borderBottomColor: '#ececf0',
+    borderBottomColor: colors.border.default,
     zIndex: 1,
   },
   tabItem: {
@@ -100,22 +107,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  // 선택된 탭만 굵게 보여 줍니다.
   activeTab: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-    color: '#1a1a2e',
-  },
-  inactiveTab: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#aeaeb2',
+    fontWeight: fontWeight.bold,
   },
   activeIndicator: {
     position: 'absolute',
     left: 0,
     bottom: -1,
     height: 2,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.text.primary,
   },
 });

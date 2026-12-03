@@ -1,5 +1,7 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+
+import { Text } from '@design-system/Text';
 
 type PlaceTabEmptyStateProps = {
   message: string;
@@ -12,7 +14,9 @@ export function PlaceTabEmptyState({ message }: PlaceTabEmptyStateProps) {
         source={require('../../../assets/illustrations/dami-looking-around-cropped.png')}
         style={styles.illustration}
       />
-      <Text style={styles.message}>{message}</Text>
+      <Text variant="body1Strong" style={styles.message}>
+        {message}
+      </Text>
     </View>
   );
 }
@@ -30,9 +34,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   message: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1a1a2e',
     textAlign: 'center',
   },
 });

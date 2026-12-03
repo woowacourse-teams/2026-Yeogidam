@@ -4,11 +4,12 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
 
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import type { PlaceDetailApiError } from '../usePlaceDetailData';
 import { PostState } from './PlacePostGrid';
@@ -39,12 +40,12 @@ async function openBlogPost(url: string) {
         modalPresentationStyle: 'fullScreen',
         modalTransitionStyle: 'coverVertical',
         dismissButtonStyle: 'close',
-        preferredBarTintColor: '#ffffff',
-        preferredControlTintColor: '#121212',
+        preferredBarTintColor: colors.bg.screen,
+        preferredControlTintColor: colors.text.primary,
         showTitle: true,
-        toolbarColor: '#ffffff',
-        navigationBarColor: '#ffffff',
-        navigationBarDividerColor: '#e4e4e7',
+        toolbarColor: colors.bg.screen,
+        navigationBarColor: colors.bg.screen,
+        navigationBarDividerColor: colors.border.default,
       });
       return;
     }
@@ -114,12 +115,14 @@ export function PlaceBlogList({
                   style={styles.sourceMark}
                 />
               ) : null}
-              <Text style={styles.title} numberOfLines={1}>
+              <Text variant="label" style={styles.title} numberOfLines={1}>
                 {post.title}
               </Text>
             </View>
             <Text
-              style={[styles.meta, post.isNaver && styles.metaBesideMark]}
+              variant="caption1"
+              color={colors.text.tertiary}
+              style={post.isNaver && styles.metaBesideMark}
               numberOfLines={1}
             >
               {post.meta}
@@ -136,7 +139,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 20,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   list: {
     paddingTop: 4,
@@ -147,7 +150,7 @@ const styles = StyleSheet.create({
   },
   cardDivider: {
     borderBottomWidth: 1,
-    borderBottomColor: '#ececf0',
+    borderBottomColor: colors.border.default,
   },
   pressed: {
     opacity: 0.55,
@@ -160,15 +163,6 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     minWidth: 0,
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '500',
-    color: '#1a1a2e',
-  },
-  meta: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#8e8e93',
   },
   // 로고 너비(24)와 제목과의 간격(12)만큼 들여 제목과 왼쪽을 맞춥니다.
   metaBesideMark: {
@@ -178,6 +172,8 @@ const styles = StyleSheet.create({
   sourceMark: {
     width: 24,
     height: 24,
+    // 네이버 브랜드 색이라 디자인 토큰이 아닌 도메인 값입니다(README 공통 규칙 3).
+    // eslint-disable-next-line no-restricted-syntax
     tintColor: '#03C75A',
   },
 });

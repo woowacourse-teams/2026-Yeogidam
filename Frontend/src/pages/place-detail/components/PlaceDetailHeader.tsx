@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
@@ -72,7 +75,9 @@ export function PlaceDetailHeader({
         }}
           style={[styles.backButton, compact && styles.compactBackButton]}
         >
-          <Text style={[styles.back, compact && styles.compactBack]}>‹</Text>
+          <Text variant="title1" style={compact && styles.compactBack}>
+            ‹
+          </Text>
         </Pressable>
       )}
       {titleInHeader && title ? (
@@ -85,7 +90,7 @@ export function PlaceDetailHeader({
           accessibilityRole="header"
           style={styles.titleWrap}
         >
-          <Text numberOfLines={1} style={styles.title}>
+          <Text numberOfLines={1} variant="title2">
             {title}
           </Text>
         </View>
@@ -107,7 +112,7 @@ export function PlaceDetailHeader({
               style={styles.iconButton}
             >
               <MaterialIcons
-                color={isInFolder ? '#7186ed' : '#9A9BB0'}
+                color={isInFolder ? colors.primary[600] : colors.text.tertiary}
                 name={isInFolder ? 'folder' : 'folder-open'}
                 size={19}
               />
@@ -128,7 +133,7 @@ export function PlaceDetailHeader({
               style={[styles.iconButton, isDeleting && styles.iconButtonDisabled]}
             >
               <MaterialIcons
-                color={isBookmarked ? '#7186ed' : '#9A9BB0'}
+                color={isBookmarked ? colors.primary[600] : colors.text.tertiary}
                 name={isBookmarked ? 'bookmark' : 'bookmark-border'}
                 size={20}
               />
@@ -147,7 +152,7 @@ export function PlaceDetailHeader({
         }}
           style={[styles.moreButton, compact && styles.compactMoreButton]}
         >
-          <MaterialIcons color="#1a1a2e" name="more-vert" size={24} />
+          <MaterialIcons color={colors.text.primary} name="more-vert" size={24} />
         </Pressable>
       ) : (
         <View style={styles.morePlaceholder} />
@@ -163,16 +168,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   compactContainer: {
     minHeight: 44,
     paddingHorizontal: 24,
-  },
-  back: {
-    fontSize: 38,
-    lineHeight: 38,
-    color: '#1a1a2e',
   },
   backButton: {
     width: 38,
@@ -186,9 +186,6 @@ const styles = StyleSheet.create({
   },
   compactBack: {
     marginTop: -4,
-    fontSize: 31,
-    lineHeight: 35,
-    color: '#202124',
   },
   backPlaceholder: {
     width: 38,
@@ -198,20 +195,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
   },
-  title: {
-    fontSize: 23,
-    lineHeight: 28,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
   moreButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    shadowColor: '#000000',
+    backgroundColor: colors.bg.screen,
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.12,
     shadowOffset: {width: 0, height: 4},
     shadowRadius: 10,
@@ -227,10 +218,10 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E3E6F5',
+    borderColor: colors.border.default,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   iconButtonDisabled: {
     opacity: 0.4,

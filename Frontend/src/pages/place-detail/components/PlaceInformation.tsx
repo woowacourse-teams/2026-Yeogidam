@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 
+import { Text } from '@design-system/Text';
+import { colors } from '@design-system/tokens';
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import type { PlaceDetailApiError } from '../usePlaceDetailData';
 import { PostState } from './PlacePostGrid';
@@ -74,21 +76,27 @@ export function PlaceInformation({
       {hasWeeklyHours ? (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>영업시간</Text>
+            <Text variant="title3">영업시간</Text>
           </View>
           <View style={styles.weeklyHours}>
             {weeklyHours.map(({ day, hours, isToday, isClosed }) => (
               <View key={day} style={styles.dayRow}>
-                <Text style={[styles.dayText, isToday && styles.todayText]}>
+                <Text
+                  variant={isToday ? 'body2Strong' : 'body2'}
+                  color={isToday ? colors.text.primary : colors.text.secondary}
+                >
                   {isToday ? `${day}  오늘` : day}
                 </Text>
                 <Text
-                  style={[
-                    styles.dayText,
-                    styles.hoursText,
-                    isToday && styles.todayText,
-                    isClosed && styles.closedText,
-                  ]}
+                  variant={isToday ? 'body2Strong' : 'body2'}
+                  color={
+                    isClosed
+                      ? colors.status.danger
+                      : isToday
+                      ? colors.text.primary
+                      : colors.text.secondary
+                  }
+                  style={styles.hoursText}
                 >
                   {hours}
                 </Text>
@@ -110,10 +118,12 @@ export function PlaceInformation({
           }}
         >
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>메뉴</Text>
+            <Text variant="title3">메뉴</Text>
           </View>
           {menuPriceRange ? (
-            <Text style={styles.priceRange}>{menuPriceRange}</Text>
+            <Text variant="caption1" color={colors.text.tertiary}>
+              {menuPriceRange}
+            </Text>
           ) : null}
           <View style={styles.menuList}>
             {visibleMenuItems.map((item, index) => (
@@ -124,8 +134,8 @@ export function PlaceInformation({
                   index < visibleMenuItems.length - 1 && styles.menuItemDivider,
                 ]}
               >
-                <Text style={styles.menuName}>{item.name}</Text>
-                <Text style={styles.menuPrice}>{item.price}</Text>
+                <Text>{item.name}</Text>
+                <Text variant="body2Strong">{item.price}</Text>
               </View>
             ))}
           </View>
@@ -146,7 +156,7 @@ export function PlaceInformation({
               ]}
             >
               <MaterialIcons
-                color="#1D1B20"
+                color={colors.text.primary}
                 name={isMenuExpanded ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
                 size={24}
               />
@@ -160,7 +170,7 @@ export function PlaceInformation({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
   },
   section: {
     paddingHorizontal: 24,
@@ -174,12 +184,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '700',
-    color: '#1a1a2e',
-  },
   weeklyHours: {
     paddingTop: 8,
     gap: 12,
@@ -189,29 +193,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  dayText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#66666f',
-  },
   hoursText: {
     textAlign: 'right',
   },
-  todayText: {
-    fontWeight: '700',
-    color: '#1a1a2e',
-  },
-  closedText: {
-    color: '#d64545',
-  },
   sectionDivider: {
     height: 8,
-    backgroundColor: '#f5f5f8',
-  },
-  priceRange: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#8e8e93',
+    backgroundColor: colors.bg.highlight,
   },
   menuList: {
     paddingTop: 4,
@@ -222,19 +209,7 @@ const styles = StyleSheet.create({
   },
   menuItemDivider: {
     borderBottomWidth: 1,
-    borderBottomColor: '#ececf0',
-  },
-  menuName: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '500',
-    color: '#1a1a2e',
-  },
-  menuPrice: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-    color: '#1a1a2e',
+    borderBottomColor: colors.border.default,
   },
   moreButton: {
     alignSelf: 'center',

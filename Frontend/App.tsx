@@ -1908,7 +1908,7 @@ function App() {
         ),
       }));
   if (flowState.kind === 'main' && flowState.detailSource !== null) {
-    screenLayers.push({key: 'detail', content: wrapScreen(renderScreen('detail'))});
+    screenLayers.push({key: 'detail', content: wrapScreen(renderScreen('detail'), false, true)});
   }
   if (flowState.kind === 'main' && myPageOverlay !== null) {
     screenLayers.push({key: `myPage-${myPageOverlay}`, content: wrapScreen(renderMyPageOverlay())});
@@ -1960,6 +1960,8 @@ function App() {
           layer.kind === 'place'
             ? wrapScreen(
                 renderDetailPlaceLayer(layer.place),
+                false,
+                true,
               )
             : wrapScreen(
                 <ReelDetailScreen
@@ -2016,7 +2018,10 @@ function App() {
         backgroundColor={
           isMapScreen
             ? 'transparent'
-            : currentScreen === 'saved' && activeLayerKey === 'saved'
+            : (currentScreen === 'saved' && activeLayerKey === 'saved') ||
+              activeLayerKey === 'detail' ||
+              (topDetailLayerIndex >= 0 &&
+                detailLayers[topDetailLayerIndex].kind === 'place')
             ? colors.bg.screen
             : '#ffffff'
         }
