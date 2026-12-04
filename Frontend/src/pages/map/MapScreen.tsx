@@ -96,6 +96,7 @@ import {
   isAuthenticationError,
   pickSearchedPlaces,
 } from './mapSearch';
+import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
 import { useIsGuest } from '../../lib/auth/session';
 
 type MapScreenProps = {
@@ -109,7 +110,6 @@ type MapScreenProps = {
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onAuthenticationRequired?: () => void;
-  onShowGuestLoginPrompt?: () => void;
 };
 
 type MapCamera = {
@@ -137,7 +137,6 @@ export function MapScreen({
   onDeleteGuestPlaces,
   onNestedBackStateChange,
   onAuthenticationRequired,
-  onShowGuestLoginPrompt,
 }: MapScreenProps) {
   // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
   const isGuest = useIsGuest();
@@ -1002,14 +1001,6 @@ export function MapScreen({
             <MapSearchBar
               keywordStore={searchKeywordStore}
               clearsSearch={page.clearsSearch}
-              onPressGuest={
-                isGuest
-                  ? () => {
-                      analytics.button('guest_search');
-                      onShowGuestLoginPrompt?.();
-                    }
-                  : undefined
-              }
               onChangeText={handleSearchKeywordChange}
               onFocus={() => setIsSearchFocused(true)}
               onBlur={() => setIsSearchFocused(false)}
@@ -1153,7 +1144,7 @@ export function MapScreen({
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}
           onGuestExpandInteraction={
-            isGuest ? onShowGuestLoginPrompt : undefined
+            isGuest ? showGuestLoginPrompt : undefined
           }
           onEditPlaceFolders={isGuest ? undefined : setFolderAssignPlace}
           getPlaceFoldersLabel={place =>
@@ -1168,7 +1159,7 @@ export function MapScreen({
           onExpandedChange={expanded => {
             setIsSheetExpanded(expanded);
             if (isGuest && expanded) {
-              onShowGuestLoginPrompt?.();
+              showGuestLoginPrompt();
             }
           }}
           isVisibleAreaUpdating={!hasActiveSearch && visibleBounds === null}

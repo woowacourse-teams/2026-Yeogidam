@@ -14,6 +14,9 @@ import {
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 
 import { colors, typography } from '@design-system/tokens';
+import { useScreenAnalytics } from '../analytics/uiEvents';
+import { showGuestLoginPrompt } from '../lib/auth/guestLoginPrompt';
+import { useIsGuest } from '../lib/auth/session';
 
 type SearchBarProps = {
   value?: string;
@@ -49,7 +52,17 @@ export function SearchBar({
 }: SearchBarProps) {
   // iOS는 입력 중에 기본 지우기 버튼(clearButtonMode)이 나오므로, 따로 넘긴 동작이 없으면 직접 그리지 않습니다.
   const showClearButton = !!value && (!!onPressClear || Platform.OS !== 'ios');
-  const SearchAction = onSubmit ? Pressable : View;
+  const isGuest = useIsGuest();
+  const analytics = useScreenAnalytics();
+  // 비회원은 검색 대신 로그인을 안내합니다. 검색 아이콘을 눌러도 같습니다.
+  const handleGuestPress = isGuest
+    ? () => {
+        analytics.button('guest_search');
+        showGuestLoginPrompt();
+      }
+    : undefined;
+  const handleSearchAction = handleGuestPress ?? onSubmit;
+  const SearchAction = handleSearchAction ? Pressable : View;
 
   return (
     <View style={styles.container}>
@@ -75,6 +88,15 @@ export function SearchBar({
       <View style={styles.searchBar}>
         <TextInput
           accessibilityLabel={placeholder}
+          // readOnly여도 onPress는 불리고 포커스만 막혀서, 키보드 없이 누른 동작만 합니다.
+          {...(handleGuestPress
+            ? {
+                readOnly: true,
+                onPress: handleGuestPress,
+                accessibilityRole: 'button' as const,
+                accessibilityHint: '두 번 탭하면 검색어를 입력할 수 있어요',
+              }
+            : {})}
           // VoiceOver의 두 손가락 문지르기(Z) 제스처로 키보드를 내립니다. 빈 곳 탭은 스크린 리더에서 쓸 수 없어요.
           onAccessibilityEscape={Keyboard.dismiss}
           autoCapitalize="none"
@@ -107,12 +129,12 @@ export function SearchBar({
           </Pressable>
         ) : null}
         <SearchAction
-          {...(onSubmit
+          {...(handleSearchAction
             ? {
                 accessibilityRole: 'button' as const,
                 accessibilityLabel: '검색 실행',
                 hitSlop: 10,
-                onPress: onSubmit,
+                onPress: handleSearchAction,
               }
             : {})}
           style={styles.searchAction}
@@ -121,37 +143,6 @@ export function SearchBar({
         </SearchAction>
       </View>
     </View>
-  );
-}
-
-type SearchBarTriggerProps = {
-  onPress: () => void;
-  placeholder?: string;
-};
-
-/**
- * 입력을 받지 않고 누르면 onPress만 부르는 검색창입니다. 비회원에게 로그인을 안내하거나 온보딩에서 모양만 보여 줄 때 씁니다.
- * 같은 SearchBar를 그려 입력하는 검색창과 모양이 어긋나지 않게 하고, 터치와 스크린 리더 포커스는 바깥 버튼 하나로 모읍니다.
- */
-export function SearchBarTrigger({
-  onPress,
-  placeholder = DEFAULT_PLACEHOLDER,
-}: SearchBarTriggerProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={placeholder}
-      accessibilityHint="두 번 탭하면 검색어를 입력할 수 있어요"
-      onPress={onPress}
-    >
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-      >
-        <SearchBar placeholder={placeholder} />
-      </View>
-    </Pressable>
   );
 }
 

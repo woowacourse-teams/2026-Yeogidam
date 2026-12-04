@@ -45,6 +45,10 @@ import {AppModal} from '../src/components/AppModal';
 import {getCurrentAppAlert} from '../src/lib/app-alert';
 import {getDismissedRecommendedVersion} from '../src/lib/app-update-policy-storage';
 import {getSession, resetSessionForTesting} from '../src/lib/auth/session';
+import {
+  resetGuestLoginPromptForTesting,
+  showGuestLoginPrompt,
+} from '../src/lib/auth/guestLoginPrompt';
 
 const DISMISSED_RECOMMENDED_VERSION_KEY =
   '@yeogidam/dismissed-recommended-update-version';
@@ -200,6 +204,7 @@ function expectScreenAs(
 
 beforeEach(async () => {
   resetSessionForTesting();
+  resetGuestLoginPromptForTesting();
   jest.useFakeTimers();
   await AsyncStorage.removeItem(DISMISSED_RECOMMENDED_VERSION_KEY);
   (getAppUpdatePolicy as jest.Mock).mockResolvedValue(null);
@@ -556,14 +561,10 @@ test('비회원 지도 인터랙션은 공통 로그인 안내 모달을 연다'
     renderer.root.findByType(BottomNavigationBar).props.onNavigate('map');
   });
 
-  const map = renderer.root.findByType(MapScreen);
   const prompt = renderer.root.findByType(GuestLoginPrompt);
   expect(prompt.props.visible).toBe(false);
-  expect(map.props.onShowGuestLoginPrompt).toEqual(expect.any(Function));
 
-  await ReactTestRenderer.act(async () =>
-    map.props.onShowGuestLoginPrompt(),
-  );
+  await ReactTestRenderer.act(async () => showGuestLoginPrompt());
   expect(prompt.props.visible).toBe(true);
 
   await ReactTestRenderer.act(async () => prompt.props.onContinueBrowsing());

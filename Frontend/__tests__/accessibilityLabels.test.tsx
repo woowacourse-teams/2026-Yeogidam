@@ -2,7 +2,12 @@ import React from 'react';
 import {Keyboard, Text, TextInput} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
-import {SearchBar, SearchBarTrigger} from '../src/components/SearchBar';
+import {SearchBar} from '../src/components/SearchBar';
+import {
+  isGuestLoginPromptVisible,
+  resetGuestLoginPromptForTesting,
+} from '../src/lib/auth/guestLoginPrompt';
+import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {FOLDER_COLORS, getFolderColorName} from '../src/entities/folder/color';
 import type {HistoryReel} from '../src/entities/content/types';
 import type {Place} from '../src/entities/place/types';
@@ -171,12 +176,29 @@ describe('키보드 (K1)', () => {
 });
 
 describe('검색창 (K2)', () => {
-  test('눌러서 여는 검색창은 무엇을 하는지 힌트로 알려 준다', async () => {
-    const renderer = await render(<SearchBarTrigger onPress={jest.fn()} />);
+  afterEach(() => {
+    resetSessionForTesting();
+    resetGuestLoginPromptForTesting();
+  });
 
-    expect(
-      renderer.root.findAllByProps({accessibilityHint: '두 번 탭하면 검색어를 입력할 수 있어요'})
-        .length,
-    ).toBeGreaterThan(0);
+  test('비회원 검색창은 입력 대신 로그인 안내를 연다고 힌트로 알려 준다', async () => {
+    await setSession({status: 'guest'});
+    const renderer = await render(<SearchBar onChangeText={jest.fn()} />);
+
+    const input = renderer.root.findByType(TextInput);
+    expect(input.props.accessibilityHint).toBe('두 번 탭하면 검색어를 입력할 수 있어요');
+    expect(input.props.readOnly).toBe(true);
+
+    await ReactTestRenderer.act(async () => input.props.onPress());
+    expect(isGuestLoginPromptVisible()).toBe(true);
+  });
+
+  test('회원 검색창은 그대로 입력을 받는다', async () => {
+    await setSession({status: 'member', memberId: 'member-1'});
+    const renderer = await render(<SearchBar onChangeText={jest.fn()} />);
+
+    const input = renderer.root.findByType(TextInput);
+    expect(input.props.readOnly).toBeUndefined();
+    expect(input.props.onPress).toBeUndefined();
   });
 });

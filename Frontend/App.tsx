@@ -16,6 +16,7 @@ import Config from 'react-native-config';
 
 import { ensureLocationPermission } from './src/lib/location-permission';
 import {
+  AnalyticsScreenContext,
   trackActionFinished,
   trackButtonPressed,
   trackGesturePerformed,
@@ -66,6 +67,10 @@ import {
   syncStoredSessionToShare,
 } from './src/lib/auth/spring-session';
 import { setSession, useSession } from './src/lib/auth/session';
+import {
+  hideGuestLoginPrompt,
+  useGuestLoginPromptVisible,
+} from './src/lib/auth/guestLoginPrompt';
 import { registerSessionSubscriptions } from './src/app/sessionSubscriptions';
 import { flushShareAnalytics } from './src/lib/share-intent/posthog-share';
 import { getAppUpdatePolicy, type AppUpdatePolicy } from './src/lib/app-update-policy';
@@ -450,8 +455,7 @@ function App() {
   // 로그인에 성공하거나 다른 경로로 로그인 화면을 열면 비웁니다.
   const loginEntryRef = useRef<LoginEntry | null>(null);
   const [hasPendingShareLogin, setHasPendingShareLogin] = useState(false);
-  const [isGuestLoginPromptVisible, setIsGuestLoginPromptVisible] =
-    useState(false);
+  const isGuestLoginPromptVisible = useGuestLoginPromptVisible();
   const guestReturnFlowRef = useRef<MainFlowState | null>(null);
   const [socialLoginError, setSocialLoginError] =
     useState<NormalizedAuthError | null>(null);
@@ -615,7 +619,6 @@ function App() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      setIsGuestLoginPromptVisible(false);
       guestReturnFlowRef.current = null;
       setShowLoginCloseButton(false);
     }
@@ -1129,7 +1132,7 @@ function App() {
             loginEntryRef.current = {entry: 'share_login_handoff', shareId: result.requestId};
             clearShareResult(result.requestId).catch(() => undefined);
             setSharedSaveState(null);
-            setIsGuestLoginPromptVisible(false);
+            hideGuestLoginPrompt();
             setMyPageOverlay(null);
             guestReturnFlowRef.current = GUEST_MAIN_FLOW_STATE;
             setFlowState(INITIAL_FLOW_STATE);
@@ -1137,7 +1140,7 @@ function App() {
           }
           if (result.transferStatus === 'GUEST_PREVIEW' || result.transferStatus === 'LOGIN_REQUIRED') {
             clearShareResult(result.requestId).catch(() => undefined);
-            setIsGuestLoginPromptVisible(false);
+            hideGuestLoginPrompt();
             setMyPageOverlay(null);
             openMainScreenRef.current('saved');
             return;
@@ -1386,7 +1389,7 @@ function App() {
     if (flowState.kind !== 'main' || isAuthenticated !== false) return;
 
     loginEntryRef.current = null;
-    setIsGuestLoginPromptVisible(false);
+    hideGuestLoginPrompt();
     guestReturnFlowRef.current = flowState;
     setShowLoginCloseButton(true);
     setFlowState(INITIAL_FLOW_STATE);
@@ -1396,7 +1399,7 @@ function App() {
     if (flowState.kind !== 'main' || isAuthenticated !== false) return;
 
     loginEntryRef.current = null;
-    setIsGuestLoginPromptVisible(false);
+    hideGuestLoginPrompt();
     guestReturnFlowRef.current = flowState;
     setShowLoginCloseButton(true);
     setFlowState(INITIAL_FLOW_STATE);
@@ -1409,12 +1412,6 @@ function App() {
     }
     loginEntryRef.current = null;
     setFlowState(INITIAL_FLOW_STATE);
-  };
-
-  const handleShowGuestLoginPrompt = () => {
-    if (isAuthenticated === false) {
-      setIsGuestLoginPromptVisible(true);
-    }
   };
 
   // 로그아웃 뒤 등 로그인 화면이 첫 화면일 때 비회원 둘러보기로 들어간다.
@@ -1638,33 +1635,34 @@ function App() {
     if (screen === 'saved') {
       // 대기함 복원 시 onOpenInbox={() => openMainScreen('inBox')} 연결을 되살립니다.
       return (
-        <SavedBoxScreen
-          key={
-            isAuthenticated === false
-              ? `guest-saved-${tabRefreshCount.saved}`
-              : `member-saved-${tabRefreshCount.saved}`
-          }
-          isActive={currentScreen === 'saved' && myPageOverlay === null && reelDetail === null && detailLayers.length === 0}
-          onNestedBackStateChange={reportSavedBackState}
-          initialScrollOffset={savedPlacesScrollOffsetRef.current}
-          onAuthenticationRequired={requestLogin}
-          onOpenGuide={() => setMyPageOverlay('guide')}
-          onShowGuestLoginPrompt={handleShowGuestLoginPrompt}
-          onEditModeChange={setIsSavedPlacesEditing}
-          onOpenHistory={() => openMainScreen('history')}
-          onOpenFailedReel={reel => {
-            openMainScreen('history');
-            setHistoryFailureEntry(reel);
-          }}
-          onOpenReel={openReelDetail}
-          onOpenDetail={(place, context) =>
-            openDetailFrom('saved', place, context)
-          }
-          onScrollOffsetChange={offset => {
-            savedPlacesScrollOffsetRef.current = offset;
-          }}
-          onRequireLogin={requestLogin}
-        />
+        <AnalyticsScreenContext.Provider value="saved">
+          <SavedBoxScreen
+            key={
+              isAuthenticated === false
+                ? `guest-saved-${tabRefreshCount.saved}`
+                : `member-saved-${tabRefreshCount.saved}`
+            }
+            isActive={currentScreen === 'saved' && myPageOverlay === null && reelDetail === null && detailLayers.length === 0}
+            onNestedBackStateChange={reportSavedBackState}
+            initialScrollOffset={savedPlacesScrollOffsetRef.current}
+            onAuthenticationRequired={requestLogin}
+            onOpenGuide={() => setMyPageOverlay('guide')}
+            onEditModeChange={setIsSavedPlacesEditing}
+            onOpenHistory={() => openMainScreen('history')}
+            onOpenFailedReel={reel => {
+              openMainScreen('history');
+              setHistoryFailureEntry(reel);
+            }}
+            onOpenReel={openReelDetail}
+            onOpenDetail={(place, context) =>
+              openDetailFrom('saved', place, context)
+            }
+            onScrollOffsetChange={offset => {
+              savedPlacesScrollOffsetRef.current = offset;
+            }}
+            onRequireLogin={requestLogin}
+          />
+        </AnalyticsScreenContext.Provider>
       );
     }
 
@@ -1686,20 +1684,21 @@ function App() {
 
     if (screen === 'map') {
       return (
-        <MapScreen
-          onOpenReel={isAuthenticated === false ? undefined : openReelFromPlace}
-          onBackGestureRegionChange={reportMapBackGestureRegion}
-          onPlaceDetailVisibleChange={setIsMapPlaceDetailVisible}
-          key={
-            isAuthenticated === false
-              ? `guest-map-${tabRefreshCount.map}`
-              : `member-map-${tabRefreshCount.map}`
-          }
-          isActive={currentScreen === 'map' && myPageOverlay === null && detailLayers.length === 0}
-          onNestedBackStateChange={reportMapBackState}
-          onAuthenticationRequired={requestLogin}
-          onShowGuestLoginPrompt={handleShowGuestLoginPrompt}
-        />
+        <AnalyticsScreenContext.Provider value="map">
+          <MapScreen
+            onOpenReel={isAuthenticated === false ? undefined : openReelFromPlace}
+            onBackGestureRegionChange={reportMapBackGestureRegion}
+            onPlaceDetailVisibleChange={setIsMapPlaceDetailVisible}
+            key={
+              isAuthenticated === false
+                ? `guest-map-${tabRefreshCount.map}`
+                : `member-map-${tabRefreshCount.map}`
+            }
+            isActive={currentScreen === 'map' && myPageOverlay === null && detailLayers.length === 0}
+            onNestedBackStateChange={reportMapBackState}
+            onAuthenticationRequired={requestLogin}
+          />
+        </AnalyticsScreenContext.Provider>
       );
     }
 
@@ -2086,7 +2085,7 @@ function App() {
       <GuestLoginPrompt
         visible={isGuestLoginPromptVisible && isGuestBrowsing}
         onLogin={handleOpenGuestLogin}
-        onContinueBrowsing={() => setIsGuestLoginPromptVisible(false)}
+        onContinueBrowsing={hideGuestLoginPrompt}
       />
     </SafeAreaProvider>
   );

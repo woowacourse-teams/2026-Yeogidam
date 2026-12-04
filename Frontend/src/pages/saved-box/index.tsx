@@ -6,6 +6,7 @@ import {
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
 import { clearShareResult } from '../../lib/share-intent';
+import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
 import { useIsGuest } from '../../lib/auth/session';
 
 import {
@@ -191,7 +192,6 @@ type SavedBoxScreenProps = {
   onScrollOffsetChange?: (offset: number) => void;
   onAuthenticationRequired?: () => void;
   onOpenGuide?: () => void;
-  onShowGuestLoginPrompt?: () => void;
   onEditModeChange?: (isEditing: boolean) => void;
   /** 최근 공유 '전체보기'와 게시물 카드에서 히스토리 화면으로 이동합니다. */
   onOpenHistory?: () => void;
@@ -215,7 +215,6 @@ export function SavedBoxScreen({
   onScrollOffsetChange,
   onAuthenticationRequired,
   onOpenGuide,
-  onShowGuestLoginPrompt,
   onEditModeChange,
   onOpenHistory,
   onOpenFailedReel,
@@ -897,7 +896,7 @@ export function SavedBoxScreen({
 
   const openDialog = () => {
     if (isGuest) {
-      (onShowGuestLoginPrompt ?? onRequireLogin)?.();
+      showGuestLoginPrompt();
       return;
     }
     analytics.button('add_link');
@@ -1923,15 +1922,6 @@ export function SavedBoxScreen({
     <SavedPlacesHeader
       query={librarySearch.query}
       isSearchOpen={isSearchOpen}
-      // 지도 검색창처럼 비회원에게는 검색 대신 로그인을 안내합니다.
-      onPressGuest={
-        isGuest
-          ? () => {
-              analytics.button('guest_search');
-              (onShowGuestLoginPrompt ?? onRequireLogin)?.();
-            }
-          : undefined
-      }
       onOpenSearch={() => {
         analytics.button('open_search');
         setIsSearchOpen(true);
