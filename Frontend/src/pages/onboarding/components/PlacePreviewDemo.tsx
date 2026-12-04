@@ -175,7 +175,9 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
             ))}
           </Animated.View>
         </Animated.View>
-        <SearchBar layout="overlay" onPress={noop} />
+        <View style={styles.searchBarOverlay}>
+          <SearchBar onPressSearchBar={noop} />
+        </View>
       </View>
     </View>
   );
@@ -183,6 +185,14 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
 
 // 보관함·지도 시트 스타일은 SavedBoxScreen, PlaceResultSheet와 같은 값을 쓴다.
 const styles = StyleSheet.create({
+  // 지도 화면 검색창과 같은 자리에 띄웁니다.
+  searchBarOverlay: {
+    position: 'absolute',
+    top: SEARCH_BAR_TOP_GAP,
+    left: 24,
+    right: 24,
+    zIndex: 10,
+  },
   viewport: {
     overflow: 'hidden',
   },

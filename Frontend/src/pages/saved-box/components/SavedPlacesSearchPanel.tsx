@@ -8,7 +8,6 @@ import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 import {SAVED_LIBRARY_SEARCH_PLACEHOLDER} from './SavedPlacesHeader';
 import {LIBRARY_GUTTER} from './libraryTheme';
-import {SEARCH_QUERY_MAX_LENGTH} from '../useSavedLibrarySearch';
 
 type SavedPlacesSearchPanelProps = {
   initialQuery: string;
@@ -39,15 +38,10 @@ export function SavedPlacesSearchPanel({
     <View style={styles.container}>
       <View style={styles.searchBarWrap}>
         <SearchBar
-          autoCorrect={false}
           autoFocus
-          backButtonPosition="leading"
-          layout="embedded"
-          maxLength={SEARCH_QUERY_MAX_LENGTH}
           onChangeText={setQuery}
           onPressBack={onCloseSearch}
-          onPressSearchAction={submitSearch}
-          onSubmitEditing={submitSearch}
+          onSubmit={submitSearch}
           placeholder={SAVED_LIBRARY_SEARCH_PLACEHOLDER}
           value={query}
         />
@@ -102,7 +96,9 @@ const styles = StyleSheet.create({
   },
   // 보관함 상단 검색창과 같은 좌우 여백(20)에 맞춰, 검색창을 눌렀을 때 폭이 바뀌지 않게 합니다.
   searchBarWrap: {
-    marginHorizontal: -(24 - LIBRARY_GUTTER),
+    marginHorizontal: LIBRARY_GUTTER,
+    marginTop: 20,
+    marginBottom: 10,
   },
   historySection: {
     paddingTop: 24,

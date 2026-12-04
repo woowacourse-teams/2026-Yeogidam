@@ -91,7 +91,6 @@ import {
 } from '../../lib/location-permission';
 
 import type { BackGestureRegion } from '../../components/navigation/SwipeBackStack';
-import { SEARCH_QUERY_MAX_LENGTH } from '../saved-box/useSavedLibrarySearch';
 import {
   filterPlacesByKeyword,
   isAuthenticationError,
@@ -1003,8 +1002,7 @@ export function MapScreen({
             <MapSearchBar
               keywordStore={searchKeywordStore}
               clearsSearch={page.clearsSearch}
-              horizontalInset={20}
-              onPress={
+              onPressSearchBar={
                 isGuest
                   ? () => {
                       analytics.button('guest_search');
@@ -1012,21 +1010,10 @@ export function MapScreen({
                     }
                   : undefined
               }
-              backButtonPosition={
-                (!page.clearsSearch && hasActiveSearch) ||
-                (!page.isBackPreview && isSearchFocused) ||
-                page.isExpanded ||
-                page.isDetail ||
-                openedFolderId !== null
-                  ? 'leading'
-                  : 'inside'
-              }
-              maxLength={SEARCH_QUERY_MAX_LENGTH}
               onChangeText={handleSearchKeywordChange}
               onFocus={() => setIsSearchFocused(true)}
               onBlur={() => setIsSearchFocused(false)}
-              onSubmitEditing={handleSearch}
-              onPressSearchAction={handleSearch}
+              onSubmit={handleSearch}
               topInset={topInset}
               onPressBack={
                 (!page.clearsSearch && hasActiveSearch) ||

@@ -159,7 +159,7 @@ describe('폴더 색상 (F1)', () => {
 describe('키보드 (K1)', () => {
   test('검색창에서 두 손가락 문지르기(Z) 제스처로 키보드를 내린다', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
-    const renderer = await render(<SearchBar layout="embedded" onChangeText={jest.fn()} />);
+    const renderer = await render(<SearchBar onChangeText={jest.fn()} />);
 
     const input = renderer.root
       .findAllByType(TextInput)
@@ -174,7 +174,7 @@ describe('키보드 (K1)', () => {
 describe('검색창 (K2)', () => {
   test('검색 패널 입력창이 열리면 스크린 리더 포커스를 입력창으로 옮긴다', async () => {
     const focusSpy = jest.spyOn(accessibility, 'focusAccessibility');
-    await render(<SearchBar autoFocus layout="embedded" onChangeText={jest.fn()} />);
+    await render(<SearchBar autoFocus onChangeText={jest.fn()} />);
 
     expect(focusSpy).toHaveBeenCalledTimes(1);
     const [, delayMs] = focusSpy.mock.calls[0];
@@ -183,7 +183,7 @@ describe('검색창 (K2)', () => {
   });
 
   test('눌러서 여는 검색창은 무엇을 하는지 힌트로 알려 준다', async () => {
-    const renderer = await render(<SearchBar layout="header" onPress={jest.fn()} />);
+    const renderer = await render(<SearchBar onPressSearchBar={jest.fn()} />);
 
     expect(
       renderer.root.findAllByProps({accessibilityHint: '두 번 탭하면 검색어를 입력할 수 있어요'})
