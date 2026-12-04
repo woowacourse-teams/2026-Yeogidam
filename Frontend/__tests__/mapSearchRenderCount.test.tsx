@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {Profiler} from 'react';
 import TestRenderer, {act} from 'react-test-renderer';
 import {AccessibilityInfo, View} from 'react-native';
 
@@ -7,6 +7,7 @@ import {SearchBar} from '../src/components/SearchBar';
 import {getSavedPlaces} from '../src/entities/info/api';
 import {MapScreen} from '../src/pages/map/MapScreen';
 import {PlaceResultSheet} from '../src/pages/map/components/PlaceResultSheet';
+import {recordRenderMetric} from '../test-utils/renderMetrics';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -98,16 +99,22 @@ afterEach(() => {
 });
 
 async function renderMapScreen() {
+  const profile = {commits: 0};
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
-    renderer = TestRenderer.create(<MapScreen />);
+    renderer = TestRenderer.create(
+      <Profiler id="MapScreen" onRender={() => { profile.commits += 1; }}>
+        <MapScreen />
+      </Profiler>,
+    );
   });
   await act(async () => {
     renderer.root.findByType(View).props.onLayout?.({nativeEvent: {layout: {height: 800}}});
   });
   jest.mocked(PlaceResultSheet).mockClear();
   jest.mocked(GoogleMapNativeComponent).mockClear();
-  return renderer;
+  profile.commits = 0;
+  return {renderer, profile};
 }
 
 async function typeInto(renderer: TestRenderer.ReactTestRenderer, value: string) {
@@ -118,11 +125,15 @@ async function typeInto(renderer: TestRenderer.ReactTestRenderer, value: string)
 }
 
 test(`장소 ${PLACE_COUNT}곳이 있어도 검색어를 입력하는 동안 지도 화면은 첫 글자에서만 다시 그린다`, async () => {
-  const renderer = await renderMapScreen();
+  const {renderer, profile} = await renderMapScreen();
 
   for (const value of TYPED_VALUES) {
     await typeInto(renderer, value);
   }
+
+  recordRenderMetric('map.search.commits', `지도 검색 ${TYPED_VALUES.length}번 입력 중 React 커밋`, profile.commits);
+  recordRenderMetric('map.search.sheetRenders', `지도 검색 ${TYPED_VALUES.length}번 입력 중 결과 시트 렌더`, jest.mocked(PlaceResultSheet).mock.calls.length);
+  recordRenderMetric('map.search.mapRenders', `지도 검색 ${TYPED_VALUES.length}번 입력 중 지도 렌더`, jest.mocked(GoogleMapNativeComponent).mock.calls.length);
 
   // 첫 글자에서 뒤로 가기 버튼이 생기므로 한 번은 다시 그리고, 그 뒤 글자는 검색창만 다시 그린다.
   expect(PlaceResultSheet).toHaveBeenCalledTimes(1);
@@ -132,7 +143,7 @@ test(`장소 ${PLACE_COUNT}곳이 있어도 검색어를 입력하는 동안 지
 });
 
 test('검색어를 모두 지우면 지도 화면을 한 번 다시 그려 검색 전 상태로 돌아간다', async () => {
-  const renderer = await renderMapScreen();
+  const {renderer} = await renderMapScreen();
   await typeInto(renderer, '카페');
   jest.mocked(PlaceResultSheet).mockClear();
 

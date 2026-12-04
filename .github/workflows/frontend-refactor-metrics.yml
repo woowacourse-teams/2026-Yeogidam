@@ -1,0 +1,81 @@
+# PR이 코드 구조·렌더 수·핵심 지표를 얼마나 바꿨는지 숫자로 비교해 PR 코멘트로 남긴다.
+# 측정은 Frontend/scripts/refactor-metrics.mjs가 하며, 로컬의 npm run metrics:full과 같은 결과가 나온다.
+# 빌드·테스트를 막는 검사가 아니라 기록용이므로 실패해도 머지를 막지 않는다.
+name: Frontend Refactor Metrics
+
+on:
+  pull_request:
+    # edited: PR 본문의 핵심 지표(```refactor-metrics 블록)를 고치면 다시 잰다.
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - fe-dev
+    paths:
+      - 'Frontend/src/**'
+      - 'Frontend/__tests__/**'
+      - 'Frontend/App.tsx'
+      - 'Frontend/test-utils/**'
+      - 'Frontend/scripts/refactor-metrics.mjs'
+      - '.github/workflows/frontend-refactor-metrics.yml'
+
+# 코멘트를 쓰고 고치는 데만 쓰기 권한이 필요하다.
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: frontend-refactor-metrics-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      # PR의 merge 커밋과 그 첫 번째 부모(base 브랜치 HEAD)만 받는다.
+      # merge 커밋을 base와 비교하면 이 PR이 머지됐을 때의 변화만 보인다.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: Frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      # 렌더 수 테스트(jest)에만 의존성이 필요하다.
+      - name: Install dependencies
+        run: npm ci
+
+      # PR 본문은 셸에 직접 넣지 않고 환경 변수로 받아 파일에 쓴다.
+      - name: Measure
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          {
+            echo '<!-- refactor-metrics -->'
+            echo '### 📏 리팩토링 수치'
+            echo
+            node scripts/refactor-metrics.mjs diff --base HEAD^1 --head HEAD --render --probes "$RUNNER_TEMP/pr-body.md"
+            echo
+            echo "<sub>PR head \`${PR_HEAD_SHA::8}\` 기준 · 핵심 지표는 PR 본문의 \`refactor-metrics\` 블록에서 읽음 · 로컬에서는 \`cd Frontend && npm run metrics:full\`</sub>"
+          } > "$RUNNER_TEMP/metrics.md"
+          cat "$RUNNER_TEMP/metrics.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # 같은 PR에는 코멘트 하나만 두고, 새 커밋이 올라오면 그 코멘트를 고친다.
+      - name: Comment on PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          existing=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- refactor-metrics -->")) | .id' | head -1)
+          if [[ -n "$existing" ]]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$RUNNER_TEMP/metrics.md" > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/metrics.md" > /dev/null
+          fi
