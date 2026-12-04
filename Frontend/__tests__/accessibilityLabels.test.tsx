@@ -2,8 +2,7 @@ import React from 'react';
 import {Keyboard, Text, TextInput} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
-import {SearchBar} from '../src/components/SearchBar';
-import * as accessibility from '../src/lib/accessibility';
+import {SearchBar, SearchBarTrigger} from '../src/components/SearchBar';
 import {FOLDER_COLORS, getFolderColorName} from '../src/entities/folder/color';
 import type {HistoryReel} from '../src/entities/content/types';
 import type {Place} from '../src/entities/place/types';
@@ -172,18 +171,8 @@ describe('키보드 (K1)', () => {
 });
 
 describe('검색창 (K2)', () => {
-  test('검색 패널 입력창이 열리면 스크린 리더 포커스를 입력창으로 옮긴다', async () => {
-    const focusSpy = jest.spyOn(accessibility, 'focusAccessibility');
-    await render(<SearchBar autoFocus onChangeText={jest.fn()} />);
-
-    expect(focusSpy).toHaveBeenCalledTimes(1);
-    const [, delayMs] = focusSpy.mock.calls[0];
-    expect(delayMs).toBe(300);
-    focusSpy.mockRestore();
-  });
-
   test('눌러서 여는 검색창은 무엇을 하는지 힌트로 알려 준다', async () => {
-    const renderer = await render(<SearchBar onPressSearchBar={jest.fn()} />);
+    const renderer = await render(<SearchBarTrigger onPress={jest.fn()} />);
 
     expect(
       renderer.root.findAllByProps({accessibilityHint: '두 번 탭하면 검색어를 입력할 수 있어요'})

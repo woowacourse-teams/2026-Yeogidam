@@ -1002,7 +1002,7 @@ export function MapScreen({
             <MapSearchBar
               keywordStore={searchKeywordStore}
               clearsSearch={page.clearsSearch}
-              onPressSearchBar={
+              onPressGuest={
                 isGuest
                   ? () => {
                       analytics.button('guest_search');

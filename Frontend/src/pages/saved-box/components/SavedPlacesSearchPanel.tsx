@@ -1,90 +1,59 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
-import type {SavedPlacesSearchMethod} from '../../../analytics/savedPlaceEvents';
-import {SearchBar} from '../../../components/SearchBar';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
-import {SAVED_LIBRARY_SEARCH_PLACEHOLDER} from './SavedPlacesHeader';
-import {LIBRARY_GUTTER} from './libraryTheme';
 
 type SavedPlacesSearchPanelProps = {
-  initialQuery: string;
   recentSearches: string[];
-  onCloseSearch: () => void;
-  /** 검색어를 확정하면 패널을 닫고 보관함 화면에서 결과를 보여 줍니다. */
-  onSubmitSearch: (query: string, method: SavedPlacesSearchMethod) => void;
+  onSelectRecentSearch: (query: string) => void;
 };
 
+/** 보관함 헤더 검색창을 누르면 그 아래에 펼쳐지는 검색 기록입니다. 검색어 입력은 헤더가 맡습니다. */
 export function SavedPlacesSearchPanel({
-  initialQuery,
   recentSearches,
-  onCloseSearch,
-  onSubmitSearch,
+  onSelectRecentSearch,
 }: SavedPlacesSearchPanelProps) {
-  const [query, setQuery] = useState(initialQuery);
-
-  const submitSearch = () => {
-    const nextQuery = query.trim();
-    if (!nextQuery) {
-      onCloseSearch();
-      return;
-    }
-    onSubmitSearch(nextQuery, 'keyboard');
-  };
-
   return (
     <View style={styles.container}>
-      <View style={styles.searchBarWrap}>
-        <SearchBar
-          autoFocus
-          onChangeText={setQuery}
-          onPressBack={onCloseSearch}
-          onSubmit={submitSearch}
-          placeholder={SAVED_LIBRARY_SEARCH_PLACEHOLDER}
-          value={query}
-        />
-      </View>
-      <View style={styles.historySection}>
-        <Text
-          variant="label"
-          color={colors.text.tertiary}
-          style={styles.historyTitle}>
-          검색 기록
-        </Text>
-        {recentSearches.length > 0 ? (
-          recentSearches.map(item => (
-            <Pressable
-              key={item}
-              onPress={() => onSubmitSearch(item, 'recent_search')}
-              style={styles.historyItem}>
-              <View style={styles.historyLeft}>
-                <View style={styles.historyIconWrap}>
-                  <MaterialIcons
-                    color={colors.primary[200]}
-                    name="access-time"
-                    size={20}
-                  />
-                </View>
-                <Text>{item}</Text>
+      <Text
+        variant="label"
+        color={colors.text.tertiary}
+        style={styles.historyTitle}>
+        검색 기록
+      </Text>
+      {recentSearches.length > 0 ? (
+        recentSearches.map(item => (
+          <Pressable
+            key={item}
+            onPress={() => onSelectRecentSearch(item)}
+            style={styles.historyItem}>
+            <View style={styles.historyLeft}>
+              <View style={styles.historyIconWrap}>
+                <MaterialIcons
+                  color={colors.primary[200]}
+                  name="access-time"
+                  size={20}
+                />
               </View>
-              <MaterialIcons
-                color={colors.text.placeholder}
-                name="chevron-right"
-                size={24}
-              />
-            </Pressable>
-          ))
-        ) : (
-          <Text
-            variant="body2"
-            color={colors.text.tertiary}
-            style={styles.emptyHistoryText}>
-            아직 검색 기록이 없어요.
-          </Text>
-        )}
-      </View>
+              <Text>{item}</Text>
+            </View>
+            <MaterialIcons
+              color={colors.text.placeholder}
+              name="chevron-right"
+              size={24}
+            />
+          </Pressable>
+        ))
+      ) : (
+        <Text
+          variant="body2"
+          color={colors.text.tertiary}
+          style={styles.emptyHistoryText}>
+          아직 검색 기록이 없어요.
+        </Text>
+      )}
     </View>
   );
 }
@@ -92,16 +61,8 @@ export function SavedPlacesSearchPanel({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.screen,
-  },
-  // 보관함 상단 검색창과 같은 좌우 여백(20)에 맞춰, 검색창을 눌렀을 때 폭이 바뀌지 않게 합니다.
-  searchBarWrap: {
-    marginHorizontal: LIBRARY_GUTTER,
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  historySection: {
     paddingTop: 24,
+    backgroundColor: colors.bg.screen,
   },
   historyTitle: {
     paddingHorizontal: 24,

@@ -12,7 +12,6 @@ import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
 } from '../../components/SearchBar';
-import { SwipeBackStack } from '../../components/navigation/SwipeBackStack';
 import React, {
   useCallback,
   useEffect,
@@ -24,6 +23,7 @@ import {
   Animated,
   BackHandler,
   Easing,
+  Keyboard,
   Platform,
   Pressable,
   RefreshControl,
@@ -1790,11 +1790,17 @@ export function SavedBoxScreen({
     [onOpenDetail, posthog],
   );
 
+  // 검색 기록은 헤더 검색창 아래에 펼쳐지므로, 닫을 때 키보드도 함께 내립니다.
+  const closeSearchPanel = useCallback(() => {
+    setIsSearchOpen(false);
+    Keyboard.dismiss();
+  }, []);
+
   const submitSearch = useCallback(
     (query: string, method: SavedPlacesSearchMethod) => {
       const searchId = uuidv4();
       activeSearchIdRef.current = searchId;
-      setIsSearchOpen(false);
+      closeSearchPanel();
       saveRecentSearch(query);
       scrollViewRef.current?.scrollTo({ y: 0, animated: false });
       librarySearch
@@ -1809,7 +1815,7 @@ export function SavedBoxScreen({
         })
         .catch(() => undefined);
     },
-    [librarySearch, posthog, saveRecentSearch],
+    [closeSearchPanel, librarySearch, posthog, saveRecentSearch],
   );
 
   const clearSearch = useCallback(() => {
@@ -1818,12 +1824,13 @@ export function SavedBoxScreen({
   }, [librarySearch]);
 
   const closeNestedScreen = useCallback(() => {
-    if (isSearchOpen) setIsSearchOpen(false);
+    if (isSearchOpen) closeSearchPanel();
     else if (isEditing) handlePressEdit();
     else if (isEditingPosts) handlePressEditPosts();
     else if (isSearching) clearSearch();
   }, [
     clearSearch,
+    closeSearchPanel,
     handlePressEdit,
     handlePressEditPosts,
     isEditing,
@@ -1915,16 +1922,25 @@ export function SavedBoxScreen({
   const savedPlacesHeader = (
     <SavedPlacesHeader
       query={librarySearch.query}
-      onPressSearch={() => {
-        // 지도 검색창처럼 비회원에게는 검색 대신 로그인을 안내합니다.
-        if (isGuest) {
-          analytics.button('guest_search');
-          (onShowGuestLoginPrompt ?? onRequireLogin)?.();
-          return;
-        }
+      isSearchOpen={isSearchOpen}
+      // 지도 검색창처럼 비회원에게는 검색 대신 로그인을 안내합니다.
+      onPressGuest={
+        isGuest
+          ? () => {
+              analytics.button('guest_search');
+              (onShowGuestLoginPrompt ?? onRequireLogin)?.();
+            }
+          : undefined
+      }
+      onOpenSearch={() => {
         analytics.button('open_search');
         setIsSearchOpen(true);
       }}
+      onCloseSearch={() => {
+        analytics.button('close_search');
+        closeSearchPanel();
+      }}
+      onSubmitSearch={submitSearch}
       onClearSearch={() => {
         analytics.button('clear_search');
         clearSearch();
@@ -2271,37 +2287,21 @@ export function SavedBoxScreen({
           </View>
         </Pressable>
       ) : null}
+      {isSearchOpen ? (
+        <View style={styles.searchPanelOverlay}>
+          <SavedPlacesSearchPanel
+            recentSearches={recentSearches}
+            onSelectRecentSearch={query =>
+              submitSearch(query, 'recent_search')
+            }
+          />
+        </View>
+      ) : null}
     </View>
   );
   return (
     <View style={styles.container}>
-      <SwipeBackStack
-        activeKey={isSearchOpen ? 'search' : 'list'}
-        backKey={isSearchOpen ? 'list' : null}
-        enabled={isScreenActive}
-        onBack={closeNestedScreen}
-        screens={[
-          { key: 'list', content: renderListContent() },
-          ...(isSearchOpen
-            ? [
-                {
-                  key: 'search',
-                  content: (
-                    <SavedPlacesSearchPanel
-                      initialQuery={librarySearch.query ?? ''}
-                      recentSearches={recentSearches}
-                      onCloseSearch={() => {
-                        analytics.button('close_search');
-                        setIsSearchOpen(false);
-                      }}
-                      onSubmitSearch={submitSearch}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      {renderListContent()}
       <SavedPlacesLinkDialog
         visible={isDialogVisible}
         value={linkValue}
@@ -2366,6 +2366,15 @@ const styles = StyleSheet.create({
   // 검색 헤더(좌우 24)를 시안의 좌우 여백(20)에 맞춥니다.
   header: {
     marginHorizontal: -(24 - LIBRARY_GUTTER),
+  },
+  // 헤더 검색창 바로 아래부터 목록을 덮어 검색 기록을 보여 줍니다.
+  searchPanelOverlay: {
+    position: 'absolute',
+    top: SAVED_HEADER_HEIGHT,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
   },
   // 스크롤 내용 위에 떠 있는 헤더입니다. 흰 배경으로 내용이 뒤에 비치지 않게 합니다.
   headerOverlay: {

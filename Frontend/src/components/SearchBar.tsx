@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   type FocusEvent,
   Image,
@@ -14,30 +14,24 @@ import {
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 
 import { colors, typography } from '@design-system/tokens';
-import { focusAccessibility } from '../lib/accessibility';
-
-// 검색 패널이 열리는 애니메이션이 끝난 뒤 입력창으로 스크린 리더 포커스를 옮깁니다.
-const INPUT_FOCUS_DELAY_MS = 300;
 
 type SearchBarProps = {
   value?: string;
   onChangeText?: (value: string) => void;
   onPressBack?: () => void;
+  /** 있으면 검색어가 있을 때 지우기(×) 버튼을 보여 주고 누르면 부릅니다. 없으면 안드로이드에서만 입력한 글자를 지웁니다. */
   onPressClear?: () => void;
   onSubmit?: () => void;
   onFocus?: (event: FocusEvent) => void;
   onBlur?: (event: BlurEvent) => void;
 
   placeholder?: string;
-
-  // 보관함 헤더와 검색 패널을 합치면 함께 지웁니다.
-  onPressSearchBar?: () => void;
-  autoFocus?: boolean;
 };
 
 export const SEARCH_BAR_HEIGHT = 44;
 export const SEARCH_BAR_TOP_GAP = 20;
 
+const DEFAULT_PLACEHOLDER = '장소, 지역 검색';
 /** 서버는 앞뒤 공백을 뺀 검색어가 100자를 넘으면 400(SEARCH400_001)으로 거절합니다. */
 const SEARCH_QUERY_MAX_LENGTH = 100;
 /** 장소 이름 같은 고유명사를 키보드가 사전 단어로 바꾸지 않도록 자동 수정을 끕니다. */
@@ -46,23 +40,16 @@ const SEARCH_AUTO_CORRECT = false;
 export function SearchBar({
   value = '',
   onChangeText,
-  onPressSearchBar,
   onPressBack,
-  placeholder = '장소, 지역 검색',
-  autoFocus = false,
-  onFocus,
-  onBlur,
   onPressClear,
   onSubmit,
+  onFocus,
+  onBlur,
+  placeholder = DEFAULT_PLACEHOLDER,
 }: SearchBarProps) {
-  const inputRef = useRef<TextInput>(null);
-  // 키보드는 autoFocus로 올라오지만 VoiceOver 포커스는 따로 옮겨야 바로 "편집 중"인 입력창을 읽어요.
-  useEffect(() => {
-    if (!autoFocus || onPressSearchBar) return undefined;
-    return focusAccessibility(inputRef, INPUT_FOCUS_DELAY_MS);
-  }, [autoFocus, onPressSearchBar]);
-  const SearchAction = onSubmit && !onPressSearchBar ? Pressable : View;
-  const SearchContainer = onPressSearchBar ? Pressable : View;
+  // iOS는 입력 중에 기본 지우기 버튼(clearButtonMode)이 나오므로, 따로 넘긴 동작이 없으면 직접 그리지 않습니다.
+  const showClearButton = !!value && (!!onPressClear || Platform.OS !== 'ios');
+  const SearchAction = onSubmit ? Pressable : View;
 
   return (
     <View style={styles.container}>
@@ -85,71 +72,42 @@ export function SearchBar({
           />
         </View>
       )}
-      <SearchContainer
-        {...(onPressSearchBar
-          ? {
-              onPress: onPressSearchBar,
-              accessibilityRole: 'button' as const,
-              accessibilityLabel: placeholder,
-              accessibilityHint: '두 번 탭하면 검색어를 입력할 수 있어요',
-            }
-          : {})}
-        style={styles.searchBar}
-      >
-        {onPressSearchBar ? (
-          // 눌러서 여는 검색창도 입력창과 같은 TextInput으로 그려, 화면이 바뀔 때 글씨 위치가 어긋나지 않게 합니다.
-          <TextInput
-            accessible={false}
-            editable={false}
-            placeholder={placeholder}
-            placeholderTextColor={colors.text.placeholder}
-            pointerEvents="none"
-            style={[
-              styles.inputText,
-              styles.input,
-              !value && styles.placeholderText,
-            ]}
-            value={value}
-          />
-        ) : (
-          <TextInput
-            ref={inputRef}
-            accessibilityLabel="장소, 지역 검색"
-            // VoiceOver의 두 손가락 문지르기(Z) 제스처로 키보드를 내립니다. 빈 곳 탭은 스크린 리더에서 쓸 수 없어요.
-            onAccessibilityEscape={Keyboard.dismiss}
-            autoCapitalize="none"
-            autoCorrect={SEARCH_AUTO_CORRECT}
-            autoFocus={autoFocus}
-            onBlur={onBlur}
-            clearButtonMode="while-editing"
-            maxLength={SEARCH_QUERY_MAX_LENGTH}
-            onChangeText={onChangeText}
-            onFocus={onFocus}
-            onSubmitEditing={onSubmit}
-            placeholder={placeholder}
-            placeholderTextColor={colors.text.placeholder}
-            returnKeyType="search"
-            style={[
-              styles.inputText,
-              styles.input,
-              !value && styles.placeholderText,
-            ]}
-            value={value}
-          />
-        )}
-        {value && (onPressSearchBar ? onPressClear : Platform.OS !== 'ios') ? (
+      <View style={styles.searchBar}>
+        <TextInput
+          accessibilityLabel={placeholder}
+          // VoiceOver의 두 손가락 문지르기(Z) 제스처로 키보드를 내립니다. 빈 곳 탭은 스크린 리더에서 쓸 수 없어요.
+          onAccessibilityEscape={Keyboard.dismiss}
+          autoCapitalize="none"
+          autoCorrect={SEARCH_AUTO_CORRECT}
+          onBlur={onBlur}
+          clearButtonMode="while-editing"
+          maxLength={SEARCH_QUERY_MAX_LENGTH}
+          onChangeText={onChangeText}
+          onFocus={onFocus}
+          onSubmitEditing={onSubmit}
+          placeholder={placeholder}
+          placeholderTextColor={colors.text.placeholder}
+          returnKeyType="search"
+          style={[
+            styles.inputText,
+            styles.input,
+            !value && styles.placeholderText,
+          ]}
+          value={value}
+        />
+        {showClearButton ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="검색어 지우기"
             hitSlop={10}
-            onPress={onPressSearchBar ? onPressClear : () => onChangeText?.('')}
+            onPress={onPressClear ?? (() => onChangeText?.(''))}
             style={styles.clearButton}
           >
             <Text style={styles.clearIcon}>×</Text>
           </Pressable>
         ) : null}
         <SearchAction
-          {...(onSubmit && !onPressSearchBar
+          {...(onSubmit
             ? {
                 accessibilityRole: 'button' as const,
                 accessibilityLabel: '검색 실행',
@@ -161,8 +119,39 @@ export function SearchBar({
         >
           <MaterialIcons color={colors.primary[200]} name="search" size={18} />
         </SearchAction>
-      </SearchContainer>
+      </View>
     </View>
+  );
+}
+
+type SearchBarTriggerProps = {
+  onPress: () => void;
+  placeholder?: string;
+};
+
+/**
+ * 입력을 받지 않고 누르면 onPress만 부르는 검색창입니다. 비회원에게 로그인을 안내하거나 온보딩에서 모양만 보여 줄 때 씁니다.
+ * 같은 SearchBar를 그려 입력하는 검색창과 모양이 어긋나지 않게 하고, 터치와 스크린 리더 포커스는 바깥 버튼 하나로 모읍니다.
+ */
+export function SearchBarTrigger({
+  onPress,
+  placeholder = DEFAULT_PLACEHOLDER,
+}: SearchBarTriggerProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={placeholder}
+      accessibilityHint="두 번 탭하면 검색어를 입력할 수 있어요"
+      onPress={onPress}
+    >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+      >
+        <SearchBar placeholder={placeholder} />
+      </View>
+    </Pressable>
   );
 }
 

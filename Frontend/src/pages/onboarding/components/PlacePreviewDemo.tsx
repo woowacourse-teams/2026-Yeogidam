@@ -7,7 +7,7 @@ import { colors } from '@design-system/tokens';
 import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
-  SearchBar,
+  SearchBarTrigger,
 } from '../../../components/SearchBar';
 import type { StepMediaFrame } from '../../../components/StepPager';
 import { ONBOARDING_PLACES } from '../../../entities/onboarding/data';
@@ -176,7 +176,7 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
           </Animated.View>
         </Animated.View>
         <View style={styles.searchBarOverlay}>
-          <SearchBar onPressSearchBar={noop} />
+          <SearchBarTrigger onPress={noop} />
         </View>
       </View>
     </View>
