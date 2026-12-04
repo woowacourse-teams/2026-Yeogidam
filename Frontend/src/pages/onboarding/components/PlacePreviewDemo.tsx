@@ -7,7 +7,6 @@ import { colors } from '@design-system/tokens';
 import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
-  SearchBarTrigger,
 } from '../../../components/SearchBar';
 import type { StepMediaFrame } from '../../../components/StepPager';
 import { ONBOARDING_PLACES } from '../../../entities/onboarding/data';
@@ -19,6 +18,9 @@ const CANVAS_HEIGHT = Math.round((CANVAS_WIDTH * 500) / 300);
 // 온보딩 장소 핀이 보이는 지도 배경, 1047x1502
 const GUEST_MAP_IMAGE = require('../../../assets/onboarding/guest-map-centered.png');
 const GUEST_MAP_HEIGHT = Math.round((CANVAS_WIDTH * 1502) / 1047);
+// 보관함 헤더(브랜드 마크와 검색창)를 캡처한 이미지, 1206x252. 배경은 투명해 지도 위에도 그대로 띄운다.
+const SEARCH_HEADER_IMAGE = require('../../../assets/onboarding/search-bar.png');
+const SEARCH_HEADER_HEIGHT = SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2;
 const SHEET_HEIGHT = 262;
 const SHEET_PLACES = ONBOARDING_PLACES.slice(0, 2);
 const LIBRARY_SCROLL = 150;
@@ -175,9 +177,7 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
             ))}
           </Animated.View>
         </Animated.View>
-        <View style={styles.searchBarOverlay}>
-          <SearchBarTrigger onPress={noop} />
-        </View>
+        <Image source={SEARCH_HEADER_IMAGE} style={styles.searchHeaderImage} />
       </View>
     </View>
   );
@@ -185,12 +185,13 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
 
 // 보관함·지도 시트 스타일은 SavedBoxScreen, PlaceResultSheet와 같은 값을 쓴다.
 const styles = StyleSheet.create({
-  // 지도 화면 검색창과 같은 자리에 띄웁니다.
-  searchBarOverlay: {
+  // 보관함 헤더 자리에 검색창 이미지를 띄웁니다.
+  searchHeaderImage: {
     position: 'absolute',
-    top: SEARCH_BAR_TOP_GAP,
-    left: 24,
-    right: 24,
+    top: 0,
+    left: 0,
+    width: CANVAS_WIDTH,
+    height: SEARCH_HEADER_HEIGHT,
     zIndex: 10,
   },
   viewport: {
@@ -208,7 +209,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.screen,
   },
   searchHeaderSpace: {
-    height: SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2,
+    height: SEARCH_HEADER_HEIGHT,
   },
   editActionRow: {
     alignItems: 'flex-end',
