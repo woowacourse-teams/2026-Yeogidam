@@ -1,0 +1,77 @@
+# 리팩토링 PR에 지금 코드로 잰 기록 문서가 들어 있는지 검사한다. AI는 쓰지 않는다.
+# 문서는 작성자가 로컬 Claude Code에서 /refactor-log로 쓴다 (각자 자기 사용량).
+#
+# 실패하는 경우:
+#   - 제목이 refactor로 시작하거나 refactor 라벨이 붙었는데 Frontend/docs/refactor-log/에 새 문서가 없다
+#   - 문서 frontmatter의 measured-at 커밋 이후 측정 대상 코드(src, __tests__, App.tsx)가 바뀌었다
+# 건너뛰기: PR에 no-refactor-log 라벨.
+#
+# 머지까지 막으려면 fe-dev 브랜치 보호에서 "Refactor log" 체크를 필수로 지정한다.
+# 필수 체크가 대기 상태로 멈추지 않도록 paths 필터 없이 모든 PR에서 돌고, 대상이 아니면 바로 통과한다.
+name: Frontend Refactor Log
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    branches:
+      - fe-dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-refactor-log-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Refactor log
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Decide
+        id: decide
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          HAS_REFACTOR_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'refactor') }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-refactor-log') }}
+        run: |
+          shopt -s nocasematch
+          if [[ "$SKIP" == true ]]; then
+            echo "no-refactor-log 라벨이 있어 건너뜁니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$TITLE" == refactor* || "$HAS_REFACTOR_LABEL" == true ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "리팩토링 PR이 아니라 건너뜁니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 분기점과 measured-at 커밋을 찾으려면 이력이 필요하다.
+      - uses: actions/checkout@v6
+        if: steps.decide.outputs.run == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check refactor log
+        if: steps.decide.outputs.run == 'true'
+        working-directory: Frontend
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if node scripts/refactor-metrics.mjs check-log --base "$BASE_SHA" --head HEAD > "$RUNNER_TEMP/result.txt"; then
+            status=0
+          else
+            status=$?
+          fi
+          cat "$RUNNER_TEMP/result.txt"
+          {
+            echo "### 리팩토링 기록 문서"
+            echo
+            sed 's/^/- /' "$RUNNER_TEMP/result.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ $status -ne 0 ]]; then
+            echo "::error::리팩토링 기록 문서가 없거나 최신 코드로 잰 것이 아닙니다. 위 메시지를 확인하세요."
+          fi
+          exit $status
