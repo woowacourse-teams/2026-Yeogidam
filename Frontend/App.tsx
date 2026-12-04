@@ -15,7 +15,6 @@ import { usePostHog } from 'posthog-react-native';
 import Config from 'react-native-config';
 
 import { ensureLocationPermission } from './src/lib/location-permission';
-import {setAnalyticsGuestMode} from './src/analytics/analytics';
 import {
   trackActionFinished,
   trackButtonPressed,
@@ -29,7 +28,6 @@ import {
   BottomNavigationBar,
   SystemNavigationGradient,
 } from './src/components/BottomNavigationBar';
-import {clearRecentShares} from './src/entities/content/recent-shares-poller';
 import {SwipeBackStack, type BackScreen, type BackGestureRegion} from './src/components/navigation/SwipeBackStack';
 import { GuestLoginPrompt } from './src/components/GuestLoginPrompt';
 import { AppUpdateModal } from './src/components/AppUpdateModal';
@@ -38,15 +36,6 @@ import { EventNoticeModal } from './src/components/EventNoticeModal';
 import { WhatsNewModal } from './src/components/WhatsNewModal';
 import { PmfSurveyModal } from './src/components/PmfSurveyModal';
 import { getCurrentProfile } from './src/entities/info/api';
-import {
-  clearPrefetchedSavedPlaces,
-  prefetchSavedPlaces,
-} from './src/entities/info/savedPlacesPrefetch';
-import {
-  clearSavedLibraryCache,
-  loadSavedLibraryCache,
-  setSavedLibraryCacheOwner,
-} from './src/entities/info/savedLibraryCache';
 import type { PlaceReel, ProfileApiError, ProfileInfo } from './src/entities/info/types';
 import type { Place } from './src/entities/place/types';
 import {
@@ -76,6 +65,8 @@ import {
   onSpringSessionChange,
   syncStoredSessionToShare,
 } from './src/lib/auth/spring-session';
+import { setSession, useSession } from './src/lib/auth/session';
+import { registerSessionSubscriptions } from './src/app/sessionSubscriptions';
 import { flushShareAnalytics } from './src/lib/share-intent/posthog-share';
 import { getAppUpdatePolicy, type AppUpdatePolicy } from './src/lib/app-update-policy';
 import { showAlert } from './src/lib/app-alert';
@@ -393,6 +384,9 @@ function captureSocialLoginError(
 
 configureDataSources();
 
+// 로그인 상태가 정해지기 전에, 각 모듈이 로그인·로그아웃 때 스스로 정리하도록 구독을 등록한다.
+registerSessionSubscriptions();
+
 function App() {
   const posthog = usePostHog();
   // 하드웨어 뒤로가기 리스너가 화면 이름을 계산하기 전에 등록되므로 ref로 최신 값을 읽습니다.
@@ -420,13 +414,12 @@ function App() {
   const [selectedPlaceViewContext, setSelectedPlaceViewContext] =
     useState<SavedPlaceViewContext | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  useEffect(() => {
-    setAnalyticsGuestMode(isAuthenticated === null ? null : !isAuthenticated);
-  }, [isAuthenticated]);
-  const activeUserIdRef = useRef<string | null>(null);
-  // PMF 설문처럼 회원별로 보여 줄 UI가 다시 그려지도록 상태로도 둔다.
-  const [activeUserId, setActiveUserId] = useState<string | null>(null);
+  const session = useSession();
+  // 아직 Keychain을 확인하지 않았으면 null입니다.
+  const isAuthenticated =
+    session.status === 'loading' ? null : session.status === 'member';
+  // PMF 설문처럼 회원별로 보여 줄 UI가 다시 그려지도록 회원 ID를 따로 꺼내 둔다.
+  const activeUserId = session.status === 'member' ? session.memberId : null;
   // 이벤트 안내가 먼저 뜨도록, 뜰지 확인되기 전까지는 막혀 있다고 본다.
   const [isEventNoticeBlocking, setIsEventNoticeBlocking] = useState(true);
   const [isWhatsNewBlocking, setIsWhatsNewBlocking] = useState(true);
@@ -872,10 +865,8 @@ function App() {
         return;
       }
       if (!tokens) {
-        activeUserIdRef.current = null;
-        setActiveUserId(null);
-        clearRecentShares();
-        setIsAuthenticated(false);
+        // 최근 공유·보관함 캐시 정리는 각 모듈의 세션 구독이 맡는다.
+        await setSession({ status: 'guest' });
         if (!hasTrackedAppOpenedRef.current) {
           trackAppOpened(posthog, false);
           hasTrackedAppOpenedRef.current = true;
@@ -883,7 +874,6 @@ function App() {
 
         // Spring 세션이 없으면 Supabase 시절이나 다른 회원의 공유 세션이 남지 않게 지웁니다.
         await syncShareSession(null).catch(() => undefined);
-        clearSavedLibraryCache().catch(() => undefined);
 
         setFlowState(INITIAL_FLOW_STATE);
         setIsOnboardingVisible(true);
@@ -892,16 +882,10 @@ function App() {
         return;
       }
 
-      // 첫 화면은 항상 저장 장소 탭이라, 세션을 확인하자마자 목록 요청을 시작해 스플래시와 겹친다.
-      prefetchSavedPlaces();
-      // 기기에 남은 지난 보관함을 스플래시 동안 읽어, 첫 화면이 네트워크를 기다리지 않게 한다.
-      if (memberId) await loadSavedLibraryCache(memberId).catch(() => undefined);
-      else setSavedLibraryCacheOwner(null);
+      // 세션 구독이 저장 장소 요청을 시작하고 기기에 남은 보관함 캐시를 읽는다.
+      // 캐시를 다 읽을 때까지 기다려, 스플래시 다음 첫 화면이 네트워크를 기다리지 않게 한다.
+      await setSession({ status: 'member', memberId });
       if (!isMounted) return;
-      if (activeUserIdRef.current !== memberId) clearRecentShares();
-      activeUserIdRef.current = memberId;
-      setActiveUserId(memberId);
-      setIsAuthenticated(true);
       // 공유 익스텐션에 세션이 비어 있을 수 있어 먼저 채운 뒤 대기 중인 공유를 재개합니다.
       syncStoredSessionToShare()
         .catch(() => undefined)
@@ -970,15 +954,10 @@ function App() {
       if (!isMounted || event === 'TOKEN_REFRESHED') {
         return;
       }
-      clearPrefetchedSavedPlaces();
-
+      // 이전 회원의 보관함 캐시·최근 공유 정리는 각 모듈의 세션 구독이 맡는다.
       if (event === 'SIGNED_OUT') {
-        clearSavedLibraryCache().catch(() => undefined);
         loginEntryRef.current = null;
-        activeUserIdRef.current = null;
-        setActiveUserId(null);
-        clearRecentShares();
-        setIsAuthenticated(false);
+        setSession({ status: 'guest' });
         setFlowState(INITIAL_FLOW_STATE);
         setIsOnboardingVisible(true);
         setMyPageOverlay(null);
@@ -989,11 +968,7 @@ function App() {
       }
 
       setSocialLoginError(null);
-      setSavedLibraryCacheOwner(memberId);
-      if (activeUserIdRef.current !== memberId) clearRecentShares();
-      activeUserIdRef.current = memberId;
-      setActiveUserId(memberId);
-      setIsAuthenticated(true);
+      setSession({ status: 'member', memberId });
       setIsOnboardingVisible(false);
       setSelectedPlace(null);
       setSelectedPlaceViewContext(null);
@@ -1548,7 +1523,7 @@ function App() {
       }
       serverSideFailure = true;
       // 서버·네트워크 실패는 탈퇴된 것처럼 처리하고 운영팀이 서버에서 수동으로 탈퇴를 마무리한다.
-      // TODO(sentry): 탈퇴 서버 실패 알림 (회원 ID: activeUserIdRef.current, 제공자: currentProfile?.oauthProvider, error)
+      // TODO(sentry): 탈퇴 서버 실패 알림 (회원 ID: getSessionMemberId(), 제공자: currentProfile?.oauthProvider, error)
     }
 
     // 세션을 지우면 PostHog 식별이 초기화되므로 그 전에 기록한다.
@@ -1573,10 +1548,7 @@ function App() {
     setCurrentProfile(null);
     setProfileError(null);
     setMyPageOverlay(null);
-    activeUserIdRef.current = null;
-    setActiveUserId(null);
-        clearRecentShares();
-    setIsAuthenticated(false);
+    setSession({ status: 'guest' });
     setFlowState(INITIAL_FLOW_STATE);
     showAlert('회원탈퇴 완료', '회원탈퇴가 완료되었어요.');
   };
@@ -1675,8 +1647,6 @@ function App() {
           isActive={currentScreen === 'saved' && myPageOverlay === null && reelDetail === null && detailLayers.length === 0}
           onNestedBackStateChange={reportSavedBackState}
           initialScrollOffset={savedPlacesScrollOffsetRef.current}
-          isGuest={isAuthenticated === false}
-          places={isAuthenticated === false ? [] : undefined}
           onAuthenticationRequired={requestLogin}
           onOpenGuide={() => setMyPageOverlay('guide')}
           onShowGuestLoginPrompt={handleShowGuestLoginPrompt}
@@ -1725,7 +1695,6 @@ function App() {
               ? `guest-map-${tabRefreshCount.map}`
               : `member-map-${tabRefreshCount.map}`
           }
-          isGuest={isAuthenticated === false}
           isActive={currentScreen === 'map' && myPageOverlay === null && detailLayers.length === 0}
           onNestedBackStateChange={reportMapBackState}
           onAuthenticationRequired={requestLogin}
@@ -1740,7 +1709,6 @@ function App() {
           onBack={closeDetail}
           onOpenReel={isAuthenticated === false ? undefined : openReelFromPlace}
           onAuthenticationRequired={requestLogin}
-          isGuest={isAuthenticated === false}
           place={selectedPlace}
           viewContext={selectedPlaceViewContext ?? undefined}
         />
@@ -1750,7 +1718,6 @@ function App() {
     return (
       <MyPageScreen
         currentProfile={currentProfile}
-        isGuest={isAuthenticated === false}
         isProfileLoading={isProfileLoading}
         isLogoutPending={isLogoutPending}
         onOpenContact={openKakaoChannelChat}
@@ -1826,7 +1793,6 @@ function App() {
       onBack={popDetailLayer}
       onOpenReel={isAuthenticated === false ? undefined : openReelFromPlace}
       onAuthenticationRequired={requestLogin}
-      isGuest={isAuthenticated === false}
       place={place}
       openedFromReel
     />
@@ -1903,7 +1869,6 @@ function App() {
               <BottomNavigationBar
                 active={tab}
                 hidden={tab === 'map' && isMapPlaceDetailVisible}
-                isGuest={isAuthenticated === false}
                 onNavigate={navigateMainTab}
               />
             ) : null}
@@ -1934,7 +1899,6 @@ function App() {
               />
               <BottomNavigationBar
                 active={flowState.activeTab}
-                isGuest={isAuthenticated === false}
                 onNavigate={tab => {
                   setReelDetail(null);
                   navigateMainTab(tab);
@@ -1948,7 +1912,6 @@ function App() {
           wrapScreen(
             <ReelDetailScreen
               reel={reelDetail}
-              isGuest={isAuthenticated === false}
               onBack={() => setReelDetail(null)}
               onOpenPlace={isAuthenticated === false ? undefined : openPlaceFromReel}
               onReported={reelId => reportedReelIdsRef.current.add(reelId)}
@@ -1971,7 +1934,6 @@ function App() {
             : wrapScreen(
                 <ReelDetailScreen
                   reel={layer.reel}
-                  isGuest={isAuthenticated === false}
                   onBack={popDetailLayer}
                   onOpenPlace={openPlaceFromReel}
                   onReported={reelId => reportedReelIdsRef.current.add(reelId)}

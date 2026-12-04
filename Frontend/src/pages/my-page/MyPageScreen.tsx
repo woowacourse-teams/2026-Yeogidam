@@ -9,6 +9,7 @@ import type {ProfileApiError, ProfileInfo} from '../../entities/info/types';
 import type {User} from '../../entities/user/types';
 import {ProfileSection} from './components/ProfileSection';
 import {SettingList} from './components/SettingList';
+import {useIsGuest} from '../../lib/auth/session';
 
 const DEFAULT_NICKNAME = '여기담 사용자';
 const UNAVAILABLE_PROFILE: User = {
@@ -19,7 +20,6 @@ const UNAVAILABLE_PROFILE: User = {
 };
 type MyPageScreenProps = {
   currentProfile: ProfileInfo | null;
-  isGuest?: boolean;
   profileError?: ProfileApiError | null;
   isProfileLoading?: boolean;
   onOpenEditProfile?: () => void;
@@ -36,7 +36,6 @@ type MyPageScreenProps = {
 
 export function MyPageScreen({
   currentProfile,
-  isGuest = false,
   profileError,
   isProfileLoading = false,
   onOpenEditProfile,
@@ -50,6 +49,8 @@ export function MyPageScreen({
   onReauthenticate,
   isLogoutPending = false,
 }: MyPageScreenProps) {
+  // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
   const {button} = useScreenAnalytics('my');
   const tracked = (name: string, onPress?: () => void) =>
     onPress
