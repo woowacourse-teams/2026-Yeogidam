@@ -1,149 +1,77 @@
-# 리팩토링 PR이 fe-dev에 머지되면, 수치와 PR 내용을 AI가 읽고 기록 문서를 써서 문서 PR로 올린다.
-# 숫자는 Frontend/scripts/refactor-metrics.mjs가 재고, AI는 그 결과를 읽어 글로 정리만 한다.
-# AI가 쓴 문서는 곧바로 fe-dev에 들어가지 않고 사람이 검토한 뒤 머지한다.
+# 리팩토링 PR에 지금 코드로 잰 기록 문서가 들어 있는지 검사한다. AI는 쓰지 않는다.
+# 문서는 작성자가 로컬 Claude Code에서 /refactor-log로 쓴다 (각자 자기 사용량).
 #
-# 대상: 제목이 refactor로 시작하거나 refactor 라벨이 붙은 PR만. 다른 PR까지 돌리면 비용만 든다.
-# 필요한 설정:
-#   - 저장소 Secret ANTHROPIC_API_KEY
-#   - Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" 켜기
+# 실패하는 경우:
+#   - 제목이 refactor로 시작하거나 refactor 라벨이 붙었는데 Frontend/docs/refactor-log/에 새 문서가 없다
+#   - 문서 frontmatter의 measured-at 커밋 이후 측정 대상 코드(src, __tests__, App.tsx)가 바뀌었다
+# 건너뛰기: PR에 no-refactor-log 라벨.
+#
+# 머지까지 막으려면 fe-dev 브랜치 보호에서 "Refactor log" 체크를 필수로 지정한다.
+# 필수 체크가 대기 상태로 멈추지 않도록 paths 필터 없이 모든 PR에서 돌고, 대상이 아니면 바로 통과한다.
 name: Frontend Refactor Log
 
 on:
   pull_request:
-    types: [closed]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
     branches:
       - fe-dev
-    paths:
-      - 'Frontend/src/**'
-      - 'Frontend/__tests__/**'
-      - 'Frontend/App.tsx'
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: frontend-refactor-log-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  write-log:
-    if: >-
-      github.event.pull_request.merged == true &&
-      !startsWith(github.event.pull_request.head.ref, 'refactor-log/') &&
-      (startsWith(github.event.pull_request.title, 'refactor') ||
-       contains(github.event.pull_request.labels.*.name, 'refactor'))
+  check:
+    name: Refactor log
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      CONTEXT_DIR: ${{ github.workspace }}/.refactor-log-context
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 5
     steps:
-      # 분기점 계산과 커밋별 측정에 이력이 필요하므로 전체를 받는다.
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: Frontend/.nvmrc
-          cache: npm
-          cache-dependency-path: Frontend/package-lock.json
-      # 렌더 수 테스트(jest)에만 의존성이 필요하다.
-      - name: Install dependencies
-        working-directory: Frontend
-        run: npm ci
+      - name: Decide
+        id: decide
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          HAS_REFACTOR_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'refactor') }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-refactor-log') }}
+        run: |
+          shopt -s nocasematch
+          if [[ "$SKIP" == true ]]; then
+            echo "no-refactor-log 라벨이 있어 건너뜁니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$TITLE" == refactor* || "$HAS_REFACTOR_LABEL" == true ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "리팩토링 PR이 아니라 건너뜁니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      # AI에게 줄 근거를 파일로 모은다. 숫자는 모두 여기서 스크립트로 만든다.
-      # squash·merge 커밋 모두 첫 번째 부모가 머지 직전 fe-dev다.
-      - name: Collect context
+      # 분기점과 measured-at 커밋을 찾으려면 이력이 필요하다.
+      - uses: actions/checkout@v6
+        if: steps.decide.outputs.run == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check refactor log
+        if: steps.decide.outputs.run == 'true'
         working-directory: Frontend
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          mkdir -p "$CONTEXT_DIR"
-          git fetch --no-tags origin "pull/$PR_NUMBER/head:refs/remotes/pr/head"
-          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
-
-          node scripts/refactor-metrics.mjs diff --base "$MERGE_SHA^1" --head "$MERGE_SHA" \
-            --render --probes "$RUNNER_TEMP/pr-body.md" > "$CONTEXT_DIR/metrics.md"
-          # 변경 파급은 리팩토링 효과가 뒤따르는 PR에서 나타나므로, 지금은 머지 직전까지의 기준선을 남긴다.
-          node scripts/refactor-metrics.mjs churn --before "$MERGE_SHA^1" > "$CONTEXT_DIR/churn-before.md"
-          node scripts/refactor-metrics.mjs history --base "$PR_BASE_SHA" --head pr/head > "$CONTEXT_DIR/history.md"
-          gh pr view "$PR_NUMBER" --json number,title,body,author,url,mergedAt,headRefName \
-            --template '#{{.number}} {{.title}}
-          브랜치: {{.headRefName}} / 작성자: {{.author.login}} / 머지: {{.mergedAt}}
-          {{.url}}
-
-          {{.body}}
-          ' > "$CONTEXT_DIR/pr.md"
-          git log --format='%h %s%n%b' "$PR_BASE_SHA..pr/head" > "$CONTEXT_DIR/commits.md"
-          git diff --stat "$MERGE_SHA^1" "$MERGE_SHA" -- . > "$CONTEXT_DIR/diffstat.md"
-          ls -la "$CONTEXT_DIR"
-
-      # AI는 파일 읽기·쓰기만 한다. git, 셸 명령, GitHub 조작 권한은 주지 않는다.
-      - name: Write refactor log
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ github.token }}
-          claude_args: |
-            --model claude-sonnet-5-5
-            --max-turns 15
-            --permission-mode default
-            --allowedTools Read,Write,Edit,Glob,Grep
-          prompt: |
-            fe-dev에 머지된 리팩토링 PR #${{ github.event.pull_request.number }}의 기록 문서를 쓴다.
-
-            1. Frontend/.claude/skills/refactor-log/SKILL.md를 읽고 원칙과 문서 형식을 따른다.
-               단, 그 파일의 "절차" 1번 명령은 실행하지 않는다. 근거는 이미 아래 파일에 모여 있다.
-               - ${{ env.CONTEXT_DIR }}/pr.md        PR 제목·본문
-               - ${{ env.CONTEXT_DIR }}/metrics.md   머지 전후 수치 비교표 (핵심 지표·렌더 수·코드 구조)
-               - ${{ env.CONTEXT_DIR }}/churn-before.md  머지 직전 기능·버그 PR의 변경 파급 기준선
-               - ${{ env.CONTEXT_DIR }}/history.md   PR 커밋별 수치 추이
-               - ${{ env.CONTEXT_DIR }}/commits.md   커밋 메시지
-               - ${{ env.CONTEXT_DIR }}/diffstat.md  바뀐 파일
-               필요하면 저장소의 코드를 읽어 맥락을 확인한다.
-            2. 파일 이름은 Frontend/docs/refactor-log/YYYY-MM-DD-pr${{ github.event.pull_request.number }}-<주제-kebab>.md 로 한다.
-               날짜는 pr.md의 머지 날짜를 쓴다. frontmatter의 branch에는 PR 브랜치, 그리고 pr: ${{ github.event.pull_request.number }} 줄을 추가한다.
-            3. PR 본문·커밋에서 동기를 확인할 수 없으면 지어내지 말고 "> TODO(작성자): ..." 형태로 비워 둔다.
-               검토하는 사람이 채운다.
-            4. 그 파일 하나만 만든다. 다른 파일은 고치지 않는다.
-
-      # 만들어진 문서를 새 브랜치에 커밋하고 fe-dev로 PR을 연다.
-      - name: Open docs PR
-        run: |
-          files=$(git status --porcelain --untracked-files=all -- Frontend/docs/refactor-log | awk '{print $2}')
-          if [[ -z "$files" ]]; then
-            echo "::warning::기록 문서가 만들어지지 않았습니다."
-            exit 0
+          if node scripts/refactor-metrics.mjs check-log --base "$BASE_SHA" --head HEAD > "$RUNNER_TEMP/result.txt"; then
+            status=0
+          else
+            status=$?
           fi
-          other=$(git status --porcelain --untracked-files=all | grep -v ' Frontend/docs/refactor-log/' | grep -v ' .refactor-log-context/' || true)
-          if [[ -n "$other" ]]; then
-            echo "::error::기록 문서 밖의 파일이 바뀌었습니다. 문서 PR을 만들지 않습니다."
-            echo "$other"
-            exit 1
+          cat "$RUNNER_TEMP/result.txt"
+          {
+            echo "### 리팩토링 기록 문서"
+            echo
+            sed 's/^/- /' "$RUNNER_TEMP/result.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ $status -ne 0 ]]; then
+            echo "::error::리팩토링 기록 문서가 없거나 최신 코드로 잰 것이 아닙니다. 위 메시지를 확인하세요."
           fi
-
-          branch="refactor-log/pr-$PR_NUMBER"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$branch"
-          git add -- $files
-          git commit -m "docs: PR #$PR_NUMBER 리팩토링 기록 추가"
-          git push --force origin "$branch"
-
-          if gh pr view "$branch" --json state --jq .state 2>/dev/null | grep -q OPEN; then
-            echo "이미 열린 문서 PR이 있어 브랜치만 갱신했습니다."
-            exit 0
-          fi
-          gh pr create --base fe-dev --head "$branch" \
-            --title "docs: PR #$PR_NUMBER 리팩토링 기록" \
-            --body "#$PR_NUMBER 머지 후 자동으로 작성된 리팩토링 기록입니다.
-
-          - 수치는 \`Frontend/scripts/refactor-metrics.mjs\`로 측정한 값입니다.
-          - 글은 AI가 PR 본문·커밋·수치를 읽고 썼습니다. \`TODO(작성자)\` 표시와 사실관계를 확인한 뒤 머지해 주세요."
+          exit $status

@@ -1,13 +1,13 @@
 ---
 name: refactor-log
-description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-log에 기록한다. "리팩토링 기록해줘", "작업 기록 남겨줘", "/refactor-log", 또는 리팩토링 PR을 올리기 직전에 사용한다.
+description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-log에 기록한다. "리팩토링 기록해줘", "작업 기록 남겨줘", "/refactor-log", 리팩토링 PR을 올리기 직전, 또는 리뷰 반영 후 "Refactor log" CI가 실패했을 때 사용한다.
 ---
 
 # 리팩토링 기록
 
 이 브랜치에서 한 리팩토링을 나중에 이력서·포트폴리오·면접에 쓸 수 있는 기록으로 남긴다.
 
-리팩토링 PR이 fe-dev에 머지되면 `.github/workflows/frontend-refactor-log.yml`이 이 파일의 원칙과 형식으로 같은 문서를 자동으로 써서 문서 PR을 연다. 로컬에서 이 스킬을 쓰는 건 PR을 올리기 전에 초안을 미리 보거나, 작업 중 내린 결정을 대화가 남아 있을 때 적어 두기 위해서다.
+기록 문서는 리팩토링 PR 안에 코드와 함께 들어간다. 제목이 `refactor`로 시작하는 PR은 `.github/workflows/frontend-refactor-log.yml`이 검사해서, 새 기록 문서가 없거나 문서를 잰 뒤 코드가 바뀌었으면 CI를 실패시킨다. 그래서 PR을 올리기 직전에 쓰고, 리뷰를 반영해 코드를 고쳤으면 다시 실행해 문서를 갱신한다.
 
 ## 원칙
 
@@ -17,17 +17,19 @@ description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-
 - 수치는 이야기와 연결될 때만 쓴다. 표를 통째로 옮기지 말고 이 작업과 관련된 행만 골라 "그래서 무엇이 좋아졌나"를 한 문장씩 붙인다. 나빠진 수치는 숨기지 않고 이유를 적는다.
 - 문체는 `~다` 체, 군더더기 없이.
 
-## 절차 (로컬)
+## 절차
 
-1. `Frontend`에서 근거를 모은다.
+0. 코드 변경을 먼저 커밋한다. `git status --porcelain -- src __tests__ App.tsx test-utils`가 비어 있지 않으면 멈추고 사용자에게 커밋을 요청한다. 문서의 `measured-at`은 커밋된 코드를 가리켜야 CI가 확인할 수 있다.
+1. `Frontend`에서 근거를 모은다. `--head HEAD`를 붙여 작업 트리가 아니라 커밋을 잰다.
    - PR 본문 초안이 있으면 그 파일을, 없으면 사용자에게 핵심 지표(`이름 | 정규식 | 경로`)를 물어 `--probe`로 넘긴다.
-   - `npm run metrics:full -- --probes <PR 본문 파일>` — 핵심 지표·렌더 수·코드 구조 전후 비교 (수십 초)
+   - `npm run metrics:full -- --head HEAD --probes <PR 본문 파일>` — 핵심 지표·렌더 수·코드 구조 전후 비교 (수십 초)
    - `npm run metrics:history` — 커밋별 추이
    - `npm run metrics:churn` — 지금까지의 변경 파급 기준선. 작업 범위가 한 화면이면 `-- --path src/pages/<화면>`도 함께
    - `git log --format='%h %s%n%b' origin/fe-dev..HEAD`, `git diff --stat $(git merge-base origin/fe-dev HEAD)`
 2. 이 대화에서 내린 결정과 그 이유가 있으면 함께 쓴다.
-3. `Frontend/docs/refactor-log/YYYY-MM-DD-<주제-kebab>.md`를 만든다. 같은 브랜치의 기록이 이미 있으면 새 파일 대신 그 파일을 갱신한다(frontmatter `branch:`로 찾는다).
-4. 작성 후 파일 경로와 `TODO(작성자)`로 남긴 빈칸을 사용자에게 알린다.
+3. `Frontend/docs/refactor-log/YYYY-MM-DD-<주제-kebab>.md`를 만든다. 같은 브랜치의 기록이 이미 있으면 새 파일 대신 그 파일을 갱신한다(frontmatter `branch:`로 찾는다). frontmatter `measured-at`에는 1번에서 잰 커밋 `git rev-parse --short HEAD`를 적는다. 갱신할 때는 수치와 `measured-at`을 함께 바꾼다.
+4. 파일 경로와 `TODO(작성자)`로 남긴 빈칸을 사용자에게 알리고, 문서만 따로 커밋하라고 안내한다(예: `docs: 리팩토링 기록 추가`). 문서만 바꾼 커밋은 검사를 깨지 않는다.
+5. 커밋한 뒤 `node scripts/refactor-metrics.mjs check-log`로 CI와 같은 검사를 돌릴 수 있다고 알린다. 검사는 커밋된 문서만 본다.
 
 ## 문서 형식
 
@@ -36,7 +38,7 @@ description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-
 branch: <브랜치 이름>
 pr: <PR 번호, 아직 없으면 이 줄 생략>
 base: <분기점 커밋 short sha>
-head: <HEAD 또는 머지 커밋 short sha>
+measured-at: <수치를 잰 커밋 short sha, CI가 이 커밋 이후 코드 변경이 없는지 검사한다>
 date: YYYY-MM-DD
 ---
 

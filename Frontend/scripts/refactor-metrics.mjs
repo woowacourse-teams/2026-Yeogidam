@@ -12,6 +12,7 @@
 //   node scripts/refactor-metrics.mjs history --json     같은 추이를 JSON Lines로 출력
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
+//   node scripts/refactor-metrics.mjs check-log          이 브랜치에 지금 코드로 잰 기록 문서가 있는지 검사 (리팩토링 PR CI)
 //
 // diff에 붙일 수 있는 옵션:
 //   --probe '이름|정규식|경로'   이번 작업의 핵심 지표. 정규식이 걸리는 개수와 파일 수를 전후 비교한다. 여러 번 줄 수 있다.
@@ -673,6 +674,97 @@ function describeRef(ref) {
   return git(['log', '-1', '--format=%h %s', ref]);
 }
 
+// ───────────────────────── 기록 문서 검사 ─────────────────────────
+
+// 기록 문서가 바라보는 코드: 측정 대상 소스와 렌더 측정 도구.
+const LOG_DIR = 'docs/refactor-log';
+const LOG_WATCHED_PATHS = [...MEASURED_PATHS, ...RENDER_SUPPORT];
+
+// 브랜치에서 새로 추가된 기록 문서마다, frontmatter의 measured-at 커밋 이후 코드가 바뀌지 않았는지 본다.
+// 하나라도 통과하면 된다. 손으로 measured-at을 고치면 속일 수 있다: 실수를 막는 검사다.
+function checkLog(baseSha, headRef) {
+  const added = git([
+    'diff',
+    '--name-only',
+    '--relative',
+    '--diff-filter=A',
+    baseSha,
+    headRef,
+    '--',
+    LOG_DIR,
+  ])
+    .split('\n')
+    .filter(f => f.endsWith('.md') && path.basename(f) !== 'README.md');
+
+  if (added.length === 0) {
+    return {
+      ok: false,
+      messages: [
+        `\`Frontend/${LOG_DIR}/\`에 새 기록 문서가 없습니다.`,
+        '코드를 커밋한 뒤 Claude Code에서 `/refactor-log`를 실행해 문서를 만들고 이 PR에 커밋하세요.',
+        '기록할 만한 작업이 아니면 PR에 `no-refactor-log` 라벨을 붙이세요.',
+      ],
+    };
+  }
+
+  const prefix = git(['rev-parse', '--show-prefix']);
+  const messages = [];
+  let ok = false;
+  for (const file of added) {
+    const text = git(['show', `${headRef}:${prefix}${file}`]);
+    const measured = text.match(/^measured-at:\s*([0-9a-f]{7,40})\s*$/m)?.[1];
+    if (!measured) {
+      messages.push(
+        `✗ ${file}: frontmatter에 \`measured-at: <커밋>\`이 없습니다.`,
+      );
+      continue;
+    }
+    let sha;
+    try {
+      sha = git(['rev-parse', '--verify', '--quiet', `${measured}^{commit}`], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    } catch {
+      sha = '';
+    }
+    const inBranch =
+      sha &&
+      spawnSync('git', ['merge-base', '--is-ancestor', sha, headRef], {
+        cwd: FRONTEND_ROOT,
+      }).status === 0;
+    if (!inBranch) {
+      messages.push(
+        `✗ ${file}: measured-at ${measured}이 이 브랜치의 커밋이 아닙니다.`,
+      );
+      continue;
+    }
+    const changed = git([
+      'diff',
+      '--name-only',
+      '--relative',
+      sha,
+      headRef,
+      '--',
+      ...LOG_WATCHED_PATHS,
+    ])
+      .split('\n')
+      .filter(Boolean);
+    if (changed.length > 0) {
+      messages.push(
+        `✗ ${file}: ${measured}에서 잰 뒤 코드가 바뀌었습니다 (${
+          changed.length
+        }개 파일, 예: ${changed
+          .slice(0, 3)
+          .join(', ')}). \`/refactor-log\`를 다시 실행해 문서를 갱신하세요.`,
+      );
+      continue;
+    }
+    messages.push(`✓ ${file}: ${measured} 이후 코드 변경 없음`);
+    ok = true;
+  }
+  return { ok, messages };
+}
+
 // ───────────────────────── 출력 ─────────────────────────
 
 // lowerIsBetter: 줄어들면 개선. null이면 방향 판단을 하지 않는다.
@@ -968,13 +1060,20 @@ function main() {
     return;
   }
 
+  if (command === 'check-log') {
+    const tip = headRef ?? 'HEAD';
+    const { ok, messages } = checkLog(resolveBase(baseRef, tip), tip);
+    console.log(messages.join('\n'));
+    process.exit(ok ? 0 : 1);
+  }
+
   if (command === undefined || command === 'measure') {
     console.log(JSON.stringify(measure(FRONTEND_ROOT), null, 2));
     return;
   }
 
   console.error(
-    `알 수 없는 명령: ${command} (measure | diff | history | churn)`,
+    `알 수 없는 명령: ${command} (measure | diff | history | churn | advise | check-log)`,
   );
   process.exit(1);
 }

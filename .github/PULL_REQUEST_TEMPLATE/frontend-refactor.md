@@ -1,6 +1,7 @@
 <!--
 Frontend 리팩토링 PR 템플릿입니다.
-머지되면 AI가 이 본문과 측정 수치를 읽고 Frontend/docs/refactor-log에 기록 문서를 씁니다.
+PR을 올리기 직전에 Claude Code에서 /refactor-log를 실행하면, 이 본문과 측정 수치를 읽고 Frontend/docs/refactor-log에 기록 문서를 씁니다.
+그 문서를 이 PR에 함께 커밋해야 "Refactor log" 체크가 통과합니다 (작은 작업이면 no-refactor-log 라벨).
 AI는 여기 적힌 내용 밖의 동기를 지어내지 않으므로, 기록의 질은 이 본문이 정합니다.
 필수는 "문제"와 "결정" 두 칸뿐입니다. 나머지는 해당할 때만 채우고, 아니면 지워도 됩니다.
 -->
