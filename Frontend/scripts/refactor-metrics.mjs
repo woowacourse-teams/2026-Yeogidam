@@ -13,6 +13,8 @@
 //   node scripts/refactor-metrics.mjs history --points a,b,c  지정한 커밋들을 순서대로 (여러 PR에 걸친 작업의 단계별 추이)
 //                                                         history에도 --probe/--probes를 주면 핵심 지표 열이 붙는다
 //   node scripts/refactor-metrics.mjs report             이번 작업의 효과 요약 (바뀐 것만, 실기기·기록 신호 포함). 작업을 마칠 때 Claude가 실행
+//     --base <브랜치·커밋>  이 기준으로 비교 (브랜치면 갈라진 지점) · --head <커밋> 작업 트리 대신 그 커밋까지
+//     --set-base <브랜치·커밋> / --clear-base  지금 브랜치의 기본 기준을 저장·삭제 (git config, 그 브랜치에서만)
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
 //
@@ -693,25 +695,61 @@ const NOTABLE_STRUCTURE = new Set([
   '가장 큰 파일 LOC',
 ]);
 
-function workReport({ baseRef, probes, forceRender }) {
+// 브랜치마다 기준을 정해 둘 수 있다: report --set-base <브랜치·커밋>. git config에 저장되어 그 브랜치에서만 쓰인다.
+function currentBranch() {
+  try {
+    return git(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  } catch {
+    return undefined; // detached HEAD
+  }
+}
+
+function savedBaseKey(branch) {
+  return `branch.${branch}.refactorMetricsBase`;
+}
+
+function savedBase() {
+  const branch = currentBranch();
+  if (!branch) return undefined;
+  try {
+    return git(['config', '--get', savedBaseKey(branch)]) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function workReport({ baseRef, headRef, probes, forceRender }) {
   const dirty =
+    !headRef &&
     git(['status', '--porcelain', '--', ...MEASURED_PATHS]).length > 0;
-  const baseSha = baseRef
-    ? resolveBase(baseRef, 'HEAD')
+  const saved = baseRef ? undefined : savedBase();
+  const chosen = baseRef ?? saved;
+  const tip = headRef ?? 'HEAD';
+  // 브랜치를 주면 지금 위치와 갈라진 지점, 지금 브랜치의 커밋을 주면 그 커밋 자체가 기준이 된다.
+  const baseSha = chosen
+    ? resolveBase(chosen, tip)
     : dirty
     ? git(['rev-parse', 'HEAD'])
-    : resolveBase(DEFAULT_BASE, 'HEAD');
-  const scope = baseRef
-    ? `${describeRef(baseSha)} 대비`
+    : resolveBase(DEFAULT_BASE, tip);
+  const baseDesc = describeRef(baseSha);
+  const headDesc = headRef
+    ? describeRef(headRef)
+    : `작업 트리${dirty ? ' (커밋 전 변경 포함)' : ''}`;
+  const scope = chosen
+    ? `${chosen}${
+        saved ? ' (이 브랜치에 저장한 기준)' : ''
+      } 기준 \`${baseDesc}\` → ${headDesc}`
     : dirty
     ? '이번 작업 (커밋 전 변경, HEAD 대비)'
-    : `이 브랜치 전체 (fe-dev 분기점 ${
-        describeRef(baseSha).split(' ')[0]
+    : `${headRef ? headDesc : '이 브랜치 전체'} (fe-dev 분기점 ${
+        baseDesc.split(' ')[0]
       } 대비)`;
 
-  const changes = changedLines(baseSha);
+  const changes = changedLines(baseSha, headRef);
   const base = measureCommit(baseSha, probes);
-  const head = measure(FRONTEND_ROOT, probes);
+  const head = headRef
+    ? measureCommit(headRef, probes)
+    : measure(FRONTEND_ROOT, probes);
   const first = advise(changes);
   const needsRender =
     forceRender ||
@@ -719,7 +757,9 @@ function workReport({ baseRef, probes, forceRender }) {
   const render = needsRender
     ? {
         base: measureRenderAtCommit(baseSha),
-        head: measureRender(FRONTEND_ROOT),
+        head: headRef
+          ? measureRenderAtCommit(headRef)
+          : measureRender(FRONTEND_ROOT),
       }
     : undefined;
   const advice = advise(changes, render);
@@ -729,6 +769,7 @@ function workReport({ baseRef, probes, forceRender }) {
     '--numstat',
     '--relative',
     baseSha,
+    ...(headRef ? [headRef] : []),
     '--',
     ...MEASURED_PATHS,
   ])
@@ -737,15 +778,17 @@ function workReport({ baseRef, probes, forceRender }) {
     .map(line => line.split('\t'));
   const added = numstat.reduce((n, [a]) => n + (Number(a) || 0), 0);
   const removed = numstat.reduce((n, [, d]) => n + (Number(d) || 0), 0);
-  const untracked = git([
-    'ls-files',
-    '--others',
-    '--exclude-standard',
-    '--',
-    ...MEASURED_PATHS,
-  ])
-    .split('\n')
-    .filter(Boolean).length;
+  const untracked = headRef
+    ? 0
+    : git([
+        'ls-files',
+        '--others',
+        '--exclude-standard',
+        '--',
+        ...MEASURED_PATHS,
+      ])
+        .split('\n')
+        .filter(Boolean).length;
 
   const signals = [];
   const lines = [`#### 📏 작업 효과 — ${scope}`, ''];
@@ -1180,8 +1223,52 @@ function main() {
 
   // 작업을 마칠 때 Claude가 실행해 "이번 작업의 효과"를 짧게 알린다.
   if (command === 'report') {
+    for (const ref of [
+      option(args, '--set-base'),
+      option(args, '--base'),
+      headRef,
+    ]) {
+      if (!ref) continue;
+      try {
+        git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+      } catch {
+        console.error(
+          `브랜치나 커밋을 찾을 수 없습니다: ${ref} (원격 브랜치면 git fetch 후 origin/<이름>으로)`,
+        );
+        process.exit(1);
+      }
+    }
+    const setBase = option(args, '--set-base');
+    if (setBase || args.includes('--clear-base')) {
+      const branch = currentBranch();
+      if (!branch) {
+        console.error(
+          '브랜치에 있을 때만 기준을 저장할 수 있습니다 (detached HEAD).',
+        );
+        process.exit(1);
+      }
+      if (setBase) {
+        git(['config', savedBaseKey(branch), setBase]);
+        console.log(
+          `${branch}: 앞으로 report는 ${setBase} 기준으로 잽니다 (${describeRef(
+            resolveBase(setBase, 'HEAD'),
+          )}).`,
+        );
+      } else {
+        try {
+          git(['config', '--unset', savedBaseKey(branch)]);
+        } catch {}
+        console.log(
+          `${branch}: 저장한 기준을 지웠습니다. 기본 기준(커밋 전 변경 또는 fe-dev 분기점)으로 잽니다.`,
+        );
+      }
+      return;
+    }
     console.log(
       workReport({
+        headRef,
         baseRef: option(args, '--base'),
         probes: options(args, '--probe').map(parseProbe).filter(Boolean),
         forceRender: args.includes('--render'),
