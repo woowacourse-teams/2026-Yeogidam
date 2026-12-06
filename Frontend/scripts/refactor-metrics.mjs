@@ -12,13 +12,12 @@
 //   node scripts/refactor-metrics.mjs history --json     같은 추이를 JSON Lines로 출력
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
-//   node scripts/refactor-metrics.mjs fingerprint        이 브랜치 코드 변경의 지문 (기록 문서 frontmatter용)
-//   node scripts/refactor-metrics.mjs check-log          이 브랜치에 지금 코드로 잰 기록 문서가 있는지 검사 (리팩토링 PR CI)
 //
 // diff에 붙일 수 있는 옵션:
 //   --probe '이름|정규식|경로'   이번 작업의 핵심 지표. 정규식이 걸리는 개수와 파일 수를 전후 비교한다. 여러 번 줄 수 있다.
 //   --probes <파일>              PR 본문의 ```refactor-metrics 블록에서 핵심 지표를 읽는다 (블록 밖은 무시).
 //   --render                     렌더 수 테스트를 전후 코드에서 각각 돌려 비교한다 (jest 실행, 수십 초).
+//   --remind <파일> [--title <제목>]  PR 본문에 "문제"·"결정"·실기기 수치가 비어 있으면 맨 위에 알린다 (PR 코멘트용).
 //
 // churn 옵션:
 //   --before <ref> / --after <ref>  그 커밋 이전(기본 origin/fe-dev) 또는 이후의 PR을 본다.
@@ -675,97 +674,54 @@ function describeRef(ref) {
   return git(['log', '-1', '--format=%h %s', ref]);
 }
 
-// ───────────────────────── 기록 문서 검사 ─────────────────────────
+// ───────────────────────── PR 본문 알림 ─────────────────────────
 
-// 기록 문서가 바라보는 코드: 측정 대상 소스와 렌더 측정 도구.
-const LOG_DIR = 'docs/refactor-log';
-const LOG_WATCHED_PATHS = [...MEASURED_PATHS, ...RENDER_SUPPORT];
-
-// 이 브랜치가 코드에 가한 변경 자체의 지문이다. 분기점 대비 diff를 git patch-id로 해시한다.
-// 줄 번호와 주변 줄(-U0)을 빼고 바뀐 줄만 보므로, fe-dev를 merge하거나 그 위로 rebase해도
-// 이 브랜치가 바꾼 내용이 같으면 지문도 같다. 리뷰 반영처럼 이 브랜치의 코드가 바뀌면 지문이 달라진다.
-// 사용자 git 설정(이름 변경 감지, diff 알고리즘, 접두사)에 따라 diff 모양이 달라지지 않도록 옵션을 고정한다.
-function codeFingerprint(baseSha, headRef) {
-  const diff = execFileSync(
-    'git',
-    [
-      'diff',
-      '-U0',
-      '--no-color',
-      '--no-ext-diff',
-      '--no-textconv',
-      '--no-renames',
-      '--diff-algorithm=myers',
-      '--src-prefix=a/',
-      '--dst-prefix=b/',
-      baseSha,
-      headRef,
-      '--',
-      ...LOG_WATCHED_PATHS,
-    ],
-    { cwd: FRONTEND_ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
+// 기록 문서는 나중에 PR 번호로 몰아서 쓴다. 숫자는 git으로 언제든 다시 잴 수 있지만,
+// "왜 바꿨나"와 그 시점의 실기기 수치는 나중에 다시 만들 수 없다. 그 둘이 비어 있으면 PR 코멘트에서 알린다.
+// 머지를 막지는 않는다.
+function prSection(body, name) {
+  const lines = body.replace(/\r/g, '').split('\n');
+  const start = lines.findIndex(line =>
+    new RegExp(`^#{1,6}\\s*${name}`).test(line),
   );
-  if (!diff.trim()) {
-    return 'none';
-  }
-  const out = execFileSync('git', ['patch-id', '--stable'], {
-    cwd: FRONTEND_ROOT,
-    input: diff,
-    encoding: 'utf8',
-  });
-  return out.trim().split(/\s+/)[0].slice(0, 16);
+  if (start < 0) return undefined;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex(line => /^#{1,6}\s/.test(line));
+  return (end < 0 ? rest : rest.slice(0, end))
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim();
 }
 
-// 브랜치에서 새로 추가된 기록 문서마다, frontmatter의 code-fingerprint가 지금 코드 변경의 지문과 같은지 본다.
-// 하나라도 같으면 통과한다. 지문을 손으로 맞추면 속일 수 있다: 실수를 막는 검사다.
-function checkLog(baseSha, headRef) {
-  const added = git([
-    'diff',
-    '--name-only',
-    '--relative',
-    '--diff-filter=A',
-    baseSha,
-    headRef,
-    '--',
-    LOG_DIR,
-  ])
-    .split('\n')
-    .filter(f => f.endsWith('.md') && path.basename(f) !== 'README.md');
-
-  if (added.length === 0) {
-    return {
-      ok: false,
-      messages: [
-        `\`Frontend/${LOG_DIR}/\`에 새 기록 문서가 없습니다.`,
-        '코드를 커밋한 뒤 Claude Code에서 `/refactor-log`를 실행해 문서를 만들고 이 PR에 커밋하세요.',
-        '기록할 만한 작업이 아니면 PR에 `no-refactor-log` 라벨을 붙이세요.',
-      ],
-    };
-  }
-
-  const current = codeFingerprint(baseSha, headRef);
-  const prefix = git(['rev-parse', '--show-prefix']);
-  const messages = [];
-  let ok = false;
-  for (const file of added) {
-    const text = git(['show', `${headRef}:${prefix}${file}`]);
-    const recorded = text.match(/^code-fingerprint:\s*(\S+)\s*$/m)?.[1];
-    if (!recorded) {
-      messages.push(
-        `✗ ${file}: frontmatter에 \`code-fingerprint\`가 없습니다. \`/refactor-log\`를 다시 실행하세요.`,
-      );
-      continue;
+function prReminders({ body, title, advice }) {
+  const isRefactor =
+    /^refactor/i.test(title ?? '') || prSection(body, '문제') !== undefined;
+  const items = [];
+  if (isRefactor) {
+    for (const name of ['문제', '결정']) {
+      if (!prSection(body, name)) {
+        items.push(
+          `PR 본문 "${name}" 칸이 비어 있다. 왜 바꿨는지는 지금 적어야 정확하다. 기록 문서는 여기 적힌 내용만 쓴다.`,
+        );
+      }
     }
-    if (recorded !== current) {
-      messages.push(
-        `✗ ${file}: 문서를 쓴 뒤 이 브랜치의 코드 변경이 달라졌습니다 (문서 ${recorded}, 지금 ${current}). \`/refactor-log\`를 다시 실행해 문서를 갱신하세요.`,
-      );
-      continue;
-    }
-    messages.push(`✓ ${file}: 지금 코드 변경과 같은 지문 (${current})`);
-    ok = true;
   }
-  return { ok, messages };
+  const deviceNeeded = isRefactor && (advice ?? []).some(f => f.device);
+  const measured = prSection(body, '실기기 측정');
+  if (deviceNeeded && !/\|.*\d.*\|/.test(measured ?? '')) {
+    items.push(
+      '실기기 측정 권장이 떴는데 PR 본문 "실기기 측정" 표가 비어 있다. 이 코드 상태의 실기기 수치는 머지 후에는 다시 재기 어렵다.',
+    );
+  }
+  if (items.length === 0) return '';
+  return [
+    '#### ✍️ 지금 남겨 두세요',
+    '',
+    ...items.map(item => `- ${item}`),
+    '',
+    '<sub>숫자는 나중에 다시 잴 수 있지만, 이 두 가지는 지금만 남길 수 있습니다. 머지를 막지는 않습니다.</sub>',
+    '',
+  ].join('\n');
 }
 
 // ───────────────────────── 출력 ─────────────────────────
@@ -809,10 +765,11 @@ function deltaRow(label, a, b, lowerIsBetter) {
 export function renderDiff(
   base,
   head,
-  { baseLabel, headLabel, render, advice },
+  { baseLabel, headLabel, render, advice, reminders },
 ) {
   const lines = [];
   lines.push(`**기준** \`${baseLabel}\` → **비교** \`${headLabel}\``, '');
+  if (reminders) lines.push(reminders);
   if (advice) lines.push(renderAdvice(advice));
 
   if (head.probes.length > 0) {
@@ -1002,12 +959,22 @@ function main() {
     const headLabel = headRef
       ? describeRef(headRef)
       : `작업 트리 (${describeRef('HEAD')})`;
+    const advice = advise(changedLines(baseSha, headRef), render);
+    const remindFile = option(args, '--remind');
+    const reminders = remindFile
+      ? prReminders({
+          body: fs.readFileSync(remindFile, 'utf8'),
+          title: option(args, '--title'),
+          advice,
+        })
+      : undefined;
     console.log(
       renderDiff(base, head, {
         baseLabel: describeRef(baseSha),
         headLabel,
         render,
-        advice: advise(changedLines(baseSha, headRef), render),
+        advice,
+        reminders,
       }),
     );
     return;
@@ -1063,26 +1030,13 @@ function main() {
     return;
   }
 
-  if (command === 'fingerprint') {
-    const tip = headRef ?? 'HEAD';
-    console.log(codeFingerprint(resolveBase(baseRef, tip), tip));
-    return;
-  }
-
-  if (command === 'check-log') {
-    const tip = headRef ?? 'HEAD';
-    const { ok, messages } = checkLog(resolveBase(baseRef, tip), tip);
-    console.log(messages.join('\n'));
-    process.exit(ok ? 0 : 1);
-  }
-
   if (command === undefined || command === 'measure') {
     console.log(JSON.stringify(measure(FRONTEND_ROOT), null, 2));
     return;
   }
 
   console.error(
-    `알 수 없는 명령: ${command} (measure | diff | history | churn | advise | fingerprint | check-log)`,
+    `알 수 없는 명령: ${command} (measure | diff | history | churn | advise)`,
   );
   process.exit(1);
 }

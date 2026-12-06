@@ -53,13 +53,14 @@ jobs:
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
           {
             echo '<!-- refactor-metrics -->'
             echo '### 📏 리팩토링 수치'
             echo
-            node scripts/refactor-metrics.mjs diff --base HEAD^1 --head HEAD --render --probes "$RUNNER_TEMP/pr-body.md"
+            node scripts/refactor-metrics.mjs diff --base HEAD^1 --head HEAD --render --probes "$RUNNER_TEMP/pr-body.md" --remind "$RUNNER_TEMP/pr-body.md" --title "$PR_TITLE"
             echo
             echo "<sub>PR head \`${PR_HEAD_SHA::8}\` 기준 · 핵심 지표는 PR 본문의 \`refactor-metrics\` 블록에서 읽음 · 로컬에서는 \`cd Frontend && npm run metrics:full\`</sub>"
           } > "$RUNNER_TEMP/metrics.md"
