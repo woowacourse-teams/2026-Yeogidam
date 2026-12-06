@@ -15,6 +15,7 @@ on:
       - 'Frontend/App.tsx'
       - 'Frontend/test-utils/**'
       - 'Frontend/scripts/refactor-metrics.mjs'
+      - 'Frontend/docs/refactor-log/active/**'
       - '.github/workflows/frontend-refactor-metrics.yml'
 
 # 코멘트를 쓰고 고치는 데만 쓰기 권한이 필요하다.
@@ -54,15 +55,22 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          # 리팩토링 계획 파일(docs/refactor-log/active)이 있으면 핵심 지표와 문제·결정을 함께 읽는다.
+          extra=()
+          plan=$(grep -lxF "branch: $PR_HEAD_REF" docs/refactor-log/active/*.md 2>/dev/null | head -1 || true)
+          if [[ -n "$plan" ]]; then
+            extra=(--probes "$plan" --remind "$plan")
+          fi
           {
             echo '<!-- refactor-metrics -->'
             echo '### 📏 리팩토링 수치'
             echo
-            node scripts/refactor-metrics.mjs diff --base HEAD^1 --head HEAD --render --probes "$RUNNER_TEMP/pr-body.md" --remind "$RUNNER_TEMP/pr-body.md" --title "$PR_TITLE"
+            node scripts/refactor-metrics.mjs diff --base HEAD^1 --head HEAD --render --probes "$RUNNER_TEMP/pr-body.md" --remind "$RUNNER_TEMP/pr-body.md" --title "$PR_TITLE" "${extra[@]}"
             echo
-            echo "<sub>PR head \`${PR_HEAD_SHA::8}\` 기준 · 핵심 지표는 PR 본문의 \`refactor-metrics\` 블록에서 읽음 · 로컬에서는 \`cd Frontend && npm run metrics:full\`</sub>"
+            echo "<sub>PR head \`${PR_HEAD_SHA::8}\` 기준 · 핵심 지표는 PR 본문·리팩토링 계획 파일의 \`refactor-metrics\` 블록에서 읽음 · 로컬에서는 \`cd Frontend && npm run metrics:full\`</sub>"
           } > "$RUNNER_TEMP/metrics.md"
           cat "$RUNNER_TEMP/metrics.md" >> "$GITHUB_STEP_SUMMARY"
 

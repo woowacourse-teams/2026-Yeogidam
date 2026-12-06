@@ -1,3 +1,7 @@
+// @render-scenario 지도 검색 입력
+// @render-keys map.search.
+// @render-paths src/pages/map/, src/components/SearchBar.tsx
+// @render-device 지도 탭 검색창에 "카페" 입력 — 키 입력 1회당 커밋 시간·렌더된 컴포넌트 수(React DevTools Profiler), 입력 → 화면 반영 지연
 import React, {Profiler} from 'react';
 import TestRenderer, {act} from 'react-test-renderer';
 import {AccessibilityInfo, View} from 'react-native';

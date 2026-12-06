@@ -1,3 +1,7 @@
+// @render-scenario 보관함
+// @render-keys savedBox.
+// @render-paths src/pages/saved-places/, src/pages/saved-box/, src/components/place/, src/components/PostCard.tsx, src/pages/place-detail/components/PlacePostGrid.tsx, src/components/CategoryFilterChips.tsx
+// @render-device 장소 100곳 이상 보관함에서 스크롤 — JS FPS·드롭 프레임·50ms 이상 긴 작업 수(Perf Monitor, Performance 패널) / 링크 저장 창 입력·카테고리 칩·편집 선택 — 동작 1회당 커밋 시간(React DevTools Profiler)
 // 보관함 화면에서 사용자가 하는 동작마다 React가 몇 번 커밋하고, 장소 행·게시물 카드를 몇 번 다시 그리는지 잰다.
 // 이 파일은 회귀를 막는 기대값 검사가 아니라 측정용이다. 값은 recordRenderMetric으로 남기고
 // (npm run metrics:full, PR 코멘트에 전후 비교로 나온다), expect는 동작이 실제로 일어났는지만 확인한다.

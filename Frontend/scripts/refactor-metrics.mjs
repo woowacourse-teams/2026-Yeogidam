@@ -14,7 +14,10 @@
 //                                                         history에도 --probe/--probes를 주면 핵심 지표 열이 붙는다
 //   node scripts/refactor-metrics.mjs report             이번 작업의 효과 요약 (바뀐 것만, 실기기·기록 신호 포함). 작업을 마칠 때 Claude가 실행
 //     --base <브랜치·커밋>  이 기준으로 비교 (브랜치면 갈라진 지점) · --head <커밋> 작업 트리 대신 그 커밋까지
-//     --set-base <브랜치·커밋> / --clear-base  지금 브랜치의 기본 기준을 저장·삭제 (git config, 그 브랜치에서만)
+//     기준을 주지 않으면 지금 브랜치의 계획 파일(docs/refactor-log/active) base와 핵심 지표를 쓴다
+//   node scripts/refactor-metrics.mjs plan               지금 브랜치의 리팩토링 계획 파일 보기
+//   node scripts/refactor-metrics.mjs plan --init [--base <브랜치·커밋>]  계획 파일 만들기 (기본 기준: fe-dev 분기점)
+//   node scripts/refactor-metrics.mjs plan --set-base <브랜치·커밋>       비교 기준 바꾸기 (파일에 적히므로 커밋하면 공유된다)
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
 //
@@ -53,38 +56,41 @@ const SHARED_DIRS = [
   'types',
 ];
 
-// 렌더 수 테스트. 비교 기준 코드에도 지금의 테스트 파일을 덮어써서 같은 시나리오로 잰다.
-const RENDER_TESTS = [
-  '__tests__/mapSearchRenderCount.test.tsx',
-  '__tests__/savedBoxRenderCount.test.tsx',
-];
+// 렌더 수 테스트와 성능 시나리오는 테스트 파일이 스스로 밝힌다. 새 화면을 재고 싶으면 테스트 파일 하나만 추가하면 된다.
+// __tests__ 안에서 recordRenderMetric을 쓰는 테스트가 렌더 수 테스트이고, 맨 위 주석이 시나리오다:
+//   // @render-scenario 보관함                       시나리오 이름
+//   // @render-keys savedBox.                         recordRenderMetric 키 접두사
+//   // @render-paths src/pages/saved-box/, ...        이 경로가 바뀌면 이 시나리오를 잰다
+//   // @render-device 스크롤 — JS FPS (Perf Monitor)  실기기에서 잴 것
+// 비교 기준 코드에도 지금의 테스트 파일을 덮어써서 같은 시나리오로 잰다.
+function discoverRenderTests() {
+  const dir = path.join(FRONTEND_ROOT, '__tests__');
+  const tests = [];
+  const scenarios = [];
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
+    if (!/\.test\.tsx?$/.test(name)) continue;
+    const text = fs.readFileSync(path.join(dir, name), 'utf8');
+    if (!text.includes('recordRenderMetric(')) continue;
+    tests.push(`__tests__/${name}`);
+    const tag = key =>
+      text.match(new RegExp(`^//\\s*@render-${key}\\s+(.+)$`, 'm'))?.[1].trim();
+    const scenario = tag('scenario');
+    if (!scenario) continue;
+    scenarios.push({
+      name: scenario,
+      renderKeys: tag('keys') ?? '',
+      paths: (tag('paths') ?? '')
+        .split(',')
+        .map(p => p.trim())
+        .filter(Boolean),
+      device: tag('device'),
+    });
+  }
+  return { tests, scenarios };
+}
+const { tests: RENDER_TESTS, scenarios: PERF_SCENARIOS } =
+  discoverRenderTests();
 const RENDER_SUPPORT = ['test-utils/renderMetrics.ts'];
-// 성능 측정 시나리오. docs/RENDERING_PERFORMANCE_REPORT.md의 핵심 인터랙션과 렌더 수 테스트를 잇는다.
-// 이 경로가 바뀌고 렌더 수나 렌더링 관련 코드가 달라지면 실기기 측정을 권한다.
-const PERF_SCENARIOS = [
-  {
-    name: '지도 검색 입력',
-    paths: ['src/pages/map/', 'src/components/SearchBar.tsx'],
-    renderKeys: 'map.search.',
-    device:
-      '지도 탭 검색창에 "카페" 입력 — 키 입력 1회당 커밋 시간·렌더된 컴포넌트 수(React DevTools Profiler), 입력 → 화면 반영 지연',
-  },
-  {
-    name: '보관함',
-    // 보관함 폴더 이름 변경(saved-places → saved-box) 전후 모두 잡는다.
-    paths: [
-      'src/pages/saved-places/',
-      'src/pages/saved-box/',
-      'src/components/place/',
-      'src/components/PostCard.tsx',
-      'src/pages/place-detail/components/PlacePostGrid.tsx',
-      'src/components/CategoryFilterChips.tsx',
-    ],
-    renderKeys: 'savedBox.',
-    device:
-      '장소 100곳 이상 보관함에서 스크롤 — JS FPS·드롭 프레임·50ms 이상 긴 작업 수(Perf Monitor, Performance 패널) / 링크 저장 창 입력·카테고리 칩·편집 선택 — 동작 1회당 커밋 시간(React DevTools Profiler)',
-  },
-];
 // 바뀐 줄에 이 패턴이 있으면 렌더링 방식이 바뀐 것으로 본다.
 // 줄에 단어가 들어 있는 것만으로는 판단하지 않는다(스타일만 고친 줄에도 ScrollView가 나온다).
 // 바뀐 줄 안에서 단어 개수가 늘거나 줄었을 때, 즉 실제로 넣거나 뺐을 때만 렌더링 변경으로 본다.
@@ -695,7 +701,11 @@ const NOTABLE_STRUCTURE = new Set([
   '가장 큰 파일 LOC',
 ]);
 
-// 브랜치마다 기준을 정해 둘 수 있다: report --set-base <브랜치·커밋>. git config에 저장되어 그 브랜치에서만 쓰인다.
+// ───────────────────────── 리팩토링 계획 파일 ─────────────────────────
+// 리팩토링 비서의 기억이다. 브랜치에 커밋되므로 누가 어떤 AI로 이어받아도 같은 맥락을 읽는다.
+// docs/refactor-log/active/<브랜치>.md: frontmatter의 base가 비교 기준 커밋, ```refactor-metrics 블록이 핵심 지표다.
+const PLAN_DIR = 'docs/refactor-log/active';
+
 function currentBranch() {
   try {
     return git(['symbolic-ref', '--quiet', '--short', 'HEAD']);
@@ -704,26 +714,96 @@ function currentBranch() {
   }
 }
 
-function savedBaseKey(branch) {
-  return `branch.${branch}.refactorMetricsBase`;
+function planSlug(branch) {
+  return branch.replace(/[^\w가-힣.-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-function savedBase() {
-  const branch = currentBranch();
+function frontmatter(text, key) {
+  const fm = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  return fm.match(new RegExp(`^${key}:\\s*(.*?)\\s*$`, 'm'))?.[1] || undefined;
+}
+
+// 지금 브랜치의 계획 파일. frontmatter branch로 찾으므로 파일 이름이 달라도 된다.
+function findPlan(branch = currentBranch()) {
   if (!branch) return undefined;
-  try {
-    return git(['config', '--get', savedBaseKey(branch)]) || undefined;
-  } catch {
-    return undefined;
+  const dir = path.join(FRONTEND_ROOT, PLAN_DIR);
+  if (!fs.existsSync(dir)) return undefined;
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.md')) continue;
+    const file = path.join(dir, name);
+    const text = fs.readFileSync(file, 'utf8').replace(/\r/g, '');
+    if (frontmatter(text, 'branch') === branch) {
+      return {
+        file,
+        relative: `${PLAN_DIR}/${name}`,
+        base: frontmatter(text, 'base'),
+        probes: readProbes(file),
+      };
+    }
   }
+  return undefined;
 }
 
-function workReport({ baseRef, headRef, probes, forceRender }) {
+function planTemplate({ branch, base, owner, today }) {
+  return `---
+branch: ${branch}
+base: ${base}
+started: ${today}
+owner: ${owner}
+---
+
+<!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
+base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metrics.mjs plan --set-base <브랜치·커밋>
+머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다. -->
+
+# <목표 한 줄>
+
+## 문제
+<!-- 지금 무엇이 불편한가. 구체적인 증상으로 -->
+
+## 범위
+<!-- 바꿀 화면·폴더, 바꾸지 않을 것 -->
+
+## 계획
+<!-- 단계별로. 끝나면 [x] -->
+
+## 비교 기준
+- 기준 커밋: \`${base}\`
+- 렌더 수 시나리오: <!-- 이 작업이 건드리는 시나리오. 없으면 고치기 전에 렌더 수 테스트를 추가했는지 -->
+- 실기기 기준값 (고치기 전에 잰 값):
+
+| 항목 | 값 | 기기·방법 |
+|---|---|---|
+
+## 핵심 지표
+<!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
+\`\`\`refactor-metrics
+\`\`\`
+
+## 결정 기록
+<!-- YYYY-MM-DD · 결정 · 이유. 중요한 선택을 할 때마다 한 줄씩 -->
+`;
+}
+
+function setPlanBase(file, sha) {
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(
+    file,
+    text
+      .replace(/^base:.*$/m, `base: ${sha}`)
+      .replace(/^- 기준 커밋: .*$/m, `- 기준 커밋: \`${sha}\``),
+  );
+}
+
+function workReport({ baseRef, headRef, probes: extraProbes, forceRender }) {
+  let probes = extraProbes;
   const dirty =
     !headRef &&
     git(['status', '--porcelain', '--', ...MEASURED_PATHS]).length > 0;
-  const saved = baseRef ? undefined : savedBase();
+  const plan = findPlan();
+  const saved = baseRef ? undefined : plan?.base;
   const chosen = baseRef ?? saved;
+  probes = [...(plan?.probes ?? []), ...probes];
   const tip = headRef ?? 'HEAD';
   // 브랜치를 주면 지금 위치와 갈라진 지점, 지금 브랜치의 커밋을 주면 그 커밋 자체가 기준이 된다.
   const baseSha = chosen
@@ -735,10 +815,10 @@ function workReport({ baseRef, headRef, probes, forceRender }) {
   const headDesc = headRef
     ? describeRef(headRef)
     : `작업 트리${dirty ? ' (커밋 전 변경 포함)' : ''}`;
-  const scope = chosen
-    ? `${chosen}${
-        saved ? ' (이 브랜치에 저장한 기준)' : ''
-      } 기준 \`${baseDesc}\` → ${headDesc}`
+  const scope = saved
+    ? `계획 파일 기준 \`${baseDesc}\` → ${headDesc}`
+    : chosen
+    ? `${chosen} 기준 \`${baseDesc}\` → ${headDesc}`
     : dirty
     ? '이번 작업 (커밋 전 변경, HEAD 대비)'
     : `${headRef ? headDesc : '이 브랜치 전체'} (fe-dev 분기점 ${
@@ -920,13 +1000,16 @@ function prSection(body, name) {
     .trim();
 }
 
-function prReminders({ body, title, advice }) {
+// bodies: PR 본문과 (있으면) 리팩토링 계획 파일. 어느 한 곳에라도 적혀 있으면 된다.
+function prReminders({ bodies, title, advice }) {
+  const filled = name => bodies.some(body => prSection(body, name));
   const isRefactor =
-    /^refactor/i.test(title ?? '') || prSection(body, '문제') !== undefined;
+    /^refactor/i.test(title ?? '') ||
+    bodies.some(body => prSection(body, '문제') !== undefined);
   const items = [];
   if (isRefactor) {
     for (const name of ['문제', '결정']) {
-      if (!prSection(body, name)) {
+      if (!filled(name)) {
         items.push(
           `PR 본문 "${name}" 칸이 비어 있다. 왜 바꿨는지는 지금 적어야 정확하다. 기록 문서는 여기 적힌 내용만 쓴다.`,
         );
@@ -934,8 +1017,14 @@ function prReminders({ body, title, advice }) {
     }
   }
   const deviceNeeded = isRefactor && (advice ?? []).some(f => f.device);
-  const measured = prSection(body, '실기기 측정');
-  if (deviceNeeded && !/\|.*\d.*\|/.test(measured ?? '')) {
+  const measured = bodies.some(body =>
+    ['실기기 측정', '비교 기준'].some(name =>
+      /\|[^\n]*\d[^\n]*\|/.test(
+        (prSection(body, name) ?? '').replace(/^\|[-\s|:]+\|$/gm, ''),
+      ),
+    ),
+  );
+  if (deviceNeeded && !measured) {
     items.push(
       '실기기 측정 권장이 떴는데 PR 본문 "실기기 측정" 표가 비어 있다. 이 코드 상태의 실기기 수치는 머지 후에는 다시 재기 어렵다.',
     );
@@ -1194,10 +1283,10 @@ function main() {
       ? describeRef(headRef)
       : `작업 트리 (${describeRef('HEAD')})`;
     const advice = advise(changedLines(baseSha, headRef), render);
-    const remindFile = option(args, '--remind');
-    const reminders = remindFile
+    const remindFiles = options(args, '--remind');
+    const reminders = remindFiles.length
       ? prReminders({
-          body: fs.readFileSync(remindFile, 'utf8'),
+          bodies: remindFiles.map(f => fs.readFileSync(f, 'utf8')),
           title: option(args, '--title'),
           advice,
         })
@@ -1221,6 +1310,103 @@ function main() {
     return;
   }
 
+  // 리팩토링 계획 파일: 보기·만들기·기준 바꾸기.
+  if (command === 'plan') {
+    const branch = currentBranch();
+    if (!branch) {
+      console.error(
+        '브랜치에 있을 때만 계획 파일을 쓸 수 있습니다 (detached HEAD).',
+      );
+      process.exit(1);
+    }
+    const plan = findPlan(branch);
+    const setBase = option(args, '--set-base');
+    const verify = ref => {
+      try {
+        return git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+      } catch {
+        console.error(
+          `브랜치나 커밋을 찾을 수 없습니다: ${ref} (원격 브랜치면 git fetch 후 origin/<이름>으로)`,
+        );
+        process.exit(1);
+      }
+    };
+    if (args.includes('--init')) {
+      if (plan) {
+        console.log(
+          `이미 계획 파일이 있습니다: ${plan.relative} (기준 ${plan.base})`,
+        );
+        return;
+      }
+      const ref = setBase ?? option(args, '--base');
+      if (ref) verify(ref);
+      const base = git([
+        'rev-parse',
+        '--short',
+        resolveBase(ref ?? DEFAULT_BASE, 'HEAD'),
+      ]);
+      let owner = '';
+      try {
+        owner = git(['config', 'user.name']);
+      } catch {}
+      const relative = `${PLAN_DIR}/${planSlug(branch)}.md`;
+      fs.mkdirSync(path.join(FRONTEND_ROOT, PLAN_DIR), { recursive: true });
+      fs.writeFileSync(
+        path.join(FRONTEND_ROOT, relative),
+        planTemplate({
+          branch,
+          base,
+          owner,
+          today: new Date().toLocaleDateString('sv-SE'),
+        }),
+      );
+      console.log(
+        `계획 파일을 만들었습니다: ${relative} (기준 ${describeRef(base)})`,
+      );
+      return;
+    }
+    if (!plan) {
+      console.log(
+        `${branch}: 계획 파일 없음. 만들려면 plan --init [--base <브랜치·커밋>]`,
+      );
+      return;
+    }
+    if (setBase) {
+      const sha = git([
+        'rev-parse',
+        '--short',
+        resolveBase(
+          setBase === 'HEAD' ? 'HEAD' : (verify(setBase), setBase),
+          'HEAD',
+        ),
+      ]);
+      setPlanBase(plan.file, sha);
+      console.log(
+        `${plan.relative}: 기준을 ${describeRef(
+          sha,
+        )}로 바꿨습니다. 커밋해야 다른 사람과 공유됩니다.`,
+      );
+      return;
+    }
+    console.log(
+      [
+        `계획 파일: ${plan.relative}`,
+        `기준 커밋: ${plan.base ? describeRef(plan.base) : '(없음)'}`,
+        `핵심 지표: ${
+          plan.probes.length
+            ? plan.probes.map(p => p.label).join(', ')
+            : '(없음)'
+        }`,
+        `렌더 수 시나리오: ${
+          PERF_SCENARIOS.map(sc => sc.name).join(', ') || '(없음)'
+        }`,
+      ].join('\n'),
+    );
+    return;
+  }
+
   // 작업을 마칠 때 Claude가 실행해 "이번 작업의 효과"를 짧게 알린다.
   if (command === 'report') {
     for (const ref of [
@@ -1239,32 +1425,6 @@ function main() {
         );
         process.exit(1);
       }
-    }
-    const setBase = option(args, '--set-base');
-    if (setBase || args.includes('--clear-base')) {
-      const branch = currentBranch();
-      if (!branch) {
-        console.error(
-          '브랜치에 있을 때만 기준을 저장할 수 있습니다 (detached HEAD).',
-        );
-        process.exit(1);
-      }
-      if (setBase) {
-        git(['config', savedBaseKey(branch), setBase]);
-        console.log(
-          `${branch}: 앞으로 report는 ${setBase} 기준으로 잽니다 (${describeRef(
-            resolveBase(setBase, 'HEAD'),
-          )}).`,
-        );
-      } else {
-        try {
-          git(['config', '--unset', savedBaseKey(branch)]);
-        } catch {}
-        console.log(
-          `${branch}: 저장한 기준을 지웠습니다. 기본 기준(커밋 전 변경 또는 fe-dev 분기점)으로 잽니다.`,
-        );
-      }
-      return;
     }
     console.log(
       workReport({
@@ -1340,7 +1500,7 @@ function main() {
   }
 
   console.error(
-    `알 수 없는 명령: ${command} (measure | diff | report | history | churn | advise)`,
+    `알 수 없는 명령: ${command} (measure | diff | report | plan | history | churn | advise)`,
   );
   process.exit(1);
 }
