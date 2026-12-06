@@ -12,6 +12,7 @@
 //   node scripts/refactor-metrics.mjs history --json     같은 추이를 JSON Lines로 출력
 //   node scripts/refactor-metrics.mjs history --points a,b,c  지정한 커밋들을 순서대로 (여러 PR에 걸친 작업의 단계별 추이)
 //                                                         history에도 --probe/--probes를 주면 핵심 지표 열이 붙는다
+//   node scripts/refactor-metrics.mjs report             이번 작업의 효과 요약 (바뀐 것만, 실기기·기록 신호 포함). 작업을 마칠 때 Claude가 실행
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
 //
@@ -676,6 +677,187 @@ function describeRef(ref) {
   return git(['log', '-1', '--format=%h %s', ref]);
 }
 
+// ───────────────────────── 작업 효과 요약 ─────────────────────────
+
+// Claude가 작업을 마칠 때 사용자에게 알릴 짧은 요약이다. 바뀐 것만 보여 준다.
+// 기준: 커밋 안 한 변경이 있으면 HEAD(= 이번 작업), 없으면 fe-dev 분기점(= 이 브랜치 전체).
+// 렌더 수는 성능 시나리오 화면이 바뀌었을 때만 jest로 잰다 (수십 초).
+const NOTABLE_STRUCTURE = new Set([
+  '순환 의존 묶음',
+  '순환에 걸린 파일',
+  '화면(pages) 간 직접 import',
+  '공용 코드 → pages import (역방향)',
+  '`any` 사용',
+  '`@ts-ignore` 류',
+  `${LARGE_FILE_LOC}줄 이상 파일`,
+  '가장 큰 파일 LOC',
+]);
+
+function workReport({ baseRef, probes, forceRender }) {
+  const dirty =
+    git(['status', '--porcelain', '--', ...MEASURED_PATHS]).length > 0;
+  const baseSha = baseRef
+    ? resolveBase(baseRef, 'HEAD')
+    : dirty
+    ? git(['rev-parse', 'HEAD'])
+    : resolveBase(DEFAULT_BASE, 'HEAD');
+  const scope = baseRef
+    ? `${describeRef(baseSha)} 대비`
+    : dirty
+    ? '이번 작업 (커밋 전 변경, HEAD 대비)'
+    : `이 브랜치 전체 (fe-dev 분기점 ${
+        describeRef(baseSha).split(' ')[0]
+      } 대비)`;
+
+  const changes = changedLines(baseSha);
+  const base = measureCommit(baseSha, probes);
+  const head = measure(FRONTEND_ROOT, probes);
+  const first = advise(changes);
+  const needsRender =
+    forceRender ||
+    first.some(f => PERF_SCENARIOS.some(sc => sc.name === f.scenario));
+  const render = needsRender
+    ? {
+        base: measureRenderAtCommit(baseSha),
+        head: measureRender(FRONTEND_ROOT),
+      }
+    : undefined;
+  const advice = advise(changes, render);
+
+  const numstat = git([
+    'diff',
+    '--numstat',
+    '--relative',
+    baseSha,
+    '--',
+    ...MEASURED_PATHS,
+  ])
+    .split('\n')
+    .filter(Boolean)
+    .map(line => line.split('\t'));
+  const added = numstat.reduce((n, [a]) => n + (Number(a) || 0), 0);
+  const removed = numstat.reduce((n, [, d]) => n + (Number(d) || 0), 0);
+  const untracked = git([
+    'ls-files',
+    '--others',
+    '--exclude-standard',
+    '--',
+    ...MEASURED_PATHS,
+  ])
+    .split('\n')
+    .filter(Boolean).length;
+
+  const signals = [];
+  const lines = [`#### 📏 작업 효과 — ${scope}`, ''];
+  lines.push(
+    `- 바뀐 범위: 파일 ${numstat.length}개 (+${added} −${removed}줄)${
+      untracked ? `, 새 파일 ${untracked}개(아직 git에 추가 안 됨)` : ''
+    }`,
+  );
+
+  if (render) {
+    const keys = Object.keys(render.head.values);
+    const changed = keys
+      .map(key => ({
+        label: render.head.values[key].label,
+        before: render.base.values[key]?.value,
+        after: render.head.values[key].value,
+      }))
+      .filter(c => c.before !== undefined && c.before !== c.after);
+    if (changed.length > 0) {
+      lines.push('- 렌더 수:');
+      for (const c of changed) {
+        lines.push(
+          `  - ${c.label}: ${c.before} → ${c.after} (${signed(
+            c.after - c.before,
+          )})`,
+        );
+      }
+      signals.push(`렌더 수 변화 ${changed.length}건`);
+    } else {
+      lines.push('- 렌더 수: 변화 없음 (회귀 없음)');
+    }
+    if (!render.head.passed) {
+      lines.push(
+        '  - ⚠️ 지금 코드에서 렌더 수 테스트가 실패했다. 기대값 검사(회귀)인지 확인한다.',
+      );
+    }
+  } else {
+    lines.push(
+      '- 렌더 수: 측정 시나리오(지도 검색·보관함) 밖의 변경이라 재지 않음',
+    );
+  }
+
+  head.probes.forEach((probe, i) => {
+    const before = base.probes[i];
+    if (probe.error) {
+      lines.push(`- 핵심 지표 ${probe.label}: 정규식 오류 (${probe.error})`);
+      return;
+    }
+    lines.push(
+      `- 핵심 지표 ${probe.label}: ${before.matches}개 (${before.files}파일) → ${probe.matches}개 (${probe.files}파일)`,
+    );
+    if (before.matches !== probe.matches || before.files !== probe.files) {
+      signals.push(
+        `핵심 지표 ${probe.label} ${before.matches} → ${probe.matches}`,
+      );
+    }
+  });
+
+  const structure = ROWS.map(([label, pick, lowerIsBetter]) => ({
+    label,
+    a: pick(base),
+    b: pick(head),
+    lowerIsBetter,
+  })).filter(r => r.a !== r.b);
+  if (structure.length > 0) {
+    lines.push(
+      `- 코드 구조: ${structure
+        .map(
+          r =>
+            `${r.label} ${r.a} → ${r.b}${
+              verdict(r.b - r.a, r.lowerIsBetter)
+                ? ` ${verdict(r.b - r.a, r.lowerIsBetter)}`
+                : ''
+            }`,
+        )
+        .join(', ')}`,
+    );
+    for (const r of structure) {
+      if (NOTABLE_STRUCTURE.has(r.label)) {
+        signals.push(
+          `${r.label} ${r.a} → ${r.b} ${verdict(r.b - r.a, r.lowerIsBetter)}`,
+        );
+      }
+    }
+  } else {
+    lines.push('- 코드 구조: 변화 없음');
+  }
+
+  const device = advice.filter(
+    f => f.level === '측정 권장' || f.level === '측정 고려',
+  );
+  if (device.length === 0) {
+    lines.push('- 📱 실기기: 필요 없음');
+  } else {
+    lines.push('- 📱 실기기:');
+    for (const f of device) {
+      lines.push(
+        `  - **${f.level}** · ${f.scenario} — ${f.device ?? f.reasons[0]}`,
+      );
+    }
+  }
+  lines.push(
+    `- 📝 기록 신호: ${
+      signals.length > 0
+        ? signals.join(', ')
+        : '없음 (숫자로 보여 줄 변화가 없다)'
+    }`,
+    '',
+  );
+  return lines.join('\n');
+}
+
 // ───────────────────────── PR 본문 알림 ─────────────────────────
 
 // 기록 문서는 나중에 PR 번호로 몰아서 쓴다. 숫자는 git으로 언제든 다시 잴 수 있지만,
@@ -996,6 +1178,18 @@ function main() {
     return;
   }
 
+  // 작업을 마칠 때 Claude가 실행해 "이번 작업의 효과"를 짧게 알린다.
+  if (command === 'report') {
+    console.log(
+      workReport({
+        baseRef: option(args, '--base'),
+        probes: options(args, '--probe').map(parseProbe).filter(Boolean),
+        forceRender: args.includes('--render'),
+      }),
+    );
+    return;
+  }
+
   if (command === 'churn') {
     const churn = measureChurn({
       before: option(args, '--before'),
@@ -1059,7 +1253,7 @@ function main() {
   }
 
   console.error(
-    `알 수 없는 명령: ${command} (measure | diff | history | churn | advise)`,
+    `알 수 없는 명령: ${command} (measure | diff | report | history | churn | advise)`,
   );
   process.exit(1);
 }
