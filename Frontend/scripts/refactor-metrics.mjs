@@ -12,6 +12,7 @@
 //   node scripts/refactor-metrics.mjs history --json     같은 추이를 JSON Lines로 출력
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
+//   node scripts/refactor-metrics.mjs fingerprint        이 브랜치 코드 변경의 지문 (기록 문서 frontmatter용)
 //   node scripts/refactor-metrics.mjs check-log          이 브랜치에 지금 코드로 잰 기록 문서가 있는지 검사 (리팩토링 PR CI)
 //
 // diff에 붙일 수 있는 옵션:
@@ -680,8 +681,43 @@ function describeRef(ref) {
 const LOG_DIR = 'docs/refactor-log';
 const LOG_WATCHED_PATHS = [...MEASURED_PATHS, ...RENDER_SUPPORT];
 
-// 브랜치에서 새로 추가된 기록 문서마다, frontmatter의 measured-at 커밋 이후 코드가 바뀌지 않았는지 본다.
-// 하나라도 통과하면 된다. 손으로 measured-at을 고치면 속일 수 있다: 실수를 막는 검사다.
+// 이 브랜치가 코드에 가한 변경 자체의 지문이다. 분기점 대비 diff를 git patch-id로 해시한다.
+// 줄 번호와 주변 줄(-U0)을 빼고 바뀐 줄만 보므로, fe-dev를 merge하거나 그 위로 rebase해도
+// 이 브랜치가 바꾼 내용이 같으면 지문도 같다. 리뷰 반영처럼 이 브랜치의 코드가 바뀌면 지문이 달라진다.
+// 사용자 git 설정(이름 변경 감지, diff 알고리즘, 접두사)에 따라 diff 모양이 달라지지 않도록 옵션을 고정한다.
+function codeFingerprint(baseSha, headRef) {
+  const diff = execFileSync(
+    'git',
+    [
+      'diff',
+      '-U0',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      '--diff-algorithm=myers',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      baseSha,
+      headRef,
+      '--',
+      ...LOG_WATCHED_PATHS,
+    ],
+    { cwd: FRONTEND_ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
+  );
+  if (!diff.trim()) {
+    return 'none';
+  }
+  const out = execFileSync('git', ['patch-id', '--stable'], {
+    cwd: FRONTEND_ROOT,
+    input: diff,
+    encoding: 'utf8',
+  });
+  return out.trim().split(/\s+/)[0].slice(0, 16);
+}
+
+// 브랜치에서 새로 추가된 기록 문서마다, frontmatter의 code-fingerprint가 지금 코드 변경의 지문과 같은지 본다.
+// 하나라도 같으면 통과한다. 지문을 손으로 맞추면 속일 수 있다: 실수를 막는 검사다.
 function checkLog(baseSha, headRef) {
   const added = git([
     'diff',
@@ -707,59 +743,26 @@ function checkLog(baseSha, headRef) {
     };
   }
 
+  const current = codeFingerprint(baseSha, headRef);
   const prefix = git(['rev-parse', '--show-prefix']);
   const messages = [];
   let ok = false;
   for (const file of added) {
     const text = git(['show', `${headRef}:${prefix}${file}`]);
-    const measured = text.match(/^measured-at:\s*([0-9a-f]{7,40})\s*$/m)?.[1];
-    if (!measured) {
+    const recorded = text.match(/^code-fingerprint:\s*(\S+)\s*$/m)?.[1];
+    if (!recorded) {
       messages.push(
-        `✗ ${file}: frontmatter에 \`measured-at: <커밋>\`이 없습니다.`,
+        `✗ ${file}: frontmatter에 \`code-fingerprint\`가 없습니다. \`/refactor-log\`를 다시 실행하세요.`,
       );
       continue;
     }
-    let sha;
-    try {
-      sha = git(['rev-parse', '--verify', '--quiet', `${measured}^{commit}`], {
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-    } catch {
-      sha = '';
-    }
-    const inBranch =
-      sha &&
-      spawnSync('git', ['merge-base', '--is-ancestor', sha, headRef], {
-        cwd: FRONTEND_ROOT,
-      }).status === 0;
-    if (!inBranch) {
+    if (recorded !== current) {
       messages.push(
-        `✗ ${file}: measured-at ${measured}이 이 브랜치의 커밋이 아닙니다.`,
+        `✗ ${file}: 문서를 쓴 뒤 이 브랜치의 코드 변경이 달라졌습니다 (문서 ${recorded}, 지금 ${current}). \`/refactor-log\`를 다시 실행해 문서를 갱신하세요.`,
       );
       continue;
     }
-    const changed = git([
-      'diff',
-      '--name-only',
-      '--relative',
-      sha,
-      headRef,
-      '--',
-      ...LOG_WATCHED_PATHS,
-    ])
-      .split('\n')
-      .filter(Boolean);
-    if (changed.length > 0) {
-      messages.push(
-        `✗ ${file}: ${measured}에서 잰 뒤 코드가 바뀌었습니다 (${
-          changed.length
-        }개 파일, 예: ${changed
-          .slice(0, 3)
-          .join(', ')}). \`/refactor-log\`를 다시 실행해 문서를 갱신하세요.`,
-      );
-      continue;
-    }
-    messages.push(`✓ ${file}: ${measured} 이후 코드 변경 없음`);
+    messages.push(`✓ ${file}: 지금 코드 변경과 같은 지문 (${current})`);
     ok = true;
   }
   return { ok, messages };
@@ -1060,6 +1063,12 @@ function main() {
     return;
   }
 
+  if (command === 'fingerprint') {
+    const tip = headRef ?? 'HEAD';
+    console.log(codeFingerprint(resolveBase(baseRef, tip), tip));
+    return;
+  }
+
   if (command === 'check-log') {
     const tip = headRef ?? 'HEAD';
     const { ok, messages } = checkLog(resolveBase(baseRef, tip), tip);
@@ -1073,7 +1082,7 @@ function main() {
   }
 
   console.error(
-    `알 수 없는 명령: ${command} (measure | diff | history | churn | advise | check-log)`,
+    `알 수 없는 명령: ${command} (measure | diff | history | churn | advise | fingerprint | check-log)`,
   );
   process.exit(1);
 }

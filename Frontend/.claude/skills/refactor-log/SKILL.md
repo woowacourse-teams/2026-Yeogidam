@@ -19,7 +19,8 @@ description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-
 
 ## 절차
 
-0. 코드 변경을 먼저 커밋한다. `git status --porcelain -- src __tests__ App.tsx test-utils`가 비어 있지 않으면 멈추고 사용자에게 커밋을 요청한다. 문서의 `measured-at`은 커밋된 코드를 가리켜야 CI가 확인할 수 있다.
+0. 코드 변경을 먼저 커밋한다. `git status --porcelain -- src __tests__ App.tsx test-utils`가 비어 있지 않으면 멈추고 사용자에게 커밋을 요청한다. CI는 커밋된 코드의 변경 지문으로 문서를 확인한다.
+   그다음 `git fetch -q origin fe-dev`로 기준 브랜치를 최신으로 맞춘다. 오래된 `origin/fe-dev`로 지문을 만들면 CI와 값이 달라진다.
 1. `Frontend`에서 근거를 모은다. `--head HEAD`를 붙여 작업 트리가 아니라 커밋을 잰다.
    - PR 본문 초안이 있으면 그 파일을, 없으면 사용자에게 핵심 지표(`이름 | 정규식 | 경로`)를 물어 `--probe`로 넘긴다.
    - `npm run metrics:full -- --head HEAD --probes <PR 본문 파일>` — 핵심 지표·렌더 수·코드 구조 전후 비교 (수십 초)
@@ -27,7 +28,7 @@ description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-
    - `npm run metrics:churn` — 지금까지의 변경 파급 기준선. 작업 범위가 한 화면이면 `-- --path src/pages/<화면>`도 함께
    - `git log --format='%h %s%n%b' origin/fe-dev..HEAD`, `git diff --stat $(git merge-base origin/fe-dev HEAD)`
 2. 이 대화에서 내린 결정과 그 이유가 있으면 함께 쓴다.
-3. `Frontend/docs/refactor-log/YYYY-MM-DD-<주제-kebab>.md`를 만든다. 같은 브랜치의 기록이 이미 있으면 새 파일 대신 그 파일을 갱신한다(frontmatter `branch:`로 찾는다). frontmatter `measured-at`에는 1번에서 잰 커밋 `git rev-parse --short HEAD`를 적는다. 갱신할 때는 수치와 `measured-at`을 함께 바꾼다.
+3. `Frontend/docs/refactor-log/YYYY-MM-DD-<주제-kebab>.md`를 만든다. 같은 브랜치의 기록이 이미 있으면 새 파일 대신 그 파일을 갱신한다(frontmatter `branch:`로 찾는다). frontmatter `measured-at`에는 1번에서 잰 커밋 `git rev-parse --short HEAD`를, `code-fingerprint`에는 `node scripts/refactor-metrics.mjs fingerprint --head HEAD` 출력을 그대로 적는다. 갱신할 때는 수치와 두 값을 함께 바꾼다.
 4. 파일 경로와 `TODO(작성자)`로 남긴 빈칸을 사용자에게 알리고, 문서만 따로 커밋하라고 안내한다(예: `docs: 리팩토링 기록 추가`). 문서만 바꾼 커밋은 검사를 깨지 않는다.
 5. 커밋한 뒤 `node scripts/refactor-metrics.mjs check-log`로 CI와 같은 검사를 돌릴 수 있다고 알린다. 검사는 커밋된 문서만 본다.
 
@@ -38,7 +39,8 @@ description: 현재 브랜치의 리팩토링을 수치와 함께 docs/refactor-
 branch: <브랜치 이름>
 pr: <PR 번호, 아직 없으면 이 줄 생략>
 base: <분기점 커밋 short sha>
-measured-at: <수치를 잰 커밋 short sha, CI가 이 커밋 이후 코드 변경이 없는지 검사한다>
+measured-at: <수치를 잰 커밋 short sha, 참고용>
+code-fingerprint: <`refactor-metrics.mjs fingerprint --head HEAD` 출력. CI가 지금 코드 변경의 지문과 같은지 검사한다>
 date: YYYY-MM-DD
 ---
 

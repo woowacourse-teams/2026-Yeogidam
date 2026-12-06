@@ -3,7 +3,8 @@
 #
 # 실패하는 경우:
 #   - 제목이 refactor로 시작하거나 refactor 라벨이 붙었는데 Frontend/docs/refactor-log/에 새 문서가 없다
-#   - 문서 frontmatter의 measured-at 커밋 이후 측정 대상 코드(src, __tests__, App.tsx)가 바뀌었다
+#   - 문서 frontmatter의 code-fingerprint가 이 브랜치의 지금 코드 변경(src, __tests__, App.tsx 등) 지문과 다르다
+#     fe-dev를 merge하거나 rebase만 한 경우는 지문이 같아 통과한다
 # 건너뛰기: PR에 no-refactor-log 라벨.
 #
 # 머지까지 막으려면 fe-dev 브랜치 보호에서 "Refactor log" 체크를 필수로 지정한다.
@@ -47,7 +48,7 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # 분기점과 measured-at 커밋을 찾으려면 이력이 필요하다.
+      # 분기점을 찾으려면 이력이 필요하다.
       - uses: actions/checkout@v6
         if: steps.decide.outputs.run == 'true'
         with:
