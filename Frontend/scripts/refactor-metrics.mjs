@@ -10,6 +10,8 @@
 //   node scripts/refactor-metrics.mjs diff --head <ref>  작업 트리 대신 특정 커밋을 비교 대상으로
 //   node scripts/refactor-metrics.mjs history            갈라진 지점부터 HEAD(또는 --head)까지 커밋별 추이
 //   node scripts/refactor-metrics.mjs history --json     같은 추이를 JSON Lines로 출력
+//   node scripts/refactor-metrics.mjs history --points a,b,c  지정한 커밋들을 순서대로 (여러 PR에 걸친 작업의 단계별 추이)
+//                                                         history에도 --probe/--probes를 주면 핵심 지표 열이 붙는다
 //   node scripts/refactor-metrics.mjs advise             실기기·렌더 수 측정이 필요한 변경인지 규칙으로 판단 (jest 없이, 빠름)
 //   node scripts/refactor-metrics.mjs churn              fe-dev 최근 기능·버그 PR 30개가 각각 몇 개 파일을 건드렸나
 //
@@ -883,18 +885,25 @@ export function renderDiff(
 }
 
 function renderHistory(entries) {
+  const probes = entries[0]?.metrics.probes ?? [];
   const lines = [];
   lines.push(
-    '| 커밋 | LOC | 300줄+ | 최대 파일 | 순환 | pages 간 | any | 테스트 |',
+    `| 커밋 | LOC | 300줄+ | 최대 파일 | 순환 | pages 간 | any | 테스트 |${probes
+      .map(p => ` ${p.label} |`)
+      .join('')}`,
   );
-  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
+  lines.push(
+    `|---|---:|---:|---:|---:|---:|---:|---:|${'---:|'.repeat(probes.length)}`,
+  );
   for (const { sha, subject, metrics: m } of entries) {
     lines.push(
       `| ${sha} ${subject} | ${m.loc} | ${m.largeFiles} | ${
         m.largest[0]?.loc ?? 0
       } | ${m.deps.cycles} | ${m.deps.crossPageImports} | ${
         m.typeSafety.any
-      } | ${m.tests.cases} |`,
+      } | ${m.tests.cases} |${m.probes
+        .map(p => ` ${p.error ? '오류' : `${p.matches} (${p.files})`} |`)
+        .join('')}`,
     );
   }
   return lines.join('\n');
@@ -1004,22 +1013,36 @@ function main() {
   }
 
   if (command === 'history') {
-    const tip = headRef ?? 'HEAD';
-    const baseSha = resolveBase(baseRef, tip);
-    const shas = git([
-      'rev-list',
-      '--first-parent',
-      '--reverse',
-      `${baseSha}..${tip}`,
-    ])
-      .split('\n')
-      .filter(Boolean);
-    const entries = [baseSha, ...shas].map(sha => {
+    const probes = [
+      ...options(args, '--probes').flatMap(readProbes),
+      ...options(args, '--probe').map(parseProbe).filter(Boolean),
+    ];
+    // --points: 지정한 커밋들을 순서대로 잰다. 여러 PR에 걸친 작업을 "PR이 머지될 때마다" 단계로 볼 때 쓴다.
+    const points = option(args, '--points');
+    let shas;
+    if (points) {
+      shas = points.split(',').filter(Boolean);
+    } else {
+      const tip = headRef ?? 'HEAD';
+      const baseSha = resolveBase(baseRef, tip);
+      shas = [
+        baseSha,
+        ...git([
+          'rev-list',
+          '--first-parent',
+          '--reverse',
+          `${baseSha}..${tip}`,
+        ])
+          .split('\n')
+          .filter(Boolean),
+      ];
+    }
+    const entries = shas.map(sha => {
       const [short, ...subject] = describeRef(sha).split(' ');
       return {
         sha: short,
         subject: subject.join(' '),
-        metrics: measureCommit(sha),
+        metrics: measureCommit(sha, probes),
       };
     });
     if (args.includes('--json')) {
