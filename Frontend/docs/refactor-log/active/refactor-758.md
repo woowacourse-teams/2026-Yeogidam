@@ -3,7 +3,7 @@ branch: refactor/#758
 base: 7b91a29d
 started: 2026-12-08
 owner: goodsmell
-log:
+log: written
 ---
 
 <!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
