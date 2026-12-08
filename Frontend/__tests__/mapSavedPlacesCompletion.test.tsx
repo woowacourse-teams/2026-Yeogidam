@@ -39,12 +39,22 @@ jest.mock('../src/lib/location-permission', () => ({
   checkLocationPermission: jest.fn(() => Promise.resolve(false)),
   ensureLocationPermission: jest.fn(() => Promise.resolve(false)),
 }));
-jest.mock('../src/pages/map/components/PlaceFolderPanel', () => ({
-  FolderDetailHeader: () => null,
+jest.mock('../src/pages/map/components/FolderActionSheet', () => ({
   FolderActionSheet: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
+  FolderDetailHeader: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderList', () => ({
   FolderList: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
   FolderNameDialog: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderSegmentHeader', () => ({
   FolderSegmentHeader: () => null,
+}));
+jest.mock('../src/pages/map/components/PlaceFolderAssignPicker', () => ({
   PlaceFolderAssignPicker: () => null,
 }));
 jest.mock('../src/pages/map/components/PlaceResultSheet', () => ({

@@ -37,7 +37,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 브랜치는 보관함처럼 한 단계로 간다. 하위 이슈마다 최신 `refactor/#756`에서 따고 PR도 `refactor/#756`으로 올린다. `refactor/#768` 브랜치는 만들지 않는다.
 
 - [ ] 0. 기준값 잡기 (이 파일)
-- [ ] 1. #766 폴더 패널 분리: `PlaceFolderPanel.tsx`의 6개 컴포넌트를 파일 하나에 하나씩 옮기고, 안 쓰는 `PlaceMarker.tsx`를 지운다. 로직은 그대로
+- [x] 1. #766 폴더 패널 분리: `PlaceFolderPanel.tsx`의 6개 컴포넌트를 파일 하나에 하나씩 옮기고, 안 쓰는 `PlaceMarker.tsx`를 지운다. 로직은 그대로
 - [ ] 2. #765 장소 결과 시트 정리: `PlaceFolderAssignPicker`와 `folderAssignPlace`를 시트로 옮긴다(여는 컴포넌트가 갖는다). 안 쓰는 props 2개를 지운다. props 43 → 39
 - [ ] 3. #764 지도 화면 분리: `renderMap` 본문 → 표시 컴포넌트 `MapView`, `renderMapPage` 본문 → `MapOverlay`. render 함수 구조는 뒤로 스와이프 미리보기 때문에 유지. 화면에 남는 공유 상태에 `// 기준 2` 주석
 - 단계마다: `npm test -- map PlaceInfo placeDetailData usePlaceBookmark folder savedPlaceFolderIds` + `1-지도.md` 8절 수동 확인. 3단계는 `mapPageSwipe`와 실기기 뒤로 스와이프를 꼭 본다
@@ -67,3 +67,8 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-08 · `MapView`, `MapOverlay`는 Section이 아니라 표시 컴포넌트로 둔다 · 두 영역이 쓰는 상태(카메라, 검색, 카테고리, 지도 범위)를 시트도 함께 쓰므로 화면에 남는다
 - 2026-12-08 · 숫자 신호·중복 상태는 이번에 고치지 않는다 · 컴포넌트 분리와 섞이면 무엇 때문에 깨졌는지 알기 어렵다. 기준 2에서 정한다
 - 2026-12-08 · 계획 파일은 브랜치 이름을 따르므로, #765·#764 브랜치를 딸 때 이 파일을 `refactor-765.md` 등으로 이름만 옮기고 `branch:`를 바꾼다. `base:`는 `7a20c43f` 그대로 둔다 · 지도 리팩토링 전체의 맥락을 한 파일로 잇고, 효과를 처음부터 누적으로 보기 위해서(`7a20c43f`는 이후 `refactor/#756`의 조상이라 계속 비교할 수 있다)
+- 2026-12-08 · #766은 원래 계획대로 파일만 나누고 이름·구조는 바꾸지 않는다 · 코드를 읽으며 어색한 이름(`FolderSegmentHeader`, `PlaceFolderPanel` 등)과 공통 후보를 찾았지만 이름·공통 컴포넌트는 기준 3(12/15)에서 함께 정한다
+- 2026-12-08 · 여러 파일이 쓰는 타입은 대표 파일에서 export(`FolderListItem`→`FolderList.tsx`, `SheetMode`→`FolderSegmentHeader.tsx`), 함께 쓰던 스타일은 파일마다 복사, import는 파일마다 직접 · 보관함과 같은 방식. 스타일 복사로 기존 디자인 토큰 경고가 복사본만큼 늘었다(지도·장소 상세 lint 경고 128 → 138). 공통 스타일은 기준 3
+- 2026-12-08 · `FolderThumbnail`은 자기 파일 없이 `FolderList.tsx` 안에 둔다 · 기준 1 "한 곳에서만 쓰는 짧은 JSX"(11줄, `FolderList`만 씀)
+- 2026-12-08 · `FolderList`의 폴더 행을 표시 컴포넌트로 뗄지는 파일 나누기 뒤에 따로 본다 · 지도 안에서만 쓰는 23줄이라 기준 1의 경계에 걸쳐 있고, 파일 이동과 섞지 않기 위해
+- 2026-12-08 · (열린 질문) 폴더 관리 상태(`folderDialog`, `folderActionId`와 핸들러)를 `MapScreen`에서 폴더 Section으로 옮길지 · 폴더 영역만 쓰는 상태라 Section 근거가 있지만, `FolderList`가 뒤로 스와이프 미리보기로 두 번 그려지고 수정·삭제 시트를 `FolderDetailHeader`의 ⋯에서도 열어서 경계를 정해야 한다. 상태 위치라 기준 2와 겹친다

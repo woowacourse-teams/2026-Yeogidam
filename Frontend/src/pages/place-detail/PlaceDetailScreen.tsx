@@ -14,7 +14,7 @@ import type {
 } from '../../entities/info/types';
 import type { Place } from '../../entities/place/types';
 import { SEARCH_BAR_TOP_GAP } from '../../components/SearchBar';
-import { PlaceFolderAssignPicker } from '../map/components/PlaceFolderPanel';
+import { PlaceFolderAssignPicker } from '../map/components/PlaceFolderAssignPicker';
 import { usePlaceFolders } from '../../lib/usePlaceFolders';
 import { CopyToastProvider } from './components/CopyToast';
 import { PlaceDetailContent } from './components/PlaceDetailContent';

@@ -26,15 +26,15 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
+import { FolderActionSheet } from './components/FolderActionSheet';
+import { FolderDetailHeader } from './components/FolderDetailHeader';
+import { FolderList } from './components/FolderList';
+import { FolderNameDialog } from './components/FolderNameDialog';
 import {
-  FolderDetailHeader,
-  FolderActionSheet,
-  FolderList,
-  FolderNameDialog,
   FolderSegmentHeader,
-  PlaceFolderAssignPicker,
   type SheetMode,
-} from './components/PlaceFolderPanel';
+} from './components/FolderSegmentHeader';
+import { PlaceFolderAssignPicker } from './components/PlaceFolderAssignPicker';
 import {
   MAX_FOLDER_COUNT,
   syncSavedPlaceFolderIds,
