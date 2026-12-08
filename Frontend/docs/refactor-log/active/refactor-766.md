@@ -61,6 +61,24 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
 목표: 폴더 컴포넌트 6개(6파일) · 시트 props 39 · MapScreen 상태 29(`folderAssignPlace`가 시트로) · 네이티브 지도 JSX 0(`MapView`로)
 
+## 기준 2 후보 (12/11에 볼 것)
+
+지도 작업 중 찾았지만 동작이 바뀌어 지금은 고치지 않는 상태 후보. 기준 2에서 이 목록부터 본다.
+
+- **`FolderNameDialog` 저장 중 막기가 여는 쪽마다 다르다**: 다이얼로그는 "만들기"를 누를 때마다 `onSubmit`을 그대로 부르고, 저장 중인지는 모른다. MapScreen의 `handleSubmitFolderName`은 `isSubmittingFolderRef`로 두 번째 누름을 막지만, `PlaceFolderAssignPicker`가 넘기는 `onSubmit`에는 이 검사가 없어 빠르게 두 번 누르면 만들기 요청이 두 번 나가 이름 중복(409) 안내가 뜰 수 있다(코드로만 확인, 실기기 재현 안 함). 보관함 `SavedPlacesLinkDialog`처럼 `isSubmitting`을 받아 저장 중에는 버튼을 끄는 식으로 다이얼로그가 막게 할지 본다
+
+## 기준 3 후보 (12/15에 볼 것)
+
+지도 작업 중 찾았지만 지금은 고치지 않는 공통 컴포넌트·이름·위치 후보. 기준 3에서 이 목록부터 본다.
+
+- **"새 폴더 만들기" 행 2곳 + 행 틀 공통화**: `FolderList`(56 점선 상자, 목록 행 크기)와 `PlaceFolderAssignPicker`(체크박스 크기 점선 상자)가 같은 모양을 따로 그리고 스타일(`createThumb`, `createText`)도 따로 있다. 폴더 행(`FolderListRow`)과는 행 틀(가로 배치·간격 14·여백 24/10)만 같고 안의 내용은 모두 달라, 지금은 `FolderList` 안에 둔다. 묶는다면 `variant`로 두 모양을 한 컴포넌트에 넣기보다 행 틀만 빼는 쪽을 먼저 본다
+- **`PlaceFolderAssignPicker` 위치**: 장소 상세(`PlaceDetailScreen`)도 쓰므로 `components/`로 옮길지
+- **파일마다 복사한 스타일**: #766에서 파일을 나누며 복사한 공통 스타일(지도·장소 상세 lint 경고 128 → 138)
+- **어색한 이름**: #766에서 `FolderSegmentHeader`만 바꿨고, 나머지 폴더 컴포넌트 이름은 기준 3에서 함께 정한다
+  - `FolderNameDialog`: 이름이 애매하다. 이름과 색을 함께 받고(메뉴도 "이름·색상 변경") 새 폴더 만들기와 수정에 같이 쓰는데 이름에는 "이름"만 있다. 12/08에 후보(`FolderNameColorDialog`, `FolderFormDialog`, `FolderSettingsDialog`, `FolderCustomizeDialog`, `FolderInfoDialog` 등)를 봤지만 마음에 드는 게 없어 그대로 둔다. `FolderEditDialog`는 폴더에 장소를 넣고 빼는 것으로 읽혀서 뺐다
+- **`FolderNameDialog` props `title`·`confirmLabel` → `mode` 하나로**: 두 값이 늘 함께 움직인다("새 폴더/만들기", "폴더 수정/변경"). 여는 쪽 두 곳(MapScreen, `PlaceFolderAssignPicker`)이 같은 글자 쌍을 따로 고른다. `mode: 'create' | 'rename'`을 받아 다이얼로그 안에서 글자를 고르게 할지 본다. 글자가 다이얼로그 안에 고정되는 점도 함께 따진다
+- **공통 입력칸(input)이 있으면 좋겠다**: `TextInput`을 쓰는 곳마다 입력칸 모양을 따로 그린다(`FolderNameDialog`, 보관함 `SavedPlacesLinkDialog`, 로그인 `AuthTextField`, 마이페이지 `ProfileEditScreen`·`AccountDeletionScreen`, `SearchBar`). `FolderNameDialog`는 회색 바탕, `SavedPlacesLinkDialog`는 흰 바탕 + 테두리처럼 모양도 다르다. 공통 입력칸 컴포넌트를 둘지 본다
+
 ## 결정 기록
 - 2026-12-08 · 작업 순서를 #766 → #765 → #764로 한다 · 바깥 끝의 작은 표시 컴포넌트부터 떼야 큰 `MapScreen`을 고칠 때 정리된 조각을 쓸 수 있다. 보관함도 작은 표시 컴포넌트부터 나눴다
 - 2026-12-08 · `refactor/#768` 브랜치 없이 하위 이슈 브랜치를 `refactor/#756`에 바로 올린다 · 보관함과 같은 한 단계 구조라 리뷰·머지 방식이 같고, 중간 통합 브랜치를 한 번 더 머지할 필요가 없다. #768은 이슈로만 남긴다
@@ -74,3 +92,5 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-08 · `FolderList`의 폴더 행을 표시 컴포넌트로 뗄지는 파일 나누기 뒤에 따로 본다 · 지도 안에서만 쓰는 23줄이라 기준 1의 경계에 걸쳐 있고, 파일 이동과 섞지 않기 위해 (→ 아래에서 결정)
 - 2026-12-08 · 폴더 행을 표시 컴포넌트 `FolderListRow`로 뗀다. `FolderThumbnail`은 행만 쓰므로 `FolderListRow.tsx` 안으로 옮기고, 색 점이 지워진 뒤 남은 빈 감싸기(`rowNameLine` View·스타일)를 지운다 · 기준 1-4 "같은 모양이 반복된다"(폴더 수만큼 반복). props는 그릴 값(`name`·`color`·`count`)과 콜백(`onPress`·`onLongPress`)만 받아 표시 컴포넌트다. `PlaceListRow`와 같은 방식. 화면 읽기 라벨·누르기·길게 누르기·글자·빈 목록 안내 출력이 바꾸기 전과 같음을 확인했다
 - 2026-12-08 · (열린 질문) 폴더 관리 상태(`folderDialog`, `folderActionId`와 핸들러)를 `MapScreen`에서 폴더 Section으로 옮길지 · 폴더 영역만 쓰는 상태라 Section 근거가 있지만, `FolderList`가 뒤로 스와이프 미리보기로 두 번 그려지고 수정·삭제 시트를 `FolderDetailHeader`의 ⋯에서도 열어서 경계를 정해야 한다. 상태 위치라 기준 2와 겹친다
+- 2026-12-08 · "새 폴더 만들기" 행은 `FolderListRow`로 합치지 않고 `FolderList` 안에 둔다. 공통화는 "기준 3 후보"에 적는다 · 폴더 행과 같은 건 행 틀뿐이고 왼쪽 상자·글자·`>`·길게 누르기·라벨이 모두 달라, 합치면 props가 전부 선택값이 되고 `variant` 분기가 생긴다. 한 번만 나오는 10줄이라 기준 1 "한 곳에서만 쓰는 짧은 JSX"
+- 2026-12-08 · `FolderNameDialog`의 `title`·`confirmLabel` props를 `mode` 하나로 줄이는 것은 #766에서 하지 않고 기준 3 후보로 둔다 · 바꿔 봤지만 되돌렸다. 화면 글자는 그대로라 위험은 적지만 props 모양이 바뀌는 정리라, #766을 "파일 나누기 + 이름 하나 + 폴더 행 하나"로 두기 위해
