@@ -25,8 +25,7 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
-import { FolderMenuSection } from './components/FolderMenuSection';
-import { FolderDetailHeader } from './components/FolderDetailHeader';
+import { FolderDetailSection } from './components/FolderDetailSection';
 import { FolderListSection } from './components/FolderListSection';
 import {
   BottomSheetViewToggle,
@@ -182,7 +181,6 @@ export function MapScreen({
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
-  const [folderActionId, setFolderActionId] = useState<string | null>(null);
   const [folderAssignPlace, setFolderAssignPlace] = useState<Place | null>(
     null,
   );
@@ -402,7 +400,7 @@ export function MapScreen({
     }
     return counts;
   }, [allPlacesWithCoordinates]);
-  // 폴더 상세 ⋯ 메뉴와 폴더 선택 시트가 쓴다. #765에서 빠짐
+  // 폴더 선택 시트(FolderSelectSection)가 쓴다. #765에서 빠짐
   const folderListItems = useMemo(
     () =>
       folders.map(folder => ({
@@ -612,13 +610,6 @@ export function MapScreen({
     setOpenedFolderId(null);
     setSelectedCategory(ALL_CATEGORY);
   }, [analytics]);
-
-  const showFolderActions = (folderId: string) => {
-    if (folders.some(candidate => candidate.id === folderId)) {
-      analytics.button('folder_actions');
-      setFolderActionId(folderId);
-    }
-  };
 
   const handleSelectCategory = (category: string) => {
     // 폴더 목록에서는 시트를 그대로 두고 지도 핀만 거릅니다.
@@ -1031,11 +1022,16 @@ export function MapScreen({
           backFolderContent={openedFolder ? folderList : undefined}
           folderHeader={
             isGuest ? undefined : openedFolder ? (
-              <FolderDetailHeader
-                name={openedFolder.name}
-                color={openedFolder.color}
-                count={folderScopedPlaces.length}
-                onMore={() => showFolderActions(openedFolder.id)}
+              <FolderDetailSection
+                folder={{
+                  id: openedFolder.id,
+                  name: openedFolder.name,
+                  color: openedFolder.color,
+                  count: folderScopedPlaces.length,
+                }}
+                onDeleted={folderId => {
+                  if (openedFolderId === folderId) handleCloseFolder();
+                }}
               />
             ) : (
               sheetViewToggle
@@ -1090,16 +1086,6 @@ export function MapScreen({
       ) : null}
       {!isGuest ? (
         <>
-          <FolderMenuSection
-            folder={
-              folderListItems.find(folder => folder.id === folderActionId) ??
-              null
-            }
-            onClose={() => setFolderActionId(null)}
-            onDeleted={folderId => {
-              if (openedFolderId === folderId) handleCloseFolder();
-            }}
-          />
           <FolderSelectSection
             visible={folderAssignPlace !== null}
             placeName={folderAssignPlace?.name ?? ''}
