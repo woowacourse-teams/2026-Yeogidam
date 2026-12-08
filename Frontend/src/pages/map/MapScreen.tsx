@@ -26,7 +26,7 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
-import { FolderMenuSheet } from './components/FolderMenuSheet';
+import { FolderMenuSection } from './components/FolderMenuSection';
 import { FolderDetailHeader } from './components/FolderDetailHeader';
 import { FolderList } from './components/FolderList';
 import { FolderNameDialog } from './components/FolderNameDialog';
@@ -187,22 +187,15 @@ export function MapScreen({
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
-  const [folderDialog, setFolderDialog] = useState<
-    { kind: 'create' } | { kind: 'rename'; folderId: string } | null
-  >(null);
+  const [isCreateFolderDialogOpen, setIsCreateFolderDialogOpen] =
+    useState(false);
   const [folderActionId, setFolderActionId] = useState<string | null>(null);
   const isSubmittingFolderRef = useRef(false);
   const [folderAssignPlace, setFolderAssignPlace] = useState<Place | null>(
     null,
   );
-  const {
-    folders,
-    getPlaceFolderIds,
-    createFolder,
-    updateFolder,
-    deleteFolder,
-    setPlaceFolderIds,
-  } = usePlaceFolders(!isGuest);
+  const { folders, getPlaceFolderIds, createFolder, setPlaceFolderIds } =
+    usePlaceFolders(!isGuest);
   const [searchResultSignal, setSearchResultSignal] = useState(0);
   const [backToPlaceListSignal, setBackToPlaceListSignal] = useState(0);
   const [mapCenter, setMapCenter] = useState(
@@ -226,15 +219,18 @@ export function MapScreen({
     camera: MapCamera | null;
     signal: number;
   }>({ place: null, viewContext: null, camera: null, signal: 0 });
-  const handleDetailViewChange = useCallback((isDetailView: boolean) => {
-    setIsPlaceDetailVisible(isDetailView);
-    onPlaceDetailVisibleChange?.(isDetailView);
-    if (!isDetailView) {
-      setOpenedMarker(current =>
-        current.camera ? { ...current, camera: null } : current,
-      );
-    }
-  }, [onPlaceDetailVisibleChange]);
+  const handleDetailViewChange = useCallback(
+    (isDetailView: boolean) => {
+      setIsPlaceDetailVisible(isDetailView);
+      onPlaceDetailVisibleChange?.(isDetailView);
+      if (!isDetailView) {
+        setOpenedMarker(current =>
+          current.camera ? { ...current, camera: null } : current,
+        );
+      }
+    },
+    [onPlaceDetailVisibleChange],
+  );
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const detailCameraRef = useRef<MapCamera | null>(null);
   // 목록에서 연 상세는 열리기 전 카메라 대신 이 카메라의 하단 여백을 씁니다.
@@ -342,7 +338,9 @@ export function MapScreen({
       } catch (error) {
         if (isMounted) {
           setSavedPlacesLoadFailed(true);
-          setMapMessage((error as Error).message ?? '저장한 장소를 불러오지 못했어요.');
+          setMapMessage(
+            (error as Error).message ?? '저장한 장소를 불러오지 못했어요.',
+          );
         }
       } finally {
         if (isMounted) setIsSavedPlacesLoading(false);
@@ -350,8 +348,11 @@ export function MapScreen({
 
       // 공유 완료 직후에는 자동 저장 장소가 목록에 늦게 반영될 수 있습니다.
       // 추출 장소가 0건일 수도 있어 짧은 기간만 재조회합니다.
-      if (isMounted && savedPlacesRefreshSignal > 0 &&
-          attempt + 1 < COMPLETED_PLACE_REFRESH_DELAYS_MS.length) {
+      if (
+        isMounted &&
+        savedPlacesRefreshSignal > 0 &&
+        attempt + 1 < COMPLETED_PLACE_REFRESH_DELAYS_MS.length
+      ) {
         timeoutId = setTimeout(
           () => refresh(attempt + 1).catch(() => undefined),
           COMPLETED_PLACE_REFRESH_DELAYS_MS[attempt + 1],
@@ -455,7 +456,8 @@ export function MapScreen({
       }
       return { kind: 'outOfArea', isSearch: true };
     }
-    if (savedPlaces.length === 0) return { kind: 'noSavedPlaces', category: null };
+    if (savedPlaces.length === 0)
+      return { kind: 'noSavedPlaces', category: null };
     if (placesWithCoordinates.length === 0) {
       return { kind: 'noSavedPlaces', category };
     }
@@ -620,63 +622,26 @@ export function MapScreen({
       showAlert(`폴더는 최대 ${MAX_FOLDER_COUNT}개까지 만들 수 있어요.`);
       return;
     }
-    setFolderDialog({ kind: 'create' });
+    setIsCreateFolderDialogOpen(true);
   };
 
-  const handleSubmitFolderName = async (name: string, color: string) => {
+  const handleSubmitNewFolder = async (name: string, color: string) => {
     // 만들기를 연달아 누르면 두 번째 요청이 이름 중복(409)이 되므로 응답 전에는 막습니다.
     if (isSubmittingFolderRef.current) return;
     isSubmittingFolderRef.current = true;
     try {
-      const succeeded =
-        folderDialog?.kind === 'rename'
-          ? await updateFolder(folderDialog.folderId, name, color)
-          : (await createFolder(name, color)) !== null;
+      const succeeded = (await createFolder(name, color)) !== null;
       trackActionFinished(
         posthog,
-        folderDialog?.kind === 'rename' ? 'folder_rename' : 'folder_create',
+        'folder_create',
         succeeded ? 'success' : 'failure',
         { screen_name: 'map' },
       );
       // 실패하면 안내를 띄우고 입력 창을 열어 둬 이름을 고쳐 다시 시도할 수 있게 합니다.
-      if (succeeded) setFolderDialog(null);
+      if (succeeded) setIsCreateFolderDialogOpen(false);
     } finally {
       isSubmittingFolderRef.current = false;
     }
-  };
-
-  const confirmDeleteFolder = (folderId: string) => {
-    const folder = folders.find(candidate => candidate.id === folderId);
-    if (!folder) return;
-
-    analytics.modal('folder_delete_confirm');
-    showAlert(
-      `'${folder.name}' 폴더를 삭제할까요?`,
-      '폴더만 삭제되고 저장한 장소는 그대로 남아요.',
-      [
-        {
-          text: '취소',
-          style: 'cancel',
-          onPress: () => analytics.button('folder_delete_cancel'),
-        },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: () => {
-            analytics.button('folder_delete_confirm');
-            deleteFolder(folderId).then(deleted => {
-              trackActionFinished(
-                posthog,
-                'folder_delete',
-                deleted ? 'success' : 'failure',
-                { screen_name: 'map' },
-              );
-              if (deleted && openedFolderId === folderId) handleCloseFolder();
-            });
-          },
-        },
-      ],
-    );
   };
 
   const showFolderActions = (folderId: string) => {
@@ -1110,11 +1075,7 @@ export function MapScreen({
               sheetViewToggle
             )
           }
-          folderContent={
-            isFolderListVisible ? (
-              folderList
-            ) : undefined
-          }
+          folderContent={isFolderListVisible ? folderList : undefined}
           emptyContent={
             openedFolder && folderScopedPlaces.length === 0 ? (
               <View style={[styles.folderEmpty, styles.folderEmptyInList]}>
@@ -1143,14 +1104,10 @@ export function MapScreen({
           onListPlaceSelect={handleListPlaceSelect}
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}
-          onGuestExpandInteraction={
-            isGuest ? showGuestLoginPrompt : undefined
-          }
+          onGuestExpandInteraction={isGuest ? showGuestLoginPrompt : undefined}
           onEditPlaceFolders={isGuest ? undefined : setFolderAssignPlace}
           getPlaceFoldersLabel={place =>
-            getPlaceFolderIds(place).length > 0
-              ? '폴더 수정'
-              : '폴더에 담기'
+            getPlaceFolderIds(place).length > 0 ? '폴더 수정' : '폴더에 담기'
           }
           onSavedPlacesChanged={() =>
             setSavedPlacesRefreshSignal(signal => signal + 1)
@@ -1168,50 +1125,24 @@ export function MapScreen({
       {!isGuest ? (
         <>
           <FolderNameDialog
-            visible={folderDialog !== null}
-            title={
-              folderDialog?.kind === 'rename' ? '폴더 수정' : '새 폴더'
-            }
-            confirmLabel={folderDialog?.kind === 'rename' ? '변경' : '만들기'}
-            initialColor={
-              folderDialog?.kind === 'rename'
-                ? folders.find(folder => folder.id === folderDialog.folderId)
-                    ?.color
-                : getNextFolderColor(folders)
-            }
-            initialName={
-              folderDialog?.kind === 'rename'
-                ? folders.find(folder => folder.id === folderDialog.folderId)
-                    ?.name
-                : ''
-            }
-            existingNames={folders
-              .filter(
-                folder =>
-                  folderDialog?.kind !== 'rename' ||
-                  folder.id !== folderDialog.folderId,
-              )
-              .map(folder => folder.name)}
-            onSubmit={handleSubmitFolderName}
-            onCancel={() => setFolderDialog(null)}
+            visible={isCreateFolderDialogOpen}
+            title="새 폴더"
+            confirmLabel="만들기"
+            initialColor={getNextFolderColor(folders)}
+            initialName=""
+            existingNames={folders.map(folder => folder.name)}
+            onSubmit={handleSubmitNewFolder}
+            onCancel={() => setIsCreateFolderDialogOpen(false)}
           />
-          <FolderMenuSheet
+          <FolderMenuSection
             folder={
               folderListItems.find(folder => folder.id === folderActionId) ??
               null
             }
-            onEdit={() => {
-              if (folderActionId) {
-                setFolderDialog({ kind: 'rename', folderId: folderActionId });
-              }
-              setFolderActionId(null);
-            }}
-            onDelete={() => {
-              const folderId = folderActionId;
-              setFolderActionId(null);
-              if (folderId) confirmDeleteFolder(folderId);
-            }}
             onClose={() => setFolderActionId(null)}
+            onDeleted={folderId => {
+              if (openedFolderId === folderId) handleCloseFolder();
+            }}
           />
           <FolderSelectSection
             visible={folderAssignPlace !== null}

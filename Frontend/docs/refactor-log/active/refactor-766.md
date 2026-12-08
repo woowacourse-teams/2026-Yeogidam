@@ -47,9 +47,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [ ] 0. 기준값 잡기 (이 파일)
 - **#766 폴더** — 폴더 Section을 만들어 지금 있는 시트 칸에 넣는다. 시트는 건드리지 않는다
   - [x] 1. 파일 나누기: `PlaceFolderPanel.tsx`의 6개 컴포넌트를 파일 하나에 하나씩 옮기고, 안 쓰는 `PlaceMarker.tsx`를 지운다. 이름 바꾸기(`BottomSheetViewToggle`, `FolderSelectSection`, `FolderMenuSheet`)와 한 줄 떼기(`FolderListRow`, `FolderSelectRow`)
-  - [ ] 2. `FolderMenu`(Section, 새로): 폴더 메뉴 시트·이름 수정 다이얼로그·삭제 확인과 수정·삭제 처리를 `MapScreen`에서 옮긴다. 받는 것 `folder`·`onClose`·`onDeleted`. 저장 중 막기(`isSubmittingFolderRef`)도 함께 옮긴다
-  - [ ] 3. `FolderList` → `FolderListSection`: 새 폴더 만들기(다이얼로그·개수 제한 알림·만들기)와 길게 눌러 `FolderMenu` 열기를 Section 안으로. 받는 것은 `placeCountByFolderId`(폴더별 개수, 좌표 있는 장소로 셈)와 `onOpenFolder`. 이름·색은 `usePlaceFolders`에서 직접, 아래 여백 상수는 Section 안으로
-  - [ ] 4. `FolderDetailSection`(새로): `FolderDetailHeader`를 감싸고 ⋯로 `FolderMenu`를 연다. 받는 것은 열린 폴더(이름·색·개수)와 `onDeleted`(열린 폴더가 지워지면 `MapScreen`이 닫음). 지금 시트 칸 `folderHeader`에 들어간다
+  - [x] 2. `FolderMenuSection`(Section, 새로): 폴더 메뉴 시트·이름 수정 다이얼로그·삭제 확인과 수정·삭제 처리를 `MapScreen`에서 옮긴다. 받는 것 `folder`·`onClose`·`onDeleted`. 저장 중 막기(`isSubmittingFolderRef`)도 함께 옮긴다
+  - [ ] 3. `FolderList` → `FolderListSection`: 새 폴더 만들기(다이얼로그·개수 제한 알림·만들기)와 길게 눌러 `FolderMenuSection` 열기를 Section 안으로. 받는 것은 `placeCountByFolderId`(폴더별 개수, 좌표 있는 장소로 셈)와 `onOpenFolder`. 이름·색은 `usePlaceFolders`에서 직접, 아래 여백 상수는 Section 안으로
+  - [ ] 4. `FolderDetailSection`(새로): `FolderDetailHeader`를 감싸고 ⋯로 `FolderMenuSection`를 연다. 받는 것은 열린 폴더(이름·색·개수)와 `onDeleted`(열린 폴더가 지워지면 `MapScreen`이 닫음). 지금 시트 칸 `folderHeader`에 들어간다
   - 끝나면 `MapScreen`에서 `folderDialog`·`folderActionId`·`isSubmittingFolderRef`·`handleCreateFolder`·`handleSubmitFolderName`·`confirmDeleteFolder`·`showFolderActions`와 폴더 다이얼로그·메뉴 그리기가 빠진다. 지도의 폴더 선택 시트가 쓰는 `folderListItems`는 #765까지 남긴다(`// #765에서 빠짐`)
 - **#765 시트** — 시트를 "틀 + 페이지 A/B/C/D"로 다시 짠다
   - [ ] 5. 폴더 칸 5개(`folderHeader`·`folderContent`·`backFolderHeader`·`backFolderContent`·`emptyContent`) 대신 탭·열린 폴더를 받아 시트가 페이지를 고른다. 장소 목록은 시트가 만들어 A(토글 아래)·C(`FolderDetailSection` 안)에 `children`으로 넣는다
@@ -77,7 +77,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 ```
 
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
-목표: 폴더 컴포넌트 9개(파일마다 하나, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenu`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로, `folderAssignPlace`는 시트로) · 네이티브 지도 JSX 0(`MapView`로)
+목표: 폴더 컴포넌트 9개(파일마다 하나, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenuSection`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로, `folderAssignPlace`는 시트로) · 네이티브 지도 JSX 0(`MapView`로)
 
 ## 기준 2 후보 (12/11에 볼 것)
 
@@ -121,3 +121,5 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-08 · 계획을 다시 짠다. #766은 파일 나누기에서 멈추지 않고 폴더 Section(`FolderMenu`, `FolderListSection`, `FolderDetailSection`)까지 만들어 `MapScreen`의 폴더 다이얼로그·메뉴 상태를 옮기고, #765는 시트를 "틀 + 페이지 A/B/C/D"로 다시 짠다. 이슈 나눔과 순서(#766 → #765 → #764)는 그대로 · 처음 계획(파일만 나누고 `MapScreen`은 그대로)으로는 `MapScreen`이 폴더 화면을 계속 그리고 상태도 계속 가져 기준 1의 목표("상태를 쓰는 곳 가까이")에 닿지 않는다. 목표 구조를 먼저 그리고 거꾸로 이슈별 일을 나눴다. #766의 Section은 지금 시트 칸에 그대로 끼워 #765 없이도 끝나고, #765는 넣는 자리만 바꾼다. 위의 (열린 질문) 폴더 관리 상태 위치는 이 결정으로 닫는다
 - 2026-12-08 · 폴더 목록 Section은 `MapScreen`에게서 폴더별 개수(`placeCountByFolderId`)만 받는다 · 개수는 좌표 있는 저장 장소로 세야 지금과 같은데(백엔드 좌표가 `null`일 수 있음) 저장 장소는 `MapScreen`만 갖는다. 장소 전체를 넘기면 개수 때문에 너무 많이 받고, 그릴 목록 전체를 넘기면 그리는 방식을 `MapScreen`이 안다. 저장 장소 공유 저장소가 생기면(기준 2 후보) 이 prop을 뺀다
 - 2026-12-08 · 바텀시트 공통 틀(`BottomSheet`)은 이번에 만들지 않는다 · 지금은 시트마다 틀을 따로 그리고, 같은 틀을 쓸 수 있는 곳이 폴더 메뉴·장소 상세 행동 시트뿐이다. 공통화는 기준 3 후보(`FolderMenuSheet` ↔ `PlaceDetailActionSheet`)에서 본다
+- 2026-12-08 · `FolderMenuSection`은 폴더 이름·색과 수정·삭제 함수를 `usePlaceFolders()`로 직접 읽고, `MapScreen`에게서는 메뉴를 열 폴더(`folder`, 개수 포함)·`onClose`·`onDeleted`만 받는다. 만들기 창과 저장 중 막기(`isSubmittingFolderRef`)는 만들기 쪽 것만 3단계까지 `MapScreen`에 남는다(`folderDialog` → `isCreateFolderDialogOpen`) · 공유 저장소를 읽는 것이라 새 store가 아니고, 화면에 붙을 때 다시 받기(`refreshFolders`)는 같은 순간의 `MapScreen` 요청과 합쳐져 서버 요청이 늘지 않는다. 함수를 props로 넘기면 `MapScreen`이 아래로 지나가기만 하는 props가 된다. 메뉴 열기·닫기, 수정 성공·실패, 만들기, 삭제 취소·성공·실패, 열린 폴더 삭제 시 닫힘까지 분석 이벤트·요청·화면 출력이 바꾸기 전과 같음을 확인했다
+- 2026-12-08 · `FolderMenu` → `FolderMenuSection` · 수정 창·삭제 확인을 열고 요청까지 하는 상태(`renamingFolderId`, 저장 중 막기)가 있어 기준 1의 Section이고, Section 파일 이름 규칙(`{이름}Section.tsx`)과 다른 폴더 Section(`FolderListSection`·`FolderDetailSection`·`FolderSelectSection`)에 맞춘다. 상태 없는 시트 모양 `FolderMenuSheet`는 표시 그대로. 위 계획 기록의 `FolderMenu`는 이 이름을 말한다
