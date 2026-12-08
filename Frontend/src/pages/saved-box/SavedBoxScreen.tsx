@@ -26,7 +26,6 @@ import {
   Easing,
   Keyboard,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -49,7 +48,6 @@ import {
 } from '../../analytics/savedPlaceEvents';
 import { setLibraryPersonProperties } from '../../analytics/personProperties';
 import {
-  bottomNavigationBarContainerStyle,
   getBottomNavigationBarOffset,
 } from '../../components/BottomNavigationBar';
 import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
@@ -82,6 +80,9 @@ import {
   SavedPlacesViewToggle,
 } from './components/SavedPlacesViewToggle';
 import { PostGrid } from './components/PostGrid';
+import { EditActionBar } from './components/EditActionBar';
+import { GridStatusText } from './components/GridStatusText';
+import { ErrorBanner } from './components/ErrorBanner';
 import {
   INITIAL_BAR_REVEAL,
   INITIAL_BAR_SCROLL_STATE,
@@ -1739,6 +1740,19 @@ export function SavedBoxScreen({
     />
   );
 
+  // 편집 중인 탭의 선택 상태와 동작입니다. 장소·게시물 편집 상태를 한 벌로 합치는 일은 5단계에서 합니다.
+  const editAction = isEditingPosts ? {
+    kind: 'posts' as const,
+    selectedCount: selectedPostIds.size,
+    onCancel: handlePressEditPosts,
+    onDelete: confirmDeleteSelectedPosts,
+  } : {
+    kind: 'places' as const,
+    selectedCount: selectedPlaceIds.size,
+    onCancel: handlePressEdit,
+    onDelete: confirmDeleteSelectedPlaces,
+  };
+
   const renderListContent = () => (
     <View style={styles.container}>
       {/* 배너가 있을 때는 헤더가 사라지면 배너 위가 비므로 고정합니다. */}
@@ -1761,58 +1775,37 @@ export function SavedBoxScreen({
         </View>
       )}
       {error && hasSavedPlaces ? (
-        <View
-          style={[
-            styles.errorBanner,
-            hasSavedPlaces && styles.bannerBelowHeader,
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            variant="body2"
-            color={colors.status.danger}
-            style={styles.errorText}>
-            {error.message}
-          </Text>
-          {error.retryable ? (
-            <Pressable
-              onPress={() => {
-                analytics.button('retry_load_banner');
-                loadSavedPlaces();
-              }}>
-              <Text variant="label" color={colors.primary[600]}>
-                재시도
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <ErrorBanner
+          message={error.message}
+          numberOfLines={1}
+          onRetry={
+            error.retryable
+              ? () => {
+                  analytics.button('retry_load_banner');
+                  loadSavedPlaces();
+                }
+              : undefined
+          }
+          style={hasSavedPlaces && styles.bannerBelowHeader}
+        />
       ) : null}
       {deleteError ? (
-        <View
-          style={[
-            styles.deleteErrorBanner,
-            hasSavedPlaces && !(error && hasSavedPlaces) && styles.bannerBelowHeader,
-          ]}
-        >
-          <Text
-            numberOfLines={2}
-            variant="body2"
-            color={colors.status.danger}
-            style={styles.deleteErrorText}>
-            {deleteError.message}
-          </Text>
-          {deleteError.retryable ? (
-            <Pressable
-              onPress={() => {
-                analytics.button('retry_delete');
-                handleDeleteSelectedPlaces();
-              }}>
-              <Text variant="label" color={colors.primary[600]}>
-                재시도
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <ErrorBanner
+          message={deleteError.message}
+          numberOfLines={2}
+          onRetry={
+            deleteError.retryable
+              ? () => {
+                  analytics.button('retry_delete');
+                  // 게시물 삭제가 실패해도 장소 삭제를 부르는 버그가 있다. 별도 버그 PR에서 고친다(#758).
+                  handleDeleteSelectedPlaces();
+                }
+              : undefined
+          }
+          style={
+            hasSavedPlaces && !(error && hasSavedPlaces) && styles.bannerBelowHeader
+          }
+        />
       ) : null}
       {isLoading && !hasSavedPlaces ? (
         <SavedPlacesSkeleton />
@@ -1915,26 +1908,16 @@ export function SavedBoxScreen({
                   onTogglePlaceSelection={togglePlaceSelection}
                   selectedPlaceIds={selectedPlaceIds}
                 />
-                {isSearching && librarySearch.isLoadingPlaces ? (
-                  <Text
-                    variant="body2"
-                    color={colors.text.tertiary}
-                    style={styles.categoryEmptyText}>
-                    검색하고 있어요.
-                  </Text>
-                ) : isSearching && librarySearch.placeError ? (
-                  <Pressable
-                    onPress={() => {
+                {isSearching ? (
+                  <GridStatusText
+                    isLoading={librarySearch.isLoadingPlaces}
+                    loadingText="검색하고 있어요."
+                    error={librarySearch.placeError}
+                    onRetry={() => {
                       analytics.button('retry_search_places');
                       librarySearch.retryPlaces();
-                    }}>
-                    <Text
-                      variant="body2"
-                      color={colors.text.tertiary}
-                      style={styles.categoryEmptyText}>
-                      {librarySearch.placeError} 다시 시도하기
-                    </Text>
-                  </Pressable>
+                    }}
+                  />
                 ) : null}
               </>
             ) : (
@@ -1948,48 +1931,26 @@ export function SavedBoxScreen({
                   selectedReelIds={selectedPostIds}
                 />
                 {isSearching ? (
-                  librarySearch.isLoadingReels ? (
-                    <Text
-                      variant="body2"
-                      color={colors.text.tertiary}
-                      style={styles.categoryEmptyText}>
-                      검색하고 있어요.
-                    </Text>
-                  ) : librarySearch.reelError ? (
-                    <Pressable
-                      onPress={() => {
-                        analytics.button('retry_search_posts');
-                        librarySearch.retryReels();
-                      }}>
-                      <Text
-                        variant="body2"
-                        color={colors.text.tertiary}
-                        style={styles.categoryEmptyText}>
-                        {librarySearch.reelError} 다시 시도하기
-                      </Text>
-                    </Pressable>
-                  ) : null
-                ) : isLoadingPosts ? (
-                  <Text
-                    variant="body2"
-                    color={colors.text.tertiary}
-                    style={styles.categoryEmptyText}>
-                    게시물을 불러오고 있어요.
-                  </Text>
-                ) : postError ? (
-                  <Pressable
-                    onPress={() => {
+                  <GridStatusText
+                    isLoading={librarySearch.isLoadingReels}
+                    loadingText="검색하고 있어요."
+                    error={librarySearch.reelError}
+                    onRetry={() => {
+                      analytics.button('retry_search_posts');
+                      librarySearch.retryReels();
+                    }}
+                  />
+                ) : (
+                  <GridStatusText
+                    isLoading={isLoadingPosts}
+                    loadingText="게시물을 불러오고 있어요."
+                    error={postError}
+                    onRetry={() => {
                       analytics.button('retry_load_posts');
                       loadPostPage(postCursor ?? undefined);
-                    }}>
-                    <Text
-                      variant="body2"
-                      color={colors.text.tertiary}
-                      style={styles.categoryEmptyText}>
-                      {postError} 다시 시도하기
-                    </Text>
-                  </Pressable>
-                ) : null}
+                    }}
+                  />
+                )}
               </>
             )}
           </ScrollView>
@@ -2032,51 +1993,11 @@ export function SavedBoxScreen({
         />
       )}
       {isEditing || isEditingPosts ? (
-        <Pressable
-          // 몇 개를 고른 상태인지 버튼 이름에서 바로 알 수 있게 개수를 넣습니다.
-          accessibilityLabel={
-            isEditingPosts
-              ? selectedPostIds.size > 0
-                ? `선택한 게시물 ${selectedPostIds.size}개 삭제하기`
-                : '게시물 편집 취소'
-              : selectedPlaceIds.size > 0
-                ? `선택한 장소 ${selectedPlaceIds.size}개 북마크 해제하기`
-                : '보관함 편집 취소'
-          }
-          accessibilityRole="button"
-          accessibilityState={{ busy: isDeleting, disabled: isDeleting }}
-          disabled={isDeleting}
-          onPress={isEditingPosts
-            ? selectedPostIds.size === 0 ? handlePressEditPosts : confirmDeleteSelectedPosts
-            : selectedPlaceIds.size === 0 ? handlePressEdit : confirmDeleteSelectedPlaces}
-          style={({ pressed }) => [
-            bottomNavigationBarContainerStyle,
-            styles.deleteAction,
-            { bottom: bottomActionOffset },
-            isDeleting && styles.deleteActionDisabled,
-            pressed && styles.deleteActionPressed,
-          ]}
-        >
-          <View
-            key="saved-places-delete-action-content"
-            style={styles.deleteActionContent}
-          >
-            <Text variant="body1Strong">
-              {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0
-                ? isEditingPosts
-                  ? isDeleting ? '삭제 중...' : '삭제하기'
-                  : isDeleting ? '해제 중...' : '북마크 해제'
-                : '취소'}
-            </Text>
-            {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0 ? (
-              <View style={styles.deleteCountBadge}>
-                <Text variant="caption2">
-                  {isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
+        <EditActionBar
+          {...editAction}
+          isDeleting={isDeleting}
+          bottomOffset={bottomActionOffset}
+        />
       ) : null}
       {isSearchOpen ? (
         <View style={styles.searchPanelOverlay}>
@@ -2108,45 +2029,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,
-  },
-  deleteAction: {
-    backgroundColor: colors.primary[300],
-    justifyContent: 'center',
-  },
-  deleteActionPressed: {
-    opacity: 0.82,
-  },
-  deleteActionDisabled: {
-    opacity: 0.5,
-  },
-  deleteActionContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  deleteCountBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bg.screen,
-  },
-  deleteErrorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: colors.bg.highlight,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  deleteErrorText: {
-    flex: 1,
-  },
-  categoryEmptyText: {
-    textAlign: 'center',
-    marginTop: 80,
   },
   // 검색 헤더(좌우 24)를 시안의 좌우 여백(20)에 맞춥니다.
   header: {
@@ -2195,14 +2077,4 @@ const styles = StyleSheet.create({
   categoryChips: {
     marginHorizontal: -(24 - LIBRARY_GUTTER),
   },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: colors.bg.highlight,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  errorText: { flex: 1 },
 });
