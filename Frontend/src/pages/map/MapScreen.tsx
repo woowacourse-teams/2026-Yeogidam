@@ -31,9 +31,9 @@ import { FolderDetailHeader } from './components/FolderDetailHeader';
 import { FolderList } from './components/FolderList';
 import { FolderNameDialog } from './components/FolderNameDialog';
 import {
-  FolderSegmentHeader,
-  type SheetMode,
-} from './components/FolderSegmentHeader';
+  BottomSheetViewToggle,
+  type BottomSheetView,
+} from './components/BottomSheetViewToggle';
 import { PlaceFolderAssignPicker } from './components/PlaceFolderAssignPicker';
 import {
   MAX_FOLDER_COUNT,
@@ -185,7 +185,7 @@ export function MapScreen({
   // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  const [sheetMode, setSheetMode] = useState<SheetMode>('places');
+  const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
   const [folderDialog, setFolderDialog] = useState<
     { kind: 'create' } | { kind: 'rename'; folderId: string } | null
@@ -384,7 +384,7 @@ export function MapScreen({
     [folders, openedFolderId],
   );
   const isFolderListVisible =
-    !isGuest && sheetMode === 'folders' && !openedFolder;
+    !isGuest && sheetView === 'folders' && !openedFolder;
   const folderScopedPlaces = useMemo(() => {
     if (openedFolder) {
       return allPlacesWithCoordinates.filter(place =>
@@ -576,9 +576,9 @@ export function MapScreen({
     focusMapOnPlaces([place]);
   };
 
-  const handleChangeSheetMode = (mode: SheetMode) => {
-    analytics.selection('sheet_mode', mode);
-    setSheetMode(mode);
+  const handleChangeSheetView = (view: BottomSheetView) => {
+    analytics.selection('sheet_mode', view);
+    setSheetView(view);
     setOpenedFolderId(null);
     setSelectedCategory(ALL_CATEGORY);
     setSearchMatches(null);
@@ -1047,10 +1047,10 @@ export function MapScreen({
     );
   };
 
-  const folderSegmentHeader = (
-    <FolderSegmentHeader
-      mode={sheetMode}
-      onChangeMode={handleChangeSheetMode}
+  const sheetViewToggle = (
+    <BottomSheetViewToggle
+      view={sheetView}
+      onChangeView={handleChangeSheetView}
     />
   );
   const folderList = (
@@ -1096,7 +1096,7 @@ export function MapScreen({
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
           places={resultPlaces}
           // 폴더 안에서 뒤로 스와이프하면 뒤에 돌아갈 폴더 목록이 보여야 한다.
-          backFolderHeader={openedFolder ? folderSegmentHeader : undefined}
+          backFolderHeader={openedFolder ? sheetViewToggle : undefined}
           backFolderContent={openedFolder ? folderList : undefined}
           folderHeader={
             isGuest ? undefined : openedFolder ? (
@@ -1107,7 +1107,7 @@ export function MapScreen({
                 onMore={() => showFolderActions(openedFolder.id)}
               />
             ) : (
-              folderSegmentHeader
+              sheetViewToggle
             )
           }
           folderContent={

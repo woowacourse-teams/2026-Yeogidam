@@ -1,25 +1,25 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export type SheetMode = 'places' | 'folders';
+export type BottomSheetView = 'places' | 'folders';
 
-export function FolderSegmentHeader({
-  mode,
-  onChangeMode,
+export function BottomSheetViewToggle({
+  view,
+  onChangeView,
 }: {
-  mode: SheetMode;
-  onChangeMode: (mode: SheetMode) => void;
+  view: BottomSheetView;
+  onChangeView: (view: BottomSheetView) => void;
 }) {
   return (
     <View style={styles.segment}>
       {(['places', 'folders'] as const).map(item => {
-        const selected = item === mode;
+        const selected = item === view;
         return (
           <Pressable
             key={item}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            onPress={() => onChangeMode(item)}
+            onPress={() => onChangeView(item)}
             style={[styles.segmentItem, selected && styles.segmentItemSelected]}
           >
             <Text
