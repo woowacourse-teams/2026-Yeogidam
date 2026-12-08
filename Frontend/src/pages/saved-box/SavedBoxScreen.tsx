@@ -62,7 +62,10 @@ import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
 import { PlaceGrid } from './components/PlaceGrid';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
-import { SavedPlacesLinkDialog } from './components/SavedPlacesLinkDialog';
+import {
+  LinkDialogSection,
+  type SaveLinkResult,
+} from './components/LinkDialogSection';
 import {
   SavedPlacesEmptyResult,
   type SavedPlacesEmptyResultVariant,
@@ -218,6 +221,7 @@ export function SavedBoxScreen({
   const initialScrollOffsetRef = useRef(initialScrollOffset);
   const hasRestoredInitialScrollRef = useRef(false);
   const { bottom: bottomInset } = useSafeAreaInsets();
+  // 링크 입력창 열림. 최근 공유 줄(+ 버튼)이 열고 LinkDialogSection이 닫습니다. // 기준 2
   const [isDialogVisible, setIsDialogVisible] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [libraryView, setLibraryView] = useState<SavedLibraryView>('posts');
@@ -259,7 +263,6 @@ export function SavedBoxScreen({
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isRecentSearchesHydrated, setIsRecentSearchesHydrated] =
     useState(false);
-  const [linkValue, setLinkValue] = useState('');
   const [places, setPlaces] = useState<Place[]>(
     providedPlaces ?? cachedSavedPlaces ?? startupCache?.places ?? [],
   );
@@ -286,8 +289,6 @@ export function SavedBoxScreen({
     return () => cancelAnimationFrame(frame);
   }, [startupCache]);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [linkError, setLinkError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<SavedPlacesApiError | null>(
     null,
@@ -334,12 +335,6 @@ export function SavedBoxScreen({
     reelId: string;
     requestId: number;
   } | null>(null);
-  const pendingRecentShareFocusIdRef = useRef<string | null>(null);
-  const handleLinkDialogDismiss = useCallback(() => {
-    const reelId = pendingRecentShareFocusIdRef.current;
-    pendingRecentShareFocusIdRef.current = null;
-    if (reelId) setRecentShareFocusRequest({reelId, requestId: Date.now()});
-  }, []);
   const shareAnnounceTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const timers = shareAnnounceTimersRef.current;
@@ -818,28 +813,19 @@ export function SavedBoxScreen({
     }
     analytics.button('add_link');
     analytics.modal('link_dialog');
-    setLinkError(null);
     setIsDialogVisible(true);
   };
 
-  const closeDialog = () => {
-    if (isSubmitting) {
-      return;
-    }
-    analytics.button('link_dialog_close');
-    setIsDialogVisible(false);
-    setLinkValue('');
-    setLinkError(null);
-  };
+  const hideDialog = useCallback(() => setIsDialogVisible(false), []);
 
-  const handleSaveLink = async () => {
-    if (isSubmitting) {
-      return;
-    }
+  const focusRecentShare = useCallback((reelId: string) => {
+    setRecentShareFocusRequest({reelId, requestId: Date.now()});
+  }, []);
 
-    analytics.button('link_dialog_submit');
+  // 진행 카드와 공유 상태만 바꾸고, 입력창을 닫거나 오류를 보여 주는 일은 LinkDialogSection이 결과를 보고 합니다.
+  const saveLink = async (value: string): Promise<SaveLinkResult> => {
     const normalizedUrl =
-      normalizeInstagramContentUrl(linkValue) ?? linkValue.trim();
+      normalizeInstagramContentUrl(value) ?? value.trim();
     saveRequestIdRef.current = uuidv4();
     const clientRequestId = saveRequestIdRef.current;
     const initialReel: ReelProcessingStatus = {
@@ -859,11 +845,9 @@ export function SavedBoxScreen({
       source: 'url_input',
       reel: initialReel,
     });
-    setIsSubmitting(true);
-    setLinkError(null);
     try {
       const response = await saveContent(
-        linkValue,
+        value,
         'url_input',
         clientRequestId,
       );
@@ -894,19 +878,14 @@ export function SavedBoxScreen({
         // 입력창이 닫힌 뒤 포커스가 갈 곳이 없으므로 방금 추가한 공유로 옮깁니다.
         // 썸네일 label이 진행 상태를 읽어 주므로 따로 안내하지 않습니다.
         if (isFinished) announcedResultIdsRef.current.add(response.reelId);
-        if (Platform.OS === 'ios') {
-          // iOS는 입력창이 다 닫히기 전에 포커스를 옮기면 VoiceOver가 닫힌 뒤 위치를 다시 정해 덮어씁니다.
-          pendingRecentShareFocusIdRef.current = response.reelId;
-        } else {
-          setRecentShareFocusRequest({reelId: response.reelId, requestId: Date.now()});
-        }
-      } else if (isFinished) {
+        return {status: 'saved', focusReelId: response.reelId};
+      }
+      if (isFinished) {
         announceExtractionResult(response.reelId, status).catch(() => undefined);
       } else {
         announce(SHARE_ACCEPTED_MESSAGE);
       }
-      setIsDialogVisible(false);
-      setLinkValue('');
+      return {status: 'saved', focusReelId: null};
       // v2 대기함 흐름 복원 시:
       // if (response.saveMode === 'REVIEW_QUEUE') onOpenInbox?.();
     } catch (submitError) {
@@ -929,17 +908,11 @@ export function SavedBoxScreen({
         source: 'url_input',
         reel: failedReel,
       });
-      if (normalizedError.errorCode === 'AUTH401_001') {
-        setIsDialogVisible(false);
-        onRequireLogin?.();
-        return;
-      }
-
-      setLinkError(normalizedError.message);
-      // 입력창 아래 오류 문구는 포커스가 가지 않으면 읽히지 않아 따로 알립니다.
-      announce(normalizedError.message);
-    } finally {
-      setIsSubmitting(false);
+      return {
+        status: 'failed',
+        message: normalizedError.message,
+        requiresLogin: normalizedError.errorCode === 'AUTH401_001',
+      };
     }
   };
 
@@ -2120,18 +2093,12 @@ export function SavedBoxScreen({
   return (
     <View style={styles.container}>
       {renderListContent()}
-      <SavedPlacesLinkDialog
+      <LinkDialogSection
         visible={isDialogVisible}
-        value={linkValue}
-        onChangeValue={value => {
-          setLinkValue(value);
-          setLinkError(null);
-        }}
-        errorMessage={linkError}
-        onClose={closeDialog}
-        isSubmitting={isSubmitting}
-        onSubmit={handleSaveLink}
-        onDismiss={handleLinkDialogDismiss}
+        onHide={hideDialog}
+        onSaveLink={saveLink}
+        onFocusRecentShare={focusRecentShare}
+        onRequireLogin={onRequireLogin}
       />
     </View>
   );
