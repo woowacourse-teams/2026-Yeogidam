@@ -45,9 +45,6 @@ jest.mock('../src/lib/location-permission', () => ({
   checkLocationPermission: jest.fn(() => Promise.resolve(false)),
   ensureLocationPermission: jest.fn(() => Promise.resolve(false)),
 }));
-jest.mock('../src/pages/map/components/FolderMenuSheet', () => ({
-  FolderMenuSheet: () => null,
-}));
 jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
   FolderDetailHeader: () => null,
 }));

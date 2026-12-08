@@ -77,7 +77,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 ```
 
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
-목표: 폴더 컴포넌트 9개(파일마다 하나, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenuSection`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로, `folderAssignPlace`는 시트로) · 네이티브 지도 JSX 0(`MapView`로)
+목표: 폴더 컴포넌트 8개(파일마다 하나, `FolderMenuSheet`는 `FolderMenuSection`에 합침, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenuSection`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로, `folderAssignPlace`는 시트로) · 네이티브 지도 JSX 0(`MapView`로)
 
 ## 기준 2 후보 (12/11에 볼 것)
 
@@ -97,7 +97,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
   - `FolderNameDialog`: 이름이 애매하다. 이름과 색을 함께 받고(메뉴도 "이름·색상 변경") 새 폴더 만들기와 수정에 같이 쓰는데 이름에는 "이름"만 있다. 12/08에 후보(`FolderNameColorDialog`, `FolderFormDialog`, `FolderSettingsDialog`, `FolderCustomizeDialog`, `FolderInfoDialog` 등)를 봤지만 마음에 드는 게 없어 그대로 둔다. `FolderEditDialog`는 폴더에 장소를 넣고 빼는 것으로 읽혀서 뺐다
 - **`FolderNameDialog` props `title`·`confirmLabel` → `mode` 하나로**: 두 값이 늘 함께 움직인다("새 폴더/만들기", "폴더 수정/변경"). 여는 쪽 두 곳(MapScreen, `FolderSelectSection`)이 같은 글자 쌍을 따로 고른다. `mode: 'create' | 'rename'`을 받아 다이얼로그 안에서 글자를 고르게 할지 본다. 글자가 다이얼로그 안에 고정되는 점도 함께 따진다
 - **공통 입력칸(input)이 있으면 좋겠다**: `TextInput`을 쓰는 곳마다 입력칸 모양을 따로 그린다(`FolderNameDialog`, 보관함 `SavedPlacesLinkDialog`, 로그인 `AuthTextField`, 마이페이지 `ProfileEditScreen`·`AccountDeletionScreen`, `SearchBar`). `FolderNameDialog`는 회색 바탕, `SavedPlacesLinkDialog`는 흰 바탕 + 테두리처럼 모양도 다르다. 공통 입력칸 컴포넌트를 둘지 본다
-- **`FolderMenuSheet`와 장소 상세 `PlaceDetailActionSheet` 이름·모양 맞추기**: 같은 역할(⋯·길게 누르기로 여는 행동 시트)인데 이름 방식이 다르고(Menu / Action), 장소 상세 쪽만 #757에서 디자인 토큰을 적용했다. 행동 버튼(아이콘 + 글자)도 비슷해 공통 액션 시트 후보로 본다
+- **폴더 메뉴 시트(지금 `FolderMenuSection` 안, 옛 `FolderMenuSheet`)와 장소 상세 `PlaceDetailActionSheet` 이름·모양 맞추기**: 같은 역할(⋯·길게 누르기로 여는 행동 시트)인데 이름 방식이 다르고(Menu / Action), 장소 상세 쪽만 #757에서 디자인 토큰을 적용했다. 행동 버튼(아이콘 + 글자)도 비슷해 공통 액션 시트 후보로 본다
 
 ## 결정 기록
 - 2026-12-08 · 작업 순서를 #766 → #765 → #764로 한다 · 바깥 끝의 작은 표시 컴포넌트부터 떼야 큰 `MapScreen`을 고칠 때 정리된 조각을 쓸 수 있다. 보관함도 작은 표시 컴포넌트부터 나눴다
@@ -124,3 +124,4 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-08 · `FolderMenuSection`은 폴더 이름·색과 수정·삭제 함수를 `usePlaceFolders()`로 직접 읽고, `MapScreen`에게서는 메뉴를 열 폴더(`folder`, 개수 포함)·`onClose`·`onDeleted`만 받는다. 만들기 창과 저장 중 막기(`isSubmittingFolderRef`)는 만들기 쪽 것만 3단계까지 `MapScreen`에 남는다(`folderDialog` → `isCreateFolderDialogOpen`) · 공유 저장소를 읽는 것이라 새 store가 아니고, 화면에 붙을 때 다시 받기(`refreshFolders`)는 같은 순간의 `MapScreen` 요청과 합쳐져 서버 요청이 늘지 않는다. 함수를 props로 넘기면 `MapScreen`이 아래로 지나가기만 하는 props가 된다. 메뉴 열기·닫기, 수정 성공·실패, 만들기, 삭제 취소·성공·실패, 열린 폴더 삭제 시 닫힘까지 분석 이벤트·요청·화면 출력이 바꾸기 전과 같음을 확인했다
 - 2026-12-08 · `FolderMenu` → `FolderMenuSection` · 수정 창·삭제 확인을 열고 요청까지 하는 상태(`renamingFolderId`, 저장 중 막기)가 있어 기준 1의 Section이고, Section 파일 이름 규칙(`{이름}Section.tsx`)과 다른 폴더 Section(`FolderListSection`·`FolderDetailSection`·`FolderSelectSection`)에 맞춘다. 상태 없는 시트 모양 `FolderMenuSheet`는 표시 그대로. 위 계획 기록의 `FolderMenu`는 이 이름을 말한다
 - 2026-12-09 · `FolderList`를 `FolderListSection`으로 바꾸고 새 폴더 만들기(창·개수 제한 알림·두 번 저장 막기)와 길게 눌러 여는 폴더 메뉴(`FolderMenuSection`)를 안으로 옮긴다. `MapScreen`에게서는 `placeCountByFolderId`·`onOpenFolder`만 받는다. 아래 여백 상수와 `FolderListItem` 타입도 이 파일로 옮긴다. 폴더 상세 ⋯ 메뉴용 `folderActionId`·`FolderMenuSection`·`folderListItems`는 4단계·#765까지 `MapScreen`에 남는다 · 폴더 목록은 폴더 탭을 열 때·폴더를 열고 닫을 때마다 새로 붙어서, 그대로 `usePlaceFolders()`를 부르면 붙을 때마다 서버에서 폴더 목록을 다시 받는다(지금은 지도 화면을 처음 열 때 한 번). 그래서 훅에 `{ refresh: false }`(받아 둔 목록만 읽기)를 더해 두 Section이 쓰고, 서버 요청은 지금과 같게 둔다. `MapScreen`이 이름·색을 넘기는 방법은 계획("이름·색은 Section이 직접")과 달라 고르지 않았다. 목록·개수(좌표 없는 장소 빼기)·만들기 성공·실패·두 번 누르기·개수 제한·메뉴 수정·삭제·폴더 열기까지 분석 이벤트·요청·화면 출력이 바꾸기 전과 같고, `refresh: false`로는 요청이 가지 않음을 확인했다
+- 2026-12-09 · `FolderMenuSheet`를 `FolderMenuSection`에 합친다. 시트 모양을 Section이 직접 그리고 `FolderMenuSheet.tsx`는 지운다. 분석 이벤트 이름과 화면 이름(`folder_action_sheet`·`action_sheet_edit`·`action_sheet_delete`는 `folder_panel`)은 그대로 · 3단계에서 `FolderList`를 따로 두지 않고 `FolderListSection`에 합친 것(같은 영역을 두 겹으로 두지 않음)과 같은 기준이고, `FolderSelectSection`도 자기 시트를 직접 그린다. 시트를 쓰는 곳이 이 Section 하나뿐이라 따로 둬서 얻는 것이 없다. 장소 상세 행동 시트와 모양을 맞추는 일(기준 3)은 그때 틀만 떼면 된다. 열기·수정·삭제·바깥 누르기·뒤로가기의 화면 트리와 분석 이벤트가 바꾸기 전과 같음을 확인했다
