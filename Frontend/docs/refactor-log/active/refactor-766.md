@@ -36,11 +36,29 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 브랜치는 보관함처럼 한 단계로 간다. 하위 이슈마다 최신 `refactor/#756`에서 따고 PR도 `refactor/#756`으로 올린다. `refactor/#768` 브랜치는 만들지 않는다.
 
+**목표 구조** (OpenPencil `design_system` 문서): `MapScreen` = 지도(`MapView`) · 검색창 · 카테고리 · 바텀시트. 바텀시트는 틀(손잡이·높이·끌기)은 그대로 두고, 안의 페이지(토글 포함)가 탭·열린 폴더·고른 장소에 따라 통째로 바뀐다.
+- A 장소 탭: 토글 + 장소 목록
+- B 폴더 탭: 토글 + `FolderListSection`
+- C 폴더 열림: `FolderDetailSection`(머리 + 시트가 넣어 준 장소 목록 + 빈 폴더 안내)
+- D 장소 상세: `PlaceDetailContent`, 폴더 버튼 → `FolderSelectSection`
+- 그림: 「지도 · 애프터 — 시트 안을 토글로 나누는 구조」, 화면별 비포/애프터는 「지도 · 폴더 화면 비포/애프터」
+- 지킬 제약: ① 뒤로 스와이프 미리보기 때문에 시트가 페이지마다 지도·검색창을 그리는 render 함수 구조는 유지한다 ② 장소 목록의 끌기·스크롤 처리는 시트에 두고, 시트가 다 만든 목록을 페이지 Section에 `children`으로 넣어 준다
+
 - [ ] 0. 기준값 잡기 (이 파일)
-- [x] 1. #766 폴더 패널 분리: `PlaceFolderPanel.tsx`의 6개 컴포넌트를 파일 하나에 하나씩 옮기고, 안 쓰는 `PlaceMarker.tsx`를 지운다. 로직은 그대로
-- [ ] 2. #765 장소 결과 시트 정리: `FolderSelectSection`과 `folderAssignPlace`를 시트로 옮긴다(여는 컴포넌트가 갖는다). 안 쓰는 props 2개를 지운다. props 43 → 39
-- [ ] 3. #764 지도 화면 분리: `renderMap` 본문 → 표시 컴포넌트 `MapView`, `renderMapPage` 본문 → `MapOverlay`. render 함수 구조는 뒤로 스와이프 미리보기 때문에 유지. 화면에 남는 공유 상태에 `// 기준 2` 주석
-- 단계마다: `npm test -- map PlaceInfo placeDetailData usePlaceBookmark folder savedPlaceFolderIds` + `1-지도.md` 8절 수동 확인. 3단계는 `mapPageSwipe`와 실기기 뒤로 스와이프를 꼭 본다
+- **#766 폴더** — 폴더 Section을 만들어 지금 있는 시트 칸에 넣는다. 시트는 건드리지 않는다
+  - [x] 1. 파일 나누기: `PlaceFolderPanel.tsx`의 6개 컴포넌트를 파일 하나에 하나씩 옮기고, 안 쓰는 `PlaceMarker.tsx`를 지운다. 이름 바꾸기(`BottomSheetViewToggle`, `FolderSelectSection`, `FolderMenuSheet`)와 한 줄 떼기(`FolderListRow`, `FolderSelectRow`)
+  - [ ] 2. `FolderMenu`(Section, 새로): 폴더 메뉴 시트·이름 수정 다이얼로그·삭제 확인과 수정·삭제 처리를 `MapScreen`에서 옮긴다. 받는 것 `folder`·`onClose`·`onDeleted`. 저장 중 막기(`isSubmittingFolderRef`)도 함께 옮긴다
+  - [ ] 3. `FolderList` → `FolderListSection`: 새 폴더 만들기(다이얼로그·개수 제한 알림·만들기)와 길게 눌러 `FolderMenu` 열기를 Section 안으로. 받는 것은 `placeCountByFolderId`(폴더별 개수, 좌표 있는 장소로 셈)와 `onOpenFolder`. 이름·색은 `usePlaceFolders`에서 직접, 아래 여백 상수는 Section 안으로
+  - [ ] 4. `FolderDetailSection`(새로): `FolderDetailHeader`를 감싸고 ⋯로 `FolderMenu`를 연다. 받는 것은 열린 폴더(이름·색·개수)와 `onDeleted`(열린 폴더가 지워지면 `MapScreen`이 닫음). 지금 시트 칸 `folderHeader`에 들어간다
+  - 끝나면 `MapScreen`에서 `folderDialog`·`folderActionId`·`isSubmittingFolderRef`·`handleCreateFolder`·`handleSubmitFolderName`·`confirmDeleteFolder`·`showFolderActions`와 폴더 다이얼로그·메뉴 그리기가 빠진다. 지도의 폴더 선택 시트가 쓰는 `folderListItems`는 #765까지 남긴다(`// #765에서 빠짐`)
+- **#765 시트** — 시트를 "틀 + 페이지 A/B/C/D"로 다시 짠다
+  - [ ] 5. 폴더 칸 5개(`folderHeader`·`folderContent`·`backFolderHeader`·`backFolderContent`·`emptyContent`) 대신 탭·열린 폴더를 받아 시트가 페이지를 고른다. 장소 목록은 시트가 만들어 A(토글 아래)·C(`FolderDetailSection` 안)에 `children`으로 넣는다
+  - [ ] 6. 빈 폴더 안내를 `MapScreen`에서 `FolderDetailSection`으로 옮긴다. 폴더 목록 아래 여백을 장소 목록처럼 시트가 정하게 맞출지 본다
+  - [ ] 7. `FolderSelectSection`과 `folderAssignPlace`를 시트로 옮긴다(여는 버튼이 시트 장소 상세에 있다). 폴더 선택 시트의 폴더 목록을 누가 만들지 장소 상세(`savedPlaceIds`로 셈)와 함께 정하고, `MapScreen`의 `folderListItems`를 없앤다
+  - [ ] 8. 아무도 넘기지 않는 props(`openPlaceId`, `onVisibleHeightChange`)를 지운다
+- **#764 화면**
+  - [ ] 9. `renderMap` 본문 → 표시 컴포넌트 `MapView`, `renderMapPage` 본문(검색창·카테고리 등) → `MapOverlay`. render 함수 구조는 유지. 화면에 남는 공유 상태(탭·열린 폴더·검색·카테고리·저장 장소·카메라)에 `// 기준 2` 주석
+- 단계마다: 바꾸기 전·후 출력을 비교하는 임시 테스트 + `npm test -- map PlaceInfo placeDetailData usePlaceBookmark folder savedPlaceFolderIds` + `1-지도.md` 8절 수동 확인 + OpenPencil 그림 반영. 분석 이벤트 이름·화면 이름(`map`)은 그대로 옮긴다. 뒤로 스와이프 미리보기로 페이지가 한 번 더 그려지는 단계(3·5·9)는 `mapPageSwipe`·렌더 수 테스트와 실기기 뒤로 스와이프·시트 끌기를 꼭 본다
 
 ## 비교 기준
 - 기준 커밋: `7a20c43f` (`refactor/#756`, 지도 비포/애프터 문서까지)
@@ -59,13 +77,14 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 ```
 
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
-목표: 폴더 컴포넌트 6개(6파일) · 시트 props 39 · MapScreen 상태 29(`folderAssignPlace`가 시트로) · 네이티브 지도 JSX 0(`MapView`로)
+목표: 폴더 컴포넌트 9개(파일마다 하나, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenu`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로, `folderAssignPlace`는 시트로) · 네이티브 지도 JSX 0(`MapView`로)
 
 ## 기준 2 후보 (12/11에 볼 것)
 
 지도 작업 중 찾았지만 동작이 바뀌어 지금은 고치지 않는 상태 후보. 기준 2에서 이 목록부터 본다.
 
 - **`FolderNameDialog` 저장 중 막기가 여는 쪽마다 다르다**: 다이얼로그는 "만들기"를 누를 때마다 `onSubmit`을 그대로 부르고, 저장 중인지는 모른다. MapScreen의 `handleSubmitFolderName`은 `isSubmittingFolderRef`로 두 번째 누름을 막지만, `FolderSelectSection`가 넘기는 `onSubmit`에는 이 검사가 없어 빠르게 두 번 누르면 만들기 요청이 두 번 나가 이름 중복(409) 안내가 뜰 수 있다(코드로만 확인, 실기기 재현 안 함). 보관함 `SavedPlacesLinkDialog`처럼 `isSubmitting`을 받아 저장 중에는 버튼을 끄는 식으로 다이얼로그가 막게 할지 본다
+- **저장 장소를 여러 곳이 각자 불러온다**: `getSavedPlaces()`를 지도(`MapScreen`), 보관함(`saved-box`), 장소 상세 북마크(`usePlaceBookmark`), 폴더 저장소(`usePlaceFolders`), 미리 불러오기(`savedPlacesPrefetch`) 다섯 곳이 따로 부른다. 지도에서는 `MapScreen`이 자기 상태(`savedPlaces`)로만 갖고 있어, 폴더 목록 Section이 개수를 세려면 `MapScreen`에서 넘겨받아야 한다. 훅으로만 빼면 부르는 곳마다 데이터가 따로라 해결되지 않고, `usePlaceFolders`처럼 여러 곳이 같은 데이터를 보는 공유 저장소가 있어야 한다. 새 저장소이고(AGENTS: 소통 후 결정) 보관함과 같이 쓰는 코드라 포도와 정한다. #766에서는 `MapScreen`이 만든 폴더 목록(`folderListItems`, 좌표 있는 장소로 센 개수)을 폴더 목록 Section이 그대로 받는다. 같은 목록을 지도의 폴더 선택 시트도 받으므로, 누가 만들지는 그 시트가 장소 결과 시트로 옮겨가는 #765에서 장소 상세(`savedPlaceIds`로 개수를 셈)와 함께 정한다
 
 ## 기준 3 후보 (12/15에 볼 것)
 
@@ -98,3 +117,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-08 · `PlaceFolderAssignPicker`의 폴더 체크 한 줄을 표시 컴포넌트 `FolderCheckRow`로 뗀다. 머리(취소·폴더 선택·저장), 안내 문장, 새 폴더 만들기 줄은 한 번만 나오는 짧은 JSX라 두고, 시트의 상태(`selected`, `isCreating`)도 그대로 둔다 · 기준 1-4 "같은 모양이 반복된다"(폴더 수만큼). `FolderListRow`와 같은 이유·방식. props는 그릴 값(`name`·`color`·`count`·`checked`)과 `onPress`뿐. 이름은 화면에 보이는 대로 "체크하는 폴더 줄". 체크 상태·글자·색 점·스타일·누르기·저장 결과가 바꾸기 전과 같음을 확인했다. 스타일 복사로 lint 경고 29 → 32 (→ 아래 이름 결정으로 `FolderSelectRow`)
 - 2026-12-08 · `PlaceFolderAssignPicker`를 기준 1의 Section으로 보고 `FolderSelectSection`으로, 안의 한 줄 `FolderCheckRow`를 `FolderSelectRow`로 바꾼다. 위치(`pages/map/components/`)는 그대로 두고 옮길지는 기준 3 · 열리면 화면을 덮는 한 영역이고, 그 영역만 쓰는 상태(`selected`, `isCreating`)와 effect(열릴 때 체크 맞추기)가 있으며 그 안에서 `FolderNameDialog`도 연다. 처음엔 "자기 UI 상태"로 보고 표시 컴포넌트라 했지만 그 예외는 입력 중인 값 정도라 범위가 넓다. 이름은 시트 제목 "폴더 선택" 그대로이고, 한 줄은 `FolderList`/`FolderListRow`처럼 부모 이름 + `Row`. 위치를 옮길 때 import를 한 번 더 고치게 되지만 고칠 곳이 적어 지금 바꾼다. 출력이 바꾸기 전과 같음을 확인했다
 - 2026-12-08 · `FolderActionSheet` → `FolderMenuSheet`. 색 점 스타일 `assignDot` → `colorDot`. 역할은 표시 컴포넌트 그대로, 분석 이벤트 이름(`folder_action_sheet`, `action_sheet_edit` 등)은 그대로 · 상태가 없고 effect는 분석 이벤트뿐이라 Section이 아니다(열림 상태 `folderActionId`는 여는 곳이 FolderList·FolderDetailHeader 둘이라 MapScreen에 남는다). 이름은 ⋯ 메뉴·행동 메뉴로 누구나 읽히고, Edit처럼 장소를 넣고 빼는 것으로 읽힐 데가 없다. `PlaceDetailActionSheet`와 짝 맞추기는 기준 3. `assignDot`은 폴더 선택 시트에서 복사해 온 이름이라 이 파일에 맞게 바꿨다. 출력이 바꾸기 전과 같음을 확인했다
+- 2026-12-08 · 폴더 상세 머리 `FolderDetailHeader`를 감싸는 Section `FolderDetailSection`을 만든다. #766에서는 머리와 ⋯ 메뉴(`FolderMenu`)를 갖고 지금 시트 칸(`folderHeader`)에 들어가며, #765에서 시트가 장소 목록을 `children`으로 넣어 주고 빈 폴더 안내도 옮겨 폴더 상세 페이지 전체가 된다 · ⋯ 메뉴를 여는 상태는 수정·삭제처럼 데이터를 바꾸는 메뉴를 열어 입력 중 글자처럼 모양만 바꾸는 "자기 UI 상태"가 아니라 그 영역만 쓰는 상태로 본다. 장소 목록은 끌기·스크롤 처리가 시트에 묶여 있어 시트가 다 만든 목록을 건네주면 로직을 바꾸지 않고 Section에 넣을 수 있다. 이름은 결국 상세 페이지 전체를 맡게 되므로 `FolderDetailHeaderSection`·`OpenedFolderSection` 대신 `FolderDetailSection`
+- 2026-12-08 · 계획을 다시 짠다. #766은 파일 나누기에서 멈추지 않고 폴더 Section(`FolderMenu`, `FolderListSection`, `FolderDetailSection`)까지 만들어 `MapScreen`의 폴더 다이얼로그·메뉴 상태를 옮기고, #765는 시트를 "틀 + 페이지 A/B/C/D"로 다시 짠다. 이슈 나눔과 순서(#766 → #765 → #764)는 그대로 · 처음 계획(파일만 나누고 `MapScreen`은 그대로)으로는 `MapScreen`이 폴더 화면을 계속 그리고 상태도 계속 가져 기준 1의 목표("상태를 쓰는 곳 가까이")에 닿지 않는다. 목표 구조를 먼저 그리고 거꾸로 이슈별 일을 나눴다. #766의 Section은 지금 시트 칸에 그대로 끼워 #765 없이도 끝나고, #765는 넣는 자리만 바꾼다. 위의 (열린 질문) 폴더 관리 상태 위치는 이 결정으로 닫는다
+- 2026-12-08 · 폴더 목록 Section은 `MapScreen`에게서 폴더별 개수(`placeCountByFolderId`)만 받는다 · 개수는 좌표 있는 저장 장소로 세야 지금과 같은데(백엔드 좌표가 `null`일 수 있음) 저장 장소는 `MapScreen`만 갖는다. 장소 전체를 넘기면 개수 때문에 너무 많이 받고, 그릴 목록 전체를 넘기면 그리는 방식을 `MapScreen`이 안다. 저장 장소 공유 저장소가 생기면(기준 2 후보) 이 prop을 뺀다
+- 2026-12-08 · 바텀시트 공통 틀(`BottomSheet`)은 이번에 만들지 않는다 · 지금은 시트마다 틀을 따로 그리고, 같은 틀을 쓸 수 있는 곳이 폴더 메뉴·장소 상세 행동 시트뿐이다. 공통화는 기준 3 후보(`FolderMenuSheet` ↔ `PlaceDetailActionSheet`)에서 본다
