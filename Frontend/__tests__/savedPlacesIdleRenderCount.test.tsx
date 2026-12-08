@@ -10,7 +10,7 @@ import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(

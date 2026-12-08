@@ -13,7 +13,7 @@ import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlac
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {showAlert} from '../src/lib/app-alert';
 import {clearShareResult} from '../src/lib/share-intent';
 import {setSharedSaveState} from '../src/lib/reel-save-state';

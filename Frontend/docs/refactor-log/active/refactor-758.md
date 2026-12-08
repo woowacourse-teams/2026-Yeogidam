@@ -29,7 +29,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 비포/애프터에서 찾은 버그 2개(삭제 에러 재시도가 늘 장소 삭제를 부름, 폴링 effect가 안 쓰는 `error`에 의존) → 별도 PR
 
 ## 계획
-- [ ] 1. `index.tsx` → `SavedBoxScreen.tsx` 이름 변경 (import만 수정)
+- [x] 1. `index.tsx` → `SavedBoxScreen.tsx` 이름 변경 (import만 수정)
 - [ ] 2. 읽지 않는 `_` 상태 4개 삭제 (동작 그대로인지 확인)
 - [ ] 3. `RecentSharesSection` 분리: C 상태·effect 전부와 링크 입력 다이얼로그. Screen에는 `onCompleted`, `markDeletedFromLibrary`만 연다
 - [ ] 4. 표시 컴포넌트 분리: `LibraryBar`, `EditActionBar`, `GridStatusText`

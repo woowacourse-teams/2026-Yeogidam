@@ -7,7 +7,7 @@ import {getSharedSaveState, setSharedSaveState} from '../src/lib/reel-save-state
 import {HistoryScreen} from '../src/pages/history/HistoryScreen';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
