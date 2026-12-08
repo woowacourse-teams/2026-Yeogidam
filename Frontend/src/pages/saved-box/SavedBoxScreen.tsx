@@ -113,7 +113,6 @@ import type {
 } from '../../entities/content/types';
 import {
   normalizeReelError,
-  ReelApiError,
 } from '../../entities/content/errors';
 import {
   getSharedSaveState,
@@ -168,19 +167,6 @@ function isSameHistoryReels(current: HistoryReel[], next: HistoryReel[]) {
 // 상세페이지로 이동하면 이 화면이 언마운트되므로, 복귀 시 최신 요청을
 // 기다리는 동안 기존 목록을 바로 보여주기 위한 메모리 캐시입니다.
 let cachedSavedPlaces: Place[] | null = null;
-
-type ShareApiDiagnostics = {
-  source: SaveSource;
-  requestUrl: string;
-  saveStatus: ReelProcessingStatus['processing_status'];
-  reelId: string;
-  reused: boolean | null;
-  saveFailureReason: string | null;
-  statusQueryCount: number;
-  lastQueriedAt: Date | null;
-  queriedStatus: ReelProcessingStatus['processing_status'] | null;
-  queryFailureReason: string | null;
-};
 
 const EMPTY_GUEST_PLACES: Place[] = [];
 
@@ -309,7 +295,6 @@ export function SavedBoxScreen({
   const [processingReelId, setProcessingReelId] = useState<string | null>(null);
   const [processingReel, setProcessingReel] =
     useState<ReelProcessingStatus | null>(null);
-  const [showSaveSuccess, setShowSaveSuccess] = useState(false);
   const [completedRefreshIds, setCompletedRefreshIds] = useState<string[]>([]);
   const completedShareIdsRef = useRef<Set<string> | null>(null);
   const queueCompletedRefresh = useCallback((reelId: string) => {
@@ -317,12 +302,6 @@ export function SavedBoxScreen({
       current.includes(reelId) ? current : [...current, reelId],
     );
   }, []);
-  const [_statusQueryError, setStatusQueryError] =
-    useState<ReelApiError | null>(null);
-  const [_isSaveResponseFailure, setIsSaveResponseFailure] = useState(false);
-  const [_shareApiDiagnostics, setShareApiDiagnostics] =
-    useState<ShareApiDiagnostics | null>(null);
-  const [_lastRequestId, setLastRequestId] = useState<string | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   // 토글·카테고리 칩 바를 고정하기 위한 스크롤 위치와 바의 원래 y 위치입니다.
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -671,16 +650,6 @@ export function SavedBoxScreen({
       verificationKey: string,
     ) => {
       verificationInFlight.add(verificationKey);
-      setShareApiDiagnostics(current =>
-        current
-          ? {
-              ...current,
-              statusQueryCount: current.statusQueryCount + 1,
-              lastQueriedAt: new Date(),
-              queryFailureReason: null,
-            }
-          : current,
-      );
       try {
         // 토큰 갱신과 401 재시도는 Spring API 클라이언트가 처리합니다.
         let currentStatus: ReelProcessingStatus | null;
@@ -701,15 +670,6 @@ export function SavedBoxScreen({
               result: null,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queriedStatus: null,
-                  queryFailureReason: '조회 결과 없음',
-                }
-              : current,
-          );
           setSharedSaveState(null);
           await clearShareResult(state.shareResultId);
           return;
@@ -725,15 +685,6 @@ export function SavedBoxScreen({
             failureReason: currentStatus.failure_reason,
           });
         }
-        setShareApiDiagnostics(current =>
-          current
-            ? {
-                ...current,
-                queriedStatus: currentStatus.processing_status,
-                queryFailureReason: currentStatus.failure_reason,
-              }
-            : current,
-        );
         setSharedSaveState({
           ...state,
           status: currentStatus.processing_status,
@@ -749,14 +700,6 @@ export function SavedBoxScreen({
             message: normalized.message,
           });
         }
-        setShareApiDiagnostics(current =>
-          current
-            ? {
-                ...current,
-                queryFailureReason: normalized.errorCode ?? normalized.message,
-              }
-            : current,
-        );
         // 앱 진입 시 상태를 확인하지 못한 경우 추측으로 카드를 표시하지 않습니다.
       } finally {
         verificationInFlight.delete(verificationKey);
@@ -789,31 +732,12 @@ export function SavedBoxScreen({
       if (!state) {
         // 완료되어 소비했거나 새 공유 URL을 아직 찾지 못한 경우
         // 이전 요청의 진단 정보를 현재 요청처럼 남겨두지 않습니다.
-        setShareApiDiagnostics(null);
         setProcessingReelId(null);
         setProcessingReel(null);
-        setStatusQueryError(null);
         return;
       }
 
       const hasRealReelId = !state.reel.id.startsWith('share-');
-      setShareApiDiagnostics(current =>
-        current?.reelId === state.reel.id && current.requestUrl === state.url
-          ? current
-          : {
-              source:
-                state.source === 'instagram_share' ? 'url_input' : state.source,
-              requestUrl: state.url,
-              saveStatus: state.status,
-              reelId: state.reel.id,
-              reused: state.reused ?? null,
-              saveFailureReason: state.reel.failure_reason,
-              statusQueryCount: 0,
-              lastQueriedAt: null,
-              queriedStatus: null,
-              queryFailureReason: null,
-            },
-      );
       const isShareInProgress =
         state.status === 'PENDING' || state.status === 'PROCESSING';
       // 공유 시트에서 보낸 링크는 이 화면에서 시작한 동작이 아니라 포커스는 그대로 두고 읽어만 줍니다.
@@ -835,8 +759,6 @@ export function SavedBoxScreen({
         // reelId가 오기 전에는 상태 API를 호출하지 않고 응답 대기 카드만 표시합니다.
         setProcessingReelId(null);
         setProcessingReel(state.reel);
-        setStatusQueryError(null);
-        setIsSaveResponseFailure(false);
         announceShareProcessing();
         return;
       }
@@ -849,7 +771,6 @@ export function SavedBoxScreen({
       ) {
         setProcessingReelId(null);
         setProcessingReel(null);
-        setStatusQueryError(null);
         if (!verificationInFlight.has(verificationKey)) {
           verifySharedReelBeforeShowing(state, verificationKey).catch(
             () => undefined,
@@ -869,10 +790,6 @@ export function SavedBoxScreen({
         watchedReelIdsRef.current.add(state.reel.id);
         announceShareProcessing();
       }
-      setIsSaveResponseFailure(state.status === 'FAILED');
-      setShowSaveSuccess(
-        state.status === 'COMPLETED' && state.source === 'url_input',
-      );
       if (state.status === 'COMPLETED' && state.source === 'url_input') {
         queueCompletedRefresh(state.reel.id);
       }
@@ -936,9 +853,6 @@ export function SavedBoxScreen({
     // 새 링크 요청은 이전 릴스의 카드/폴링 상태를 이어받지 않습니다.
     setProcessingReelId(null);
     setProcessingReel(initialReel);
-    setStatusQueryError(null);
-    setIsSaveResponseFailure(false);
-    setShowSaveSuccess(false);
     setSharedSaveState({
       url: normalizedUrl,
       status: 'PROCESSING',
@@ -1001,7 +915,6 @@ export function SavedBoxScreen({
         source: 'url_input',
         failure_type: normalizedError.errorCode,
       });
-      setLastRequestId(normalizedError.requestId ?? null);
       const failedReel: ReelProcessingStatus = {
         id: `manual-failed-${Date.now()}`,
         processing_status: 'FAILED',
@@ -1016,7 +929,6 @@ export function SavedBoxScreen({
         source: 'url_input',
         reel: failedReel,
       });
-      setIsSaveResponseFailure(true);
       if (normalizedError.errorCode === 'AUTH401_001') {
         setIsDialogVisible(false);
         onRequireLogin?.();
@@ -1037,7 +949,6 @@ export function SavedBoxScreen({
     source: SaveSource,
   ) => {
     if (response.status === 'COMPLETED') {
-      setIsSaveResponseFailure(false);
       setProcessingReelId(null);
       setProcessingReel({
         id: response.reelId,
@@ -1046,13 +957,11 @@ export function SavedBoxScreen({
         instagram_thumbnail_url: null,
         created_at: new Date().toISOString(),
       });
-      setShowSaveSuccess(source === 'url_input');
       if (source === 'url_input') queueCompletedRefresh(response.reelId);
       return;
     }
 
     // REEL-01의 200 FAILED 결과는 reused 값과 관계없이 재시도 UI를 표시합니다.
-    setIsSaveResponseFailure(response.status === 'FAILED');
     setProcessingReelId(response.reelId);
     setProcessingReel({
       id: response.reelId,
@@ -1067,25 +976,6 @@ export function SavedBoxScreen({
     if (!processingReelId) {
       reelPollStartedAtRef.current = null;
       reelPollFailureCountRef.current = 0;
-
-      if (
-        processingReel?.processing_status === 'PENDING' &&
-        processingReel.id.startsWith('share-')
-      ) {
-        const createdAt = Date.parse(processingReel.created_at);
-        const elapsed = Number.isFinite(createdAt) ? Date.now() - createdAt : 0;
-        const timeoutId = setTimeout(() => {
-          setStatusQueryError(
-            new ReelApiError({
-              errorCode: 'CLIENT000_002',
-              message: '공유 저장 요청의 응답이 늦어지고 있어요.',
-              retryable: true,
-            }),
-          );
-          setIsSaveResponseFailure(true);
-        }, Math.max(0, 30_000 - elapsed));
-        return () => clearTimeout(timeoutId);
-      }
       return;
     }
 
@@ -1107,28 +997,11 @@ export function SavedBoxScreen({
         REEL_POLL_TIMEOUT_MS
       ) {
         if (isActive) {
-          const timeoutError = new ReelApiError({
-            errorCode: 'CLIENT000_002',
-            message: '처리 시간이 너무 오래 걸리고 있어요. 다시 시도해주세요.',
-            retryable: true,
-          });
-          setStatusQueryError(timeoutError);
-          setIsSaveResponseFailure(true);
           setProcessingReelId(null);
         }
         return;
       }
       try {
-        setShareApiDiagnostics(current =>
-          current
-            ? {
-                ...current,
-                statusQueryCount: current.statusQueryCount + 1,
-                lastQueriedAt: new Date(),
-                queryFailureReason: null,
-              }
-            : current,
-        );
         let nextStatus: ReelProcessingStatus | null;
         try {
           // 서버에 단건 상태 조회 API가 없어 공유 목록 첫 페이지에서 찾습니다.
@@ -1155,25 +1028,8 @@ export function SavedBoxScreen({
               result: null,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queriedStatus: null,
-                  queryFailureReason: '조회 결과 없음',
-                }
-              : current,
-          );
           reelPollFailureCountRef.current += 1;
           if (reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT) {
-            setStatusQueryError(
-              new ReelApiError({
-                errorCode: 'CLIENT000_003',
-                message: '처리 중인 릴스 상태를 확인하지 못했어요.',
-                retryable: true,
-              }),
-            );
-            setIsSaveResponseFailure(true);
             setProcessingReelId(null);
           }
           return;
@@ -1181,7 +1037,6 @@ export function SavedBoxScreen({
 
         if (isActive && nextStatus) {
           reelPollFailureCountRef.current = 0;
-          setStatusQueryError(null);
           setProcessingReel(nextStatus);
           if (__DEV__) {
             console.info('[InstagramShare][status-response]', {
@@ -1190,15 +1045,6 @@ export function SavedBoxScreen({
               failureReason: nextStatus.failure_reason,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queriedStatus: nextStatus.processing_status,
-                  queryFailureReason: nextStatus.failure_reason,
-                }
-              : current,
-          );
           const sharedState = getSharedSaveState();
           if (sharedState?.reel.id === nextStatus.id) {
             setSharedSaveState({
@@ -1218,7 +1064,6 @@ export function SavedBoxScreen({
           }
           if (nextStatus.processing_status === 'COMPLETED') {
             setProcessingReelId(null);
-            setShowSaveSuccess(sharedState?.source === 'url_input');
             if (sharedState?.source === 'url_input') {
               queueCompletedRefresh(nextStatus.id);
             }
@@ -1236,16 +1081,6 @@ export function SavedBoxScreen({
               attempt: reelPollFailureCountRef.current,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queryFailureReason:
-                    normalizedError.errorCode ?? normalizedError.message,
-                }
-              : current,
-          );
-          setStatusQueryError(normalizedError);
           if (normalizedError.errorCode === 'AUTH401_001') {
             setProcessingReelId(null);
             onRequireLogin?.();
@@ -1256,7 +1091,6 @@ export function SavedBoxScreen({
             reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT
           ) {
             setProcessingReelId(null);
-            setIsSaveResponseFailure(true);
           }
         }
       }
@@ -1411,12 +1245,6 @@ export function SavedBoxScreen({
       if (timeoutId) clearTimeout(timeoutId);
     };
   }, [completedRefreshIds, isGuest, isScreenActive, loadPostPage, loadSavedPlaces]);
-
-  useEffect(() => {
-    if (!showSaveSuccess) return;
-    const timeoutId = setTimeout(() => setShowSaveSuccess(false), 1800);
-    return () => clearTimeout(timeoutId);
-  }, [showSaveSuccess]);
 
   // 편집 모드에 들어가고 나올 때 스크린 리더로 알려 줍니다. 화면 모양만 바뀌어서 알 수 없었어요.
   const isAnyEditing = isEditing || isEditingPosts;

@@ -1,6 +1,6 @@
 ---
 branch: refactor/#758
-base: 544c3bda
+base: 7b91a29d
 started: 2026-12-08
 owner: goodsmell
 log:
@@ -30,7 +30,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ## 계획
 - [x] 1. `index.tsx` → `SavedBoxScreen.tsx` 이름 변경 (import만 수정)
-- [ ] 2. 읽지 않는 `_` 상태 4개 삭제 (동작 그대로인지 확인)
+- [x] 2. 읽지 않는 상태 5개 삭제: `_` 상태 4개와 `showSaveSuccess` (동작 그대로인지 확인)
 - [ ] 3. `RecentSharesSection` 분리: C 상태·effect 전부와 링크 입력 다이얼로그. Screen에는 `onCompleted`, `markDeletedFromLibrary`만 연다
 - [ ] 4. 표시 컴포넌트 분리: `LibraryBar`, `EditActionBar`, `GridStatusText`
 - [ ] 5. `LibrarySection` 분리: A·B·E 상태와 검색 결과. 편집 상태는 `{ isEditing, selectedIds }` 한 벌로
@@ -38,7 +38,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [ ] 7. 테스트·렌더 수 확인 후 PR (`refactor/#756`으로)
 
 ## 비교 기준
-- 기준 커밋: `544c3bda` (`origin/refactor/#756`, #761·#769 반영)
+- 기준 커밋: `7b91a29d`
 - 렌더 수 시나리오: 보관함 (`savedBoxRenderCount`, `savedPlacesIdleRenderCount`)
 - 실기기 기준값 (고치기 전에 잰 값): 구조 분리가 목표라 따로 재지 않는다. report가 측정을 권하면 그때 정한다.
 
@@ -58,3 +58,6 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 결정 기록
 - 2026-12-08 · 브랜치를 `origin/refactor/#756`에서 `refactor/#758`로 다시 만듦 · 사이클 PR은 통합 브랜치 #756으로 모으고, 예전 #758은 #761로 이미 머지됨
 - 2026-12-08 · 실기기 기준값은 재지 않음 · 목표가 성능이 아니라 구조 분리이고, 렌더 수는 테스트 시나리오로 비교 가능
+- 2026-12-08 · 렌더 수 테스트(`savedBoxRenderCount`)를 고치고 기준 커밋을 `544c3bda` → `7b91a29d`로 옮김 · #761에서 폴더·컴포넌트 이름과 검색창 구조가 바뀐 뒤 테스트가 옛 경로를 가리켜 기준 커밋에서 렌더 수를 잴 수 없었음. 1단계는 이름만 바꿔 렌더 수에 영향이 없음
+- 2026-12-08 · 안 읽는 상태와 함께 공유 응답 30초 대기 타이머도 지움 · 그 타이머가 하던 일이 안 읽는 setter 두 개 호출뿐이라 화면에 영향이 없음
+- 2026-12-08 · 2단계에서 `showSaveSuccess`까지 5개를 지움 · `showSaveSuccess`는 1.8초 뒤 자기 값을 false로 되돌리는 effect만 읽고 화면에 쓰이지 않음. `_`로 시작하지 않아 핵심 지표에는 잡히지 않음
