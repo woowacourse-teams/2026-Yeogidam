@@ -7,8 +7,6 @@ import {toSavedPlaceDisplayPlace} from '../../entities/place/api';
 import type {Place} from '../../entities/place/types';
 
 const SEARCH_ERROR_MESSAGE = '검색하지 못했어요.';
-/** 서버는 앞뒤 공백을 뺀 검색어가 100자를 넘으면 400(SEARCH400_001)으로 거절합니다. */
-export const SEARCH_QUERY_MAX_LENGTH = 100;
 
 function toErrorMessage(error: unknown) {
   return (error as {message?: string}).message ?? SEARCH_ERROR_MESSAGE;

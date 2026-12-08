@@ -5,11 +5,14 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
+import { clearShareResult } from '../../lib/share-intent';
+import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
+import { useIsGuest } from '../../lib/auth/session';
+
 import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
 } from '../../components/SearchBar';
-import { SwipeBackStack } from '../../components/navigation/SwipeBackStack';
 import React, {
   useCallback,
   useEffect,
@@ -21,6 +24,7 @@ import {
   Animated,
   BackHandler,
   Easing,
+  Keyboard,
   Platform,
   Pressable,
   RefreshControl,
@@ -56,7 +60,7 @@ import { takePrefetchedSavedPlaces } from '../../entities/info/savedPlacesPrefet
 import type { SavedPlacesApiError } from '../../entities/info/types';
 import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
-import { SavedPlaceGrid } from './components/SavedPlaceGrid';
+import { PlaceGrid } from './components/PlaceGrid';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
 import { SavedPlacesLinkDialog } from './components/SavedPlacesLinkDialog';
 import {
@@ -69,12 +73,12 @@ import {
   useScreenReaderEnabled,
   visuallyHiddenTextStyle,
 } from '../../lib/accessibility';
-import { SavedPlacesRecentShares } from './components/SavedPlacesRecentShares';
+import { RecentShares } from './components/RecentShares';
 import {
   type SavedLibraryView,
   SavedPlacesViewToggle,
 } from './components/SavedPlacesViewToggle';
-import { SavedPostGrid } from './components/SavedPostGrid';
+import { PostGrid } from './components/PostGrid';
 import {
   INITIAL_BAR_REVEAL,
   INITIAL_BAR_SCROLL_STATE,
@@ -178,16 +182,16 @@ type ShareApiDiagnostics = {
   queryFailureReason: string | null;
 };
 
-type SavedPlacesScreenProps = {
+const EMPTY_GUEST_PLACES: Place[] = [];
+
+type SavedBoxScreenProps = {
   isActive?: boolean;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onOpenDetail: (place: Place, context?: SavedPlaceViewContext) => void;
-  isGuest?: boolean;
   initialScrollOffset?: number;
   onScrollOffsetChange?: (offset: number) => void;
   onAuthenticationRequired?: () => void;
   onOpenGuide?: () => void;
-  onShowGuestLoginPrompt?: () => void;
   onEditModeChange?: (isEditing: boolean) => void;
   /** 최근 공유 '전체보기'와 게시물 카드에서 히스토리 화면으로 이동합니다. */
   onOpenHistory?: () => void;
@@ -195,35 +199,34 @@ type SavedPlacesScreenProps = {
   onOpenFailedReel?: (reel: HistoryReel) => void;
   /** 게시물 카드를 눌렀을 때 해당 게시물의 상세 페이지를 엽니다. */
   onOpenReel?: (reel: HistoryReel) => void;
-  /** Allows previews/tests to provide a fixed list instead of calling the API. */
   onRequireLogin?: () => void;
   // onOpenInbox?: () => void;
+  /** 미리보기·테스트에서 API 대신 고정 목록을 쓸 때 넘깁니다. 비회원은 넘기지 않아도 빈 목록을 씁니다. */
   places?: Place[];
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
-  onSharedResultConsumed?: (requestId?: string) => Promise<void>;
 };
 
-export function SavedPlacesScreen({
+export function SavedBoxScreen({
   isActive: isScreenActive = true,
   onNestedBackStateChange,
   onOpenDetail,
-  isGuest = false,
   initialScrollOffset = 0,
   onScrollOffsetChange,
   onAuthenticationRequired,
   onOpenGuide,
-  onShowGuestLoginPrompt,
   onEditModeChange,
   onOpenHistory,
   onOpenFailedReel,
   onOpenReel,
   onRequireLogin,
   // onOpenInbox,
-  places: providedPlaces,
+  places: placesProp,
   onDeleteGuestPlaces,
-  onSharedResultConsumed,
-}: SavedPlacesScreenProps) {
+}: SavedBoxScreenProps) {
+  const isGuest = useIsGuest();
+  // 비회원은 서버 보관함이 없어 빈 목록에서 시작합니다.
+  const providedPlaces = placesProp ?? (isGuest ? EMPTY_GUEST_PLACES : undefined);
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('saved');
   const initialScrollOffsetRef = useRef(initialScrollOffset);
@@ -708,7 +711,7 @@ export function SavedPlacesScreen({
               : current,
           );
           setSharedSaveState(null);
-          await onSharedResultConsumed?.(state.shareResultId);
+          await clearShareResult(state.shareResultId);
           return;
         }
 
@@ -775,11 +778,11 @@ export function SavedPlacesScreen({
         // 첫 완료 응답 뒤에도 한 번 더 확인합니다. 두 번째 조회가 아직 비어
         // 있으면 실제 공유 ID가 게시물 보관함에 나타날 때까지 재시도합니다.
         if (attempt > 0 && hasLoadedPlaces && page?.reels.some(reel => reel.id === reelId)) {
-          await onSharedResultConsumed?.(requestId);
+          await clearShareResult(requestId);
           return;
         }
       }
-      if (hasLoadedPlaces && isActive) await onSharedResultConsumed?.(requestId);
+      if (hasLoadedPlaces && isActive) await clearShareResult(requestId);
     };
 
     const applySharedState = (state: ReturnType<typeof getSharedSaveState>) => {
@@ -889,11 +892,11 @@ export function SavedPlacesScreen({
       isActive = false;
       unsubscribe();
     };
-  }, [isGuest, loadPostPage, loadSavedPlaces, onSharedResultConsumed, queueCompletedRefresh]);
+  }, [isGuest, loadPostPage, loadSavedPlaces, queueCompletedRefresh]);
 
   const openDialog = () => {
     if (isGuest) {
-      (onShowGuestLoginPrompt ?? onRequireLogin)?.();
+      showGuestLoginPrompt();
       return;
     }
     analytics.button('add_link');
@@ -1786,11 +1789,17 @@ export function SavedPlacesScreen({
     [onOpenDetail, posthog],
   );
 
+  // 검색 기록은 헤더 검색창 아래에 펼쳐지므로, 닫을 때 키보드도 함께 내립니다.
+  const closeSearchPanel = useCallback(() => {
+    setIsSearchOpen(false);
+    Keyboard.dismiss();
+  }, []);
+
   const submitSearch = useCallback(
     (query: string, method: SavedPlacesSearchMethod) => {
       const searchId = uuidv4();
       activeSearchIdRef.current = searchId;
-      setIsSearchOpen(false);
+      closeSearchPanel();
       saveRecentSearch(query);
       scrollViewRef.current?.scrollTo({ y: 0, animated: false });
       librarySearch
@@ -1805,7 +1814,7 @@ export function SavedPlacesScreen({
         })
         .catch(() => undefined);
     },
-    [librarySearch, posthog, saveRecentSearch],
+    [closeSearchPanel, librarySearch, posthog, saveRecentSearch],
   );
 
   const clearSearch = useCallback(() => {
@@ -1814,12 +1823,13 @@ export function SavedPlacesScreen({
   }, [librarySearch]);
 
   const closeNestedScreen = useCallback(() => {
-    if (isSearchOpen) setIsSearchOpen(false);
+    if (isSearchOpen) closeSearchPanel();
     else if (isEditing) handlePressEdit();
     else if (isEditingPosts) handlePressEditPosts();
     else if (isSearching) clearSearch();
   }, [
     clearSearch,
+    closeSearchPanel,
     handlePressEdit,
     handlePressEditPosts,
     isEditing,
@@ -1911,16 +1921,16 @@ export function SavedPlacesScreen({
   const savedPlacesHeader = (
     <SavedPlacesHeader
       query={librarySearch.query}
-      onPressSearch={() => {
-        // 지도 검색창처럼 비회원에게는 검색 대신 로그인을 안내합니다.
-        if (isGuest) {
-          analytics.button('guest_search');
-          (onShowGuestLoginPrompt ?? onRequireLogin)?.();
-          return;
-        }
+      isSearchOpen={isSearchOpen}
+      onOpenSearch={() => {
         analytics.button('open_search');
         setIsSearchOpen(true);
       }}
+      onCloseSearch={() => {
+        analytics.button('close_search');
+        closeSearchPanel();
+      }}
+      onSubmitSearch={submitSearch}
       onClearSearch={() => {
         analytics.button('clear_search');
         clearSearch();
@@ -2050,7 +2060,7 @@ export function SavedPlacesScreen({
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
           >
-            <SavedPlacesRecentShares
+            <RecentShares
               reels={recentRowReels}
               onPressReel={handleOpenRecentReel}
               onPressViewAll={handleOpenHistory}
@@ -2087,7 +2097,7 @@ export function SavedPlacesScreen({
               />
             ) : libraryView === 'places' ? (
               <>
-                <SavedPlaceGrid
+                <PlaceGrid
                   isEditing={isEditing}
                   places={filteredPlaces}
                   onLongPressPlace={enterEditMode}
@@ -2128,7 +2138,7 @@ export function SavedPlacesScreen({
               </>
             ) : (
               <>
-                <SavedPostGrid
+                <PostGrid
                   isEditing={isEditingPosts}
                   reels={visiblePostReels}
                   onLongPressReel={enterPostEditMode}
@@ -2267,37 +2277,21 @@ export function SavedPlacesScreen({
           </View>
         </Pressable>
       ) : null}
+      {isSearchOpen ? (
+        <View style={styles.searchPanelOverlay}>
+          <SavedPlacesSearchPanel
+            recentSearches={recentSearches}
+            onSelectRecentSearch={query =>
+              submitSearch(query, 'recent_search')
+            }
+          />
+        </View>
+      ) : null}
     </View>
   );
   return (
     <View style={styles.container}>
-      <SwipeBackStack
-        activeKey={isSearchOpen ? 'search' : 'list'}
-        backKey={isSearchOpen ? 'list' : null}
-        enabled={isScreenActive}
-        onBack={closeNestedScreen}
-        screens={[
-          { key: 'list', content: renderListContent() },
-          ...(isSearchOpen
-            ? [
-                {
-                  key: 'search',
-                  content: (
-                    <SavedPlacesSearchPanel
-                      initialQuery={librarySearch.query ?? ''}
-                      recentSearches={recentSearches}
-                      onCloseSearch={() => {
-                        analytics.button('close_search');
-                        setIsSearchOpen(false);
-                      }}
-                      onSubmitSearch={submitSearch}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      {renderListContent()}
       <SavedPlacesLinkDialog
         visible={isDialogVisible}
         value={linkValue}
@@ -2362,6 +2356,15 @@ const styles = StyleSheet.create({
   // 검색 헤더(좌우 24)를 시안의 좌우 여백(20)에 맞춥니다.
   header: {
     marginHorizontal: -(24 - LIBRARY_GUTTER),
+  },
+  // 헤더 검색창 바로 아래부터 목록을 덮어 검색 기록을 보여 줍니다.
+  searchPanelOverlay: {
+    position: 'absolute',
+    top: SAVED_HEADER_HEIGHT,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
   },
   // 스크롤 내용 위에 떠 있는 헤더입니다. 흰 배경으로 내용이 뒤에 비치지 않게 합니다.
   headerOverlay: {

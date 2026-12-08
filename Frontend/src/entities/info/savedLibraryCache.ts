@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { onSessionChange } from '../../lib/auth/session';
 
 import type { HistoryCursor, HistoryReel } from '../content/types';
 import type { SavedPlaceListItem } from './types';
@@ -112,4 +113,25 @@ export async function clearSavedLibraryCache(): Promise<void> {
   } catch {
     // 지우지 못해도 다음 로그인 회원 키와 섞이지 않으므로 진행한다.
   }
+}
+
+/**
+ * 로그인 상태에 맞춰 보관함 캐시의 주인을 바꾼다. 앱 시작 때 한 번 등록한다.
+ * - 앱 시작 때 세션 복원: 첫 화면이 네트워크를 기다리지 않게 기기 캐시를 다 읽은 뒤 끝난다.
+ * - 앱 사용 중 로그인: 새 회원 키로 저장하도록 주인만 바꾼다.
+ * - 비회원: 기기에 남은 모든 회원의 캐시를 지운다.
+ */
+export function subscribeSavedLibraryCacheToSession() {
+  return onSessionChange((next, previous) => {
+    if (next.status === 'guest') {
+      clearSavedLibraryCache().catch(() => undefined);
+      return undefined;
+    }
+    if (next.status !== 'member') return undefined;
+    if (previous.status === 'loading' && next.memberId) {
+      return loadSavedLibraryCache(next.memberId).catch(() => undefined);
+    }
+    setSavedLibraryCacheOwner(next.memberId);
+    return undefined;
+  });
 }

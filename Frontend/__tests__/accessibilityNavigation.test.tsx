@@ -4,10 +4,11 @@ import ReactTestRenderer from 'react-test-renderer';
 
 import {BottomNavigationBar} from '../src/components/BottomNavigationBar';
 import {CategoryFilterChips} from '../src/components/CategoryFilterChips';
+import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {PlaceTabs} from '../src/pages/place-detail/components/PlaceTabs';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
-import {SavedPlacesViewToggle} from '../src/pages/saved-places/components/SavedPlacesViewToggle';
-import {getRecentShareAccessibilityLabel} from '../src/pages/saved-places/shareStatusMessages';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {getRecentShareAccessibilityLabel} from '../src/pages/saved-box/shareStatusMessages';
 import type {HistoryReel} from '../src/entities/content/types';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -97,7 +98,7 @@ describe('최근 공유', () => {
     const onPressAdd = jest.fn();
     const onPressViewAll = jest.fn();
     const renderer = await render(
-      <SavedPlacesRecentShares
+      <RecentShares
         onPressAdd={onPressAdd}
         onPressViewAll={onPressViewAll}
         reels={[reel]}
@@ -162,8 +163,10 @@ describe('탭', () => {
 
 describe('머리말 이동', () => {
   test('하단 메뉴 앞에 스크린 리더용 머리말이 있다', async () => {
+    // 비회원이면 최근 공유를 불러오지 않아 이 테스트에 API가 필요 없다.
+    await setSession({status: 'guest'});
     const renderer = await render(
-      <BottomNavigationBar active="saved" isGuest onNavigate={jest.fn()} />,
+      <BottomNavigationBar active="saved" onNavigate={jest.fn()} />,
     );
 
     const headers = renderer.root.findAll(
@@ -175,5 +178,6 @@ describe('머리말 이동', () => {
     expect(style.opacity).not.toBe(0);
     expect(style.color).toBe('transparent');
     await ReactTestRenderer.act(async () => renderer.unmount());
+    resetSessionForTesting();
   });
 });

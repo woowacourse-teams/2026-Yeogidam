@@ -3,15 +3,19 @@ import {Keyboard, Text, TextInput} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import {SearchBar} from '../src/components/SearchBar';
-import * as accessibility from '../src/lib/accessibility';
+import {
+  isGuestLoginPromptVisible,
+  resetGuestLoginPromptForTesting,
+} from '../src/lib/auth/guestLoginPrompt';
+import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {FOLDER_COLORS, getFolderColorName} from '../src/entities/folder/color';
 import type {HistoryReel} from '../src/entities/content/types';
 import type {Place} from '../src/entities/place/types';
 import {CopyToastProvider} from '../src/pages/place-detail/components/CopyToast';
 import {PlaceDetailHeader} from '../src/pages/place-detail/components/PlaceDetailHeader';
 import {PlaceInfo} from '../src/pages/place-detail/components/PlaceInfo';
-import {SavedPlaceGrid} from '../src/pages/saved-places/components/SavedPlaceGrid';
-import {SavedPostGrid} from '../src/pages/saved-places/components/SavedPostGrid';
+import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
+import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('../src/assets/icons/place-detail/instagram-outline.svg', () => 'InstagramIcon');
@@ -75,7 +79,7 @@ function findByLabelPrefix(
 
 describe('보관함 카드 (S6)', () => {
   test('게시물 카드는 종류·제목·작성자를 읽는다', async () => {
-    const renderer = await render(<SavedPostGrid onPressReel={jest.fn()} reels={[reel]} />);
+    const renderer = await render(<PostGrid onPressReel={jest.fn()} reels={[reel]} />);
 
     const labels = findByLabelPrefix(renderer, '게시물, ').map(
       node => node.props.accessibilityLabel,
@@ -84,7 +88,7 @@ describe('보관함 카드 (S6)', () => {
   });
 
   test('장소 카드는 종류·이름·카테고리를 읽는다', async () => {
-    const renderer = await render(<SavedPlaceGrid onPressPlace={jest.fn()} places={[place]} />);
+    const renderer = await render(<PlaceGrid onPressPlace={jest.fn()} places={[place]} />);
 
     const labels = findByLabelPrefix(renderer, '장소, ').map(
       node => node.props.accessibilityLabel,
@@ -94,7 +98,7 @@ describe('보관함 카드 (S6)', () => {
 
   test('편집 중에는 이름 뒤에 선택 여부를 값으로 읽는다 (S4)', async () => {
     const renderer = await render(
-      <SavedPlaceGrid
+      <PlaceGrid
         isEditing
         onPressPlace={jest.fn()}
         places={[place]}
@@ -159,7 +163,7 @@ describe('폴더 색상 (F1)', () => {
 describe('키보드 (K1)', () => {
   test('검색창에서 두 손가락 문지르기(Z) 제스처로 키보드를 내린다', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
-    const renderer = await render(<SearchBar layout="embedded" onChangeText={jest.fn()} />);
+    const renderer = await render(<SearchBar onChangeText={jest.fn()} />);
 
     const input = renderer.root
       .findAllByType(TextInput)
@@ -172,22 +176,29 @@ describe('키보드 (K1)', () => {
 });
 
 describe('검색창 (K2)', () => {
-  test('검색 패널 입력창이 열리면 스크린 리더 포커스를 입력창으로 옮긴다', async () => {
-    const focusSpy = jest.spyOn(accessibility, 'focusAccessibility');
-    await render(<SearchBar autoFocus layout="embedded" onChangeText={jest.fn()} />);
-
-    expect(focusSpy).toHaveBeenCalledTimes(1);
-    const [, delayMs] = focusSpy.mock.calls[0];
-    expect(delayMs).toBe(300);
-    focusSpy.mockRestore();
+  afterEach(() => {
+    resetSessionForTesting();
+    resetGuestLoginPromptForTesting();
   });
 
-  test('눌러서 여는 검색창은 무엇을 하는지 힌트로 알려 준다', async () => {
-    const renderer = await render(<SearchBar layout="header" onPress={jest.fn()} />);
+  test('비회원 검색창은 입력 대신 로그인 안내를 연다고 힌트로 알려 준다', async () => {
+    await setSession({status: 'guest'});
+    const renderer = await render(<SearchBar onChangeText={jest.fn()} />);
 
-    expect(
-      renderer.root.findAllByProps({accessibilityHint: '두 번 탭하면 검색어를 입력할 수 있어요'})
-        .length,
-    ).toBeGreaterThan(0);
+    const input = renderer.root.findByType(TextInput);
+    expect(input.props.accessibilityHint).toBe('두 번 탭하면 검색어를 입력할 수 있어요');
+    expect(input.props.readOnly).toBe(true);
+
+    await ReactTestRenderer.act(async () => input.props.onPress());
+    expect(isGuestLoginPromptVisible()).toBe(true);
+  });
+
+  test('회원 검색창은 그대로 입력을 받는다', async () => {
+    await setSession({status: 'member', memberId: 'member-1'});
+    const renderer = await render(<SearchBar onChangeText={jest.fn()} />);
+
+    const input = renderer.root.findByType(TextInput);
+    expect(input.props.readOnly).toBeUndefined();
+    expect(input.props.onPress).toBeUndefined();
   });
 });

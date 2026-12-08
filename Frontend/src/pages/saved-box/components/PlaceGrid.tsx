@@ -8,7 +8,7 @@ import {LIBRARY_GUTTER} from './libraryTheme';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
-type SavedPlaceGridProps = {
+type PlaceGridProps = {
   isEditing?: boolean;
   places: Place[];
   onLongPressPlace?: () => void;
@@ -18,14 +18,14 @@ type SavedPlaceGridProps = {
 };
 
 /** 보관함의 장소 목록. 지도 화면의 리스트처럼 사진·이름·카테고리·주소를 한 행에 보여 줍니다. */
-export function SavedPlaceGrid({
+export function PlaceGrid({
   isEditing = false,
   places,
   onLongPressPlace,
   onPressPlace,
   onTogglePlaceSelection,
   selectedPlaceIds,
-}: SavedPlaceGridProps) {
+}: PlaceGridProps) {
   const didLongPressRef = useRef(false);
 
   return (

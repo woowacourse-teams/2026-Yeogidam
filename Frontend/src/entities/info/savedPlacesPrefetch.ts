@@ -1,3 +1,4 @@
+import {onSessionChange} from '../../lib/auth/session';
 import {getSavedPlaces} from './api';
 import type {SavedPlaceListItem} from './types';
 
@@ -33,4 +34,18 @@ export function takePrefetchedSavedPlaces(): Promise<SavedPlaceListItem[]> | nul
 /** 로그아웃·회원 변경 시 이전 회원의 응답이 쓰이지 않게 버린다. */
 export function clearPrefetchedSavedPlaces(): void {
   savedPlacesPrefetch = null;
+}
+
+/**
+ * 앱 시작 때 저장된 세션이 복원되면 바로 저장 장소를 요청하고,
+ * 그 밖의 로그인·로그아웃에서는 이전 회원의 응답을 버린다. 앱 시작 때 한 번 등록한다.
+ */
+export function subscribeSavedPlacesPrefetchToSession() {
+  return onSessionChange((next, previous) => {
+    if (next.status === 'member' && previous.status === 'loading') {
+      prefetchSavedPlaces();
+    } else {
+      clearPrefetchedSavedPlaces();
+    }
+  });
 }

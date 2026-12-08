@@ -21,6 +21,7 @@ import { PlaceDetailContent } from './components/PlaceDetailContent';
 import { POSTS_LAST_PLACE_TABS, type PlaceTab } from './components/PlaceTabs';
 import { usePlaceBookmark } from './usePlaceBookmark';
 import { usePlaceDetailData } from './usePlaceDetailData';
+import { useIsGuest } from '../../lib/auth/session';
 
 type PlaceDetailScreenProps = {
   onBack: () => void;
@@ -32,8 +33,6 @@ type PlaceDetailScreenProps = {
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
   /** 지정하면 게시물을 눌렀을 때 인스타그램 대신 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
-  /** 비회원에게는 폴더 버튼을 보여주지 않습니다. */
-  isGuest?: boolean;
   /**
    * 게시물 상세에서 연 장소 상세면 true입니다. 게시물 탭을 맨 뒤로 보내고 블로그 탭부터 보여 줘
    * 게시물 상세 ↔ 장소 상세를 끝없이 오가지 않게 합니다.
@@ -49,9 +48,10 @@ export function PlaceDetailScreen({
   guestReels,
   onDeleteGuestPlaces,
   onOpenReel,
-  isGuest = false,
   openedFromReel = false,
 }: PlaceDetailScreenProps) {
+  // 비회원에게는 폴더 버튼을 보여주지 않는다. 비회원 여부는 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
   const tabOrder = openedFromReel ? POSTS_LAST_PLACE_TABS : undefined;
   const { bottom: bottomInset } = useSafeAreaInsets();
   const posthog = usePostHog();

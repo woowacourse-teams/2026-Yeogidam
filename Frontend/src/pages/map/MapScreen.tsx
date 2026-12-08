@@ -91,12 +91,13 @@ import {
 } from '../../lib/location-permission';
 
 import type { BackGestureRegion } from '../../components/navigation/SwipeBackStack';
-import { SEARCH_QUERY_MAX_LENGTH } from '../saved-places/useSavedLibrarySearch';
 import {
   filterPlacesByKeyword,
   isAuthenticationError,
   pickSearchedPlaces,
 } from './mapSearch';
+import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
+import { useIsGuest } from '../../lib/auth/session';
 
 type MapScreenProps = {
   /** 지정하면 장소 상세의 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
@@ -105,12 +106,10 @@ type MapScreenProps = {
   /** 장소 상세가 열리면 바텀 네비게이션을 숨기도록 알립니다. */
   onPlaceDetailVisibleChange?: (isVisible: boolean) => void;
   isActive?: boolean;
-  isGuest?: boolean;
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onAuthenticationRequired?: () => void;
-  onShowGuestLoginPrompt?: () => void;
 };
 
 type MapCamera = {
@@ -135,12 +134,12 @@ export function MapScreen({
   onBackGestureRegionChange,
   onPlaceDetailVisibleChange,
   isActive = true,
-  isGuest = false,
   onDeleteGuestPlaces,
   onNestedBackStateChange,
   onAuthenticationRequired,
-  onShowGuestLoginPrompt,
 }: MapScreenProps) {
+  // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
   const [locationGranted, setLocationGranted] = useState(false);
@@ -1002,30 +1001,10 @@ export function MapScreen({
             <MapSearchBar
               keywordStore={searchKeywordStore}
               clearsSearch={page.clearsSearch}
-              horizontalInset={20}
-              onPress={
-                isGuest
-                  ? () => {
-                      analytics.button('guest_search');
-                      onShowGuestLoginPrompt?.();
-                    }
-                  : undefined
-              }
-              backButtonPosition={
-                (!page.clearsSearch && hasActiveSearch) ||
-                (!page.isBackPreview && isSearchFocused) ||
-                page.isExpanded ||
-                page.isDetail ||
-                openedFolderId !== null
-                  ? 'leading'
-                  : 'inside'
-              }
-              maxLength={SEARCH_QUERY_MAX_LENGTH}
               onChangeText={handleSearchKeywordChange}
               onFocus={() => setIsSearchFocused(true)}
               onBlur={() => setIsSearchFocused(false)}
-              onSubmitEditing={handleSearch}
-              onPressSearchAction={handleSearch}
+              onSubmit={handleSearch}
               topInset={topInset}
               onPressBack={
                 (!page.clearsSearch && hasActiveSearch) ||
@@ -1165,7 +1144,7 @@ export function MapScreen({
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}
           onGuestExpandInteraction={
-            isGuest ? onShowGuestLoginPrompt : undefined
+            isGuest ? showGuestLoginPrompt : undefined
           }
           onEditPlaceFolders={isGuest ? undefined : setFolderAssignPlace}
           getPlaceFoldersLabel={place =>
@@ -1180,7 +1159,7 @@ export function MapScreen({
           onExpandedChange={expanded => {
             setIsSheetExpanded(expanded);
             if (isGuest && expanded) {
-              onShowGuestLoginPrompt?.();
+              showGuestLoginPrompt();
             }
           }}
           isVisibleAreaUpdating={!hasActiveSearch && visibleBounds === null}

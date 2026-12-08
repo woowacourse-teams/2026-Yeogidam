@@ -7,11 +7,10 @@ import { colors } from '@design-system/tokens';
 import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
-  SearchBar,
 } from '../../../components/SearchBar';
 import type { StepMediaFrame } from '../../../components/StepPager';
 import { ONBOARDING_PLACES } from '../../../entities/onboarding/data';
-import { SavedPlaceGrid } from '../../saved-places/components/SavedPlaceGrid';
+import { PlaceGrid } from '../../saved-box/components/PlaceGrid';
 
 // 실제 화면 크기로 그린 뒤 프레임에 맞게 줄인다.
 const CANVAS_WIDTH = 402;
@@ -19,6 +18,9 @@ const CANVAS_HEIGHT = Math.round((CANVAS_WIDTH * 500) / 300);
 // 온보딩 장소 핀이 보이는 지도 배경, 1047x1502
 const GUEST_MAP_IMAGE = require('../../../assets/onboarding/guest-map-centered.png');
 const GUEST_MAP_HEIGHT = Math.round((CANVAS_WIDTH * 1502) / 1047);
+// 보관함 헤더(브랜드 마크와 검색창)를 캡처한 이미지, 1206x252. 배경은 투명해 지도 위에도 그대로 띄운다.
+const SEARCH_HEADER_IMAGE = require('../../../assets/onboarding/search-bar.png');
+const SEARCH_HEADER_HEIGHT = SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2;
 const SHEET_HEIGHT = 262;
 const SHEET_PLACES = ONBOARDING_PLACES.slice(0, 2);
 const LIBRARY_SCROLL = 150;
@@ -121,7 +123,7 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
               ],
             }}
           >
-            <SavedPlaceGrid places={ONBOARDING_PLACES} onPressPlace={noop} />
+            <PlaceGrid places={ONBOARDING_PLACES} onPressPlace={noop} />
           </Animated.View>
         </View>
 
@@ -175,14 +177,23 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
             ))}
           </Animated.View>
         </Animated.View>
-        <SearchBar layout="overlay" onPress={noop} />
+        <Image source={SEARCH_HEADER_IMAGE} style={styles.searchHeaderImage} />
       </View>
     </View>
   );
 }
 
-// 보관함·지도 시트 스타일은 SavedPlacesScreen, PlaceResultSheet와 같은 값을 쓴다.
+// 보관함·지도 시트 스타일은 SavedBoxScreen, PlaceResultSheet와 같은 값을 쓴다.
 const styles = StyleSheet.create({
+  // 보관함 헤더 자리에 검색창 이미지를 띄웁니다.
+  searchHeaderImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: CANVAS_WIDTH,
+    height: SEARCH_HEADER_HEIGHT,
+    zIndex: 10,
+  },
   viewport: {
     overflow: 'hidden',
   },
@@ -198,7 +209,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.screen,
   },
   searchHeaderSpace: {
-    height: SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2,
+    height: SEARCH_HEADER_HEIGHT,
   },
   editActionRow: {
     alignItems: 'flex-end',

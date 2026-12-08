@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 
-import {SavedPlacesGuideNotice} from '../src/pages/saved-places/components/SavedPlacesGuideNotice';
+import {SavedPlacesGuideNotice} from '../src/pages/saved-box/components/SavedPlacesGuideNotice';
 
 test('저장 방법 안내 카드는 아이콘과 문구를 중앙에 두고 오른쪽 끝에 화살표를 표시한다', async () => {
   const onOpenGuide = jest.fn();

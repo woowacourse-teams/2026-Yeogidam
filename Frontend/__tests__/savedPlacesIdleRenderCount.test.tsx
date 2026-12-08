@@ -6,11 +6,11 @@ import {clearRecentShares, subscribeRecentShares} from '../src/entities/content/
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
-import {SavedPlaceGrid} from '../src/pages/saved-places/components/SavedPlaceGrid';
-import {SavedPlacesViewToggle} from '../src/pages/saved-places/components/SavedPlacesViewToggle';
-import {SavedPostGrid} from '../src/pages/saved-places/components/SavedPostGrid';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
-import {SavedPlacesScreen} from '../src/pages/saved-places/SavedPlacesScreen';
+import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
+import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {SavedBoxScreen} from '../src/pages/saved-box';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(
@@ -50,13 +50,13 @@ jest.mock('../src/entities/content/saved-media-api', () => ({
   getSavedMedia: jest.fn(),
   deleteSavedMedia: jest.fn(),
 }));
-jest.mock('../src/pages/saved-places/components/SavedPlaceGrid', () => {
-  const actual = jest.requireActual('../src/pages/saved-places/components/SavedPlaceGrid');
-  return {...actual, SavedPlaceGrid: jest.fn(actual.SavedPlaceGrid)};
+jest.mock('../src/pages/saved-box/components/PlaceGrid', () => {
+  const actual = jest.requireActual('../src/pages/saved-box/components/PlaceGrid');
+  return {...actual, PlaceGrid: jest.fn(actual.PlaceGrid)};
 });
-jest.mock('../src/pages/saved-places/components/SavedPostGrid', () => {
-  const actual = jest.requireActual('../src/pages/saved-places/components/SavedPostGrid');
-  return {...actual, SavedPostGrid: jest.fn(actual.SavedPostGrid)};
+jest.mock('../src/pages/saved-box/components/PostGrid', () => {
+  const actual = jest.requireActual('../src/pages/saved-box/components/PostGrid');
+  return {...actual, PostGrid: jest.fn(actual.PostGrid)};
 });
 
 const PLACE_COUNT = 150;
@@ -119,8 +119,8 @@ async function renderSettledScreen(view: 'places' | 'posts') {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <Profiler id="SavedPlacesScreen" onRender={() => { profile.commits += 1; }}>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} />
+      <Profiler id="SavedBoxScreen" onRender={() => { profile.commits += 1; }}>
+        <SavedBoxScreen onOpenDetail={jest.fn()} />
       </Profiler>,
     );
   });
@@ -132,8 +132,8 @@ async function renderSettledScreen(view: 'places' | 'posts') {
     await tick(1000);
   }
   profile.commits = 0;
-  jest.mocked(SavedPlaceGrid).mockClear();
-  jest.mocked(SavedPostGrid).mockClear();
+  jest.mocked(PlaceGrid).mockClear();
+  jest.mocked(PostGrid).mockClear();
   const cleanup = async () => {
     bottomBar.unsubscribe();
     await ReactTestRenderer.act(async () => renderer.unmount());
@@ -155,8 +155,8 @@ test.each(['places', 'posts'] as const)(`장소 ${PLACE_COUNT}곳이 있는 보�
 
   expect(jest.mocked(getHistoryReels).mock.calls.length - requestsBefore).toBe(2);
   expect(profile.commits).toBe(0);
-  expect(SavedPlaceGrid).not.toHaveBeenCalled();
-  expect(SavedPostGrid).not.toHaveBeenCalled();
+  expect(PlaceGrid).not.toHaveBeenCalled();
+  expect(PostGrid).not.toHaveBeenCalled();
   await cleanup();
 });
 
@@ -170,7 +170,7 @@ test('최근 공유의 상태가 바뀌면 최근 공유 줄을 다시 그린다
   await wait(BOTTOM_BAR_INTERVAL_MS);
 
   expect(profile.commits).toBeGreaterThan(0);
-  expect(renderer.root.findByType(SavedPlacesRecentShares).props.reels[0]).toMatchObject({
+  expect(renderer.root.findByType(RecentShares).props.reels[0]).toMatchObject({
     id: '99',
     processing_status: 'PROCESSING',
   });

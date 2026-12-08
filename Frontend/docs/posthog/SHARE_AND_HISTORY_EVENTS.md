@@ -168,7 +168,7 @@
 
 ### 5.3 장소 활용
 
-기록 위치: [`SavedPlacesScreen.tsx`](../../src/pages/saved-places/SavedPlacesScreen.tsx), `SavedPlacesSearchPanel.tsx`, `MapScreen.tsx`, `PlaceResultSheet.tsx`, `PlaceDetailScreen.tsx`, `PlaceInfo.tsx`
+기록 위치: [`saved-box/index.tsx`](../../src/pages/saved-box/index.tsx), `SavedPlacesSearchPanel.tsx`, `MapScreen.tsx`, `PlaceResultSheet.tsx`, `PlaceDetailScreen.tsx`, `PlaceInfo.tsx`
 
 | 이벤트 | 발생 기준 | 속성 |
 | --- | --- | --- |

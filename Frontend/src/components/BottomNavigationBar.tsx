@@ -24,6 +24,7 @@ import { reportExtractionResults } from '../analytics/extractionCompletion';
 import { getSpringMemberId } from '../lib/auth/spring-session';
 
 import type { MainScreen } from '../types/navigation';
+import { useIsGuest } from '../lib/auth/session';
 
 // 보관함의 최근 공유 행이 읽는 공유 목록(앱 공용 폴러)을 로그인 상태에서 계속 갱신해 둡니다.
 const RECENT_SHARES_INTERVAL_MS = 5000;
@@ -31,7 +32,6 @@ const HIDE_ANIMATION_DURATION_MS = 220;
 
 type BottomNavigationBarProps = {
   active: MainScreen;
-  isGuest: boolean;
   onNavigate: (screen: MainScreen) => void;
   /** true면 아래로 내려가며 숨습니다. 위 화면의 전환과 끊겨 보이지 않도록 마운트는 유지합니다. */
   hidden?: boolean;
@@ -98,10 +98,11 @@ const navigationItems: {
 
 export function BottomNavigationBar({
   active,
-  isGuest,
   onNavigate,
   hidden = false,
 }: BottomNavigationBarProps) {
+  // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
   const { bottom } = useSafeAreaInsets();
   const posthog = usePostHog();
   const hideProgress = useRef(new Animated.Value(hidden ? 1 : 0)).current;
