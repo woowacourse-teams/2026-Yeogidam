@@ -7,7 +7,7 @@ import {
 } from '../../../analytics/uiEvents';
 import { showAlert } from '../../../lib/app-alert';
 import { usePlaceFolders } from '../../../lib/usePlaceFolders';
-import type { FolderListItem } from './FolderList';
+import type { FolderListItem } from './FolderListSection';
 import { FolderMenuSheet } from './FolderMenuSheet';
 import { FolderNameDialog } from './FolderNameDialog';
 
@@ -22,11 +22,14 @@ export function FolderMenuSection({
   folder: FolderListItem | null;
   onClose: () => void;
   // 지운 폴더가 열려 있었다면 부모가 닫을 수 있게 알립니다.
-  onDeleted: (folderId: string) => void;
+  onDeleted?: (folderId: string) => void;
 }) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
-  const { folders, updateFolder, deleteFolder } = usePlaceFolders();
+  // 여는 Section과 함께 붙었다 떨어지므로 서버에서 새로 받지 않고 받아 둔 폴더만 읽습니다.
+  const { folders, updateFolder, deleteFolder } = usePlaceFolders(true, {
+    refresh: false,
+  });
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
   const renamingFolder = folders.find(
@@ -78,7 +81,7 @@ export function FolderMenuSection({
                 deleted ? 'success' : 'failure',
                 { screen_name: 'map' },
               );
-              if (deleted) onDeleted(folderId);
+              if (deleted) onDeleted?.(folderId);
             });
           },
         },

@@ -9,7 +9,7 @@ import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import { getNextFolderColor } from '../../../entities/folder/color';
 import { MAX_FOLDER_COUNT } from '../../../lib/usePlaceFolders';
 import { FolderSelectRow } from './FolderSelectRow';
-import type { FolderListItem } from './FolderList';
+import type { FolderListItem } from './FolderListSection';
 import { FolderNameDialog } from './FolderNameDialog';
 
 // 장소 상세의 폴더 버튼에서 여는 시트입니다. 한 장소를 여러 폴더에 중복해서 담을 수 있고,

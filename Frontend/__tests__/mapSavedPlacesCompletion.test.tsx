@@ -45,8 +45,8 @@ jest.mock('../src/pages/map/components/FolderMenuSheet', () => ({
 jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
   FolderDetailHeader: () => null,
 }));
-jest.mock('../src/pages/map/components/FolderList', () => ({
-  FolderList: () => null,
+jest.mock('../src/pages/map/components/FolderListSection', () => ({
+  FolderListSection: () => null,
 }));
 jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
   FolderNameDialog: () => null,

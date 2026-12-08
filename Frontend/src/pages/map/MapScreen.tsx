@@ -1,5 +1,4 @@
 import { useScreenReaderEnabled } from '../../lib/accessibility';
-import { showAlert } from '../../lib/app-alert';
 import React, {
   useCallback,
   useEffect,
@@ -28,19 +27,16 @@ import {
 } from '../../components/CategoryFilterChips';
 import { FolderMenuSection } from './components/FolderMenuSection';
 import { FolderDetailHeader } from './components/FolderDetailHeader';
-import { FolderList } from './components/FolderList';
-import { FolderNameDialog } from './components/FolderNameDialog';
+import { FolderListSection } from './components/FolderListSection';
 import {
   BottomSheetViewToggle,
   type BottomSheetView,
 } from './components/BottomSheetViewToggle';
 import { FolderSelectSection } from './components/FolderSelectSection';
 import {
-  MAX_FOLDER_COUNT,
   syncSavedPlaceFolderIds,
   usePlaceFolders,
 } from '../../lib/usePlaceFolders';
-import { getNextFolderColor } from '../../entities/folder/color';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import {
@@ -125,7 +121,6 @@ const SUBWAY_STATIONS_JSON = JSON.stringify(subwayStations);
 const SUBWAY_STATION_MIN_ZOOM = 13;
 const SUBWAY_STATION_NAME_MIN_ZOOM = 13;
 
-const FOLDER_LIST_BOTTOM_PADDING = 320;
 const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
 const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
 
@@ -187,10 +182,7 @@ export function MapScreen({
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
-  const [isCreateFolderDialogOpen, setIsCreateFolderDialogOpen] =
-    useState(false);
   const [folderActionId, setFolderActionId] = useState<string | null>(null);
-  const isSubmittingFolderRef = useRef(false);
   const [folderAssignPlace, setFolderAssignPlace] = useState<Place | null>(
     null,
   );
@@ -400,20 +392,26 @@ export function MapScreen({
     }
     return allPlacesWithCoordinates;
   }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
+  // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수. 저장 장소는 MapScreen만 갖고 있어 여기서 센다. // 기준 2
+  const placeCountByFolderId = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const place of allPlacesWithCoordinates) {
+      for (const folderId of new Set(place.folderIds)) {
+        counts[folderId] = (counts[folderId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [allPlacesWithCoordinates]);
+  // 폴더 상세 ⋯ 메뉴와 폴더 선택 시트가 쓴다. #765에서 빠짐
   const folderListItems = useMemo(
     () =>
-      folders.map(folder => {
-        const folderPlaces = allPlacesWithCoordinates.filter(place =>
-          place.folderIds.includes(folder.id),
-        );
-        return {
-          id: folder.id,
-          name: folder.name,
-          color: folder.color,
-          count: folderPlaces.length,
-        };
-      }),
-    [allPlacesWithCoordinates, folders],
+      folders.map(folder => ({
+        id: folder.id,
+        name: folder.name,
+        color: folder.color,
+        count: placeCountByFolderId[folder.id] ?? 0,
+      })),
+    [folders, placeCountByFolderId],
   );
   // 장소 탭에서는 모든 핀이 기본 색입니다. 폴더 목록에서는 장소를 가장 최근에 담은
   // 폴더(folderIds의 마지막)의 색, 폴더를 열어 둔 동안에는 그 폴더의 색으로 핀을 그립니다.
@@ -614,35 +612,6 @@ export function MapScreen({
     setOpenedFolderId(null);
     setSelectedCategory(ALL_CATEGORY);
   }, [analytics]);
-
-  const handleCreateFolder = () => {
-    analytics.button('create_folder');
-    if (folders.length >= MAX_FOLDER_COUNT) {
-      analytics.modal('folder_limit_reached');
-      showAlert(`폴더는 최대 ${MAX_FOLDER_COUNT}개까지 만들 수 있어요.`);
-      return;
-    }
-    setIsCreateFolderDialogOpen(true);
-  };
-
-  const handleSubmitNewFolder = async (name: string, color: string) => {
-    // 만들기를 연달아 누르면 두 번째 요청이 이름 중복(409)이 되므로 응답 전에는 막습니다.
-    if (isSubmittingFolderRef.current) return;
-    isSubmittingFolderRef.current = true;
-    try {
-      const succeeded = (await createFolder(name, color)) !== null;
-      trackActionFinished(
-        posthog,
-        'folder_create',
-        succeeded ? 'success' : 'failure',
-        { screen_name: 'map' },
-      );
-      // 실패하면 안내를 띄우고 입력 창을 열어 둬 이름을 고쳐 다시 시도할 수 있게 합니다.
-      if (succeeded) setIsCreateFolderDialogOpen(false);
-    } finally {
-      isSubmittingFolderRef.current = false;
-    }
-  };
 
   const showFolderActions = (folderId: string) => {
     if (folders.some(candidate => candidate.id === folderId)) {
@@ -1019,12 +988,9 @@ export function MapScreen({
     />
   );
   const folderList = (
-    <FolderList
-      folders={folderListItems}
-      bottomPadding={FOLDER_LIST_BOTTOM_PADDING}
+    <FolderListSection
+      placeCountByFolderId={placeCountByFolderId}
       onOpenFolder={handleOpenFolder}
-      onLongPressFolder={showFolderActions}
-      onCreateFolder={handleCreateFolder}
     />
   );
 
@@ -1124,16 +1090,6 @@ export function MapScreen({
       ) : null}
       {!isGuest ? (
         <>
-          <FolderNameDialog
-            visible={isCreateFolderDialogOpen}
-            title="새 폴더"
-            confirmLabel="만들기"
-            initialColor={getNextFolderColor(folders)}
-            initialName=""
-            existingNames={folders.map(folder => folder.name)}
-            onSubmit={handleSubmitNewFolder}
-            onCancel={() => setIsCreateFolderDialogOpen(false)}
-          />
           <FolderMenuSection
             folder={
               folderListItems.find(folder => folder.id === folderActionId) ??

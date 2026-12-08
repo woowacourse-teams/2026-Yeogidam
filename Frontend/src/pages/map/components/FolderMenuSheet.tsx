@@ -4,7 +4,7 @@ import { MaterialIcons } from '@react-native-vector-icons/material-icons/static'
 
 import { AppModal } from '../../../components/AppModal';
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
-import type { FolderListItem } from './FolderList';
+import type { FolderListItem } from './FolderListSection';
 
 // 폴더 상세의 ⋯, 폴더 목록 행 길게 누르기에서 여는 바텀 시트입니다.
 export function FolderMenuSheet({
