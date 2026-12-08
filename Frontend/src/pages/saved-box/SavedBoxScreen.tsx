@@ -153,6 +153,26 @@ const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
 // 장소 찾기가 이만큼 지나도 끝나지 않으면 멈춘 게 아니라고 한 번 알립니다.
 const SHARE_STILL_PROCESSING_ANNOUNCE_MS = 10_000;
 
+// 편집 동작마다 탭별로 보내는 분석 이벤트 이름과 스크린 리더 안내입니다.
+const EDIT_EVENTS = {
+  places: {
+    start: 'edit_start',
+    cancel: 'edit_cancel',
+    longPress: 'edit_long_press',
+    toggle: 'toggle_place_selection',
+    announceStart:
+      '편집 모드. 북마크를 해제할 장소를 두 번 탭해 고른 뒤 화면 아래 북마크 해제 버튼을 눌러요',
+  },
+  posts: {
+    start: 'post_edit_start',
+    cancel: 'post_edit_cancel',
+    longPress: 'post_edit_long_press',
+    toggle: 'toggle_post_selection',
+    announceStart:
+      '편집 모드. 삭제할 게시물을 두 번 탭해 고른 뒤 화면 아래 삭제하기 버튼을 눌러요',
+  },
+} as const;
+
 // 폴링은 대부분 같은 목록을 돌려줍니다. 내용이 같으면 이전 배열을 그대로 써서 보관함 전체를 다시 그리지 않습니다.
 function isSameHistoryReels(current: HistoryReel[], next: HistoryReel[]) {
   return (
@@ -224,11 +244,12 @@ export function SavedBoxScreen({
   const { bottom: bottomInset } = useSafeAreaInsets();
   // 링크 입력창 열림. 최근 공유 줄(+ 버튼)이 열고 LinkDialogSection이 닫습니다. // 기준 2
   const [isDialogVisible, setIsDialogVisible] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  // 장소/게시물 탭. 토글·그리드·편집·무한 스크롤이 함께 씁니다. // 기준 2
   const [libraryView, setLibraryView] = useState<SavedLibraryView>('posts');
-  // 게시물 삭제와 장소 북마크 해제는 별도의 선택 상태를 사용합니다.
-  const [isEditingPosts, setIsEditingPosts] = useState(false);
-  const [selectedPostIds, setSelectedPostIds] = useState<Set<string>>(
+  // 편집 중인지와 고른 항목입니다. 탭을 바꾸면 편집이 끝나므로, 편집하는 것은 늘 지금 탭(libraryView)의 항목입니다.
+  // 토글의 편집 버튼, 그리드, 하단 버튼, 뒤로가기가 함께 씁니다. // 기준 2
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
     () => new Set(),
   );
   // 탭을 다시 눌러 화면이 새로 마운트돼도 최근 공유 줄이 비지 않도록 폴러의 마지막 결과로 시작합니다.
@@ -257,9 +278,6 @@ export function SavedBoxScreen({
   const hasPostsFromCacheRef = useRef(Boolean(startupCache?.posts));
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
-  const [selectedPlaceIds, setSelectedPlaceIds] = useState<Set<string>>(
-    () => new Set(),
-  );
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isRecentSearchesHydrated, setIsRecentSearchesHydrated] =
@@ -1221,29 +1239,25 @@ export function SavedBoxScreen({
   }, [completedRefreshIds, isGuest, isScreenActive, loadPostPage, loadSavedPlaces]);
 
   // 편집 모드에 들어가고 나올 때 스크린 리더로 알려 줍니다. 화면 모양만 바뀌어서 알 수 없었어요.
-  const isAnyEditing = isEditing || isEditingPosts;
-  const wasEditingRef = useRef(isAnyEditing);
+  const wasEditingRef = useRef(isEditing);
   useEffect(() => {
-    if (wasEditingRef.current === isAnyEditing) return;
-    wasEditingRef.current = isAnyEditing;
-    if (!isAnyEditing) {
+    if (wasEditingRef.current === isEditing) return;
+    wasEditingRef.current = isEditing;
+    if (!isEditing) {
       announce('편집을 마쳤어요');
       return;
     }
-    announce(
-      isEditingPosts
-        ? '편집 모드. 삭제할 게시물을 두 번 탭해 고른 뒤 화면 아래 삭제하기 버튼을 눌러요'
-        : '편집 모드. 북마크를 해제할 장소를 두 번 탭해 고른 뒤 화면 아래 북마크 해제 버튼을 눌러요',
-    );
-  }, [isAnyEditing, isEditingPosts]);
+    announce(EDIT_EVENTS[libraryView].announceStart);
+  }, [isEditing, libraryView]);
 
   const handlePressEdit = useCallback(() => {
     const next = !isEditing;
-    analytics.button(next ? 'edit_start' : 'edit_cancel');
+    const events = EDIT_EVENTS[libraryView];
+    analytics.button(next ? events.start : events.cancel);
     setIsEditing(next);
-    setSelectedPlaceIds(new Set());
+    setSelectedIds(new Set());
     onEditModeChange?.(next);
-  }, [analytics, isEditing, onEditModeChange]);
+  }, [analytics, isEditing, libraryView, onEditModeChange]);
 
   const handleChangeLibraryView = useCallback(
     (next: SavedLibraryView) => {
@@ -1253,54 +1267,41 @@ export function SavedBoxScreen({
       analytics.selection('library_view', next);
       if (isEditing) {
         setIsEditing(false);
-        setSelectedPlaceIds(new Set());
-        onEditModeChange?.(false);
-      }
-      if (isEditingPosts) {
-        setIsEditingPosts(false);
-        setSelectedPostIds(new Set());
+        setSelectedIds(new Set());
         onEditModeChange?.(false);
       }
       setLibraryView(next);
     },
-    [analytics, isEditing, isEditingPosts, libraryView, onEditModeChange],
+    [analytics, isEditing, libraryView, onEditModeChange],
   );
 
-  const handlePressEditPosts = useCallback(() => {
-    const next = !isEditingPosts;
-    analytics.button(next ? 'post_edit_start' : 'post_edit_cancel');
-    setIsEditingPosts(next);
-    setSelectedPostIds(new Set());
-    onEditModeChange?.(next);
-  }, [analytics, isEditingPosts, onEditModeChange]);
-
-  // 장소 탭처럼 게시물을 길게 누르면 편집을 시작합니다.
-  const enterPostEditMode = useCallback(() => {
-    analytics.button('post_edit_long_press');
-    setIsEditingPosts(true);
-    setSelectedPostIds(new Set());
+  // 장소·게시물을 길게 누르면 편집을 시작합니다.
+  const enterEditMode = useCallback(() => {
+    analytics.button(EDIT_EVENTS[libraryView].longPress);
+    setIsEditing(true);
+    setSelectedIds(new Set());
     onEditModeChange?.(true);
-  }, [analytics, onEditModeChange]);
+  }, [analytics, libraryView, onEditModeChange]);
 
-  const togglePostSelection = useCallback(
-    (reelId: string) => {
-      analytics.button('toggle_post_selection');
-      setSelectedPostIds(current => {
+  const toggleSelection = useCallback(
+    (id: string) => {
+      analytics.button(EDIT_EVENTS[libraryView].toggle);
+      setSelectedIds(current => {
         const next = new Set(current);
-        if (next.has(reelId)) {
-          next.delete(reelId);
+        if (next.has(id)) {
+          next.delete(id);
         } else {
-          next.add(reelId);
+          next.add(id);
         }
         return next;
       });
     },
-    [analytics],
+    [analytics, libraryView],
   );
 
   const handleDeleteSelectedPosts = useCallback(async () => {
-    if (isDeleting || selectedPostIds.size === 0) return;
-    const ids = [...selectedPostIds];
+    if (isDeleting || selectedIds.size === 0) return;
+    const ids = [...selectedIds];
     setIsDeleting(true);
     setDeleteError(null);
     let deleted = false;
@@ -1312,19 +1313,19 @@ export function SavedBoxScreen({
       });
       const deletedUrls = new Set(
         [...postReels, ...librarySearch.reels]
-          .filter(reel => selectedPostIds.has(reel.id))
+          .filter(reel => selectedIds.has(reel.id))
           .map(reel => reel.instagram_url)
           .filter((url): url is string => url != null),
       );
       setSharedReels(current => current.map(reel =>
-        selectedPostIds.has(reel.id) || (reel.instagram_url != null && deletedUrls.has(reel.instagram_url))
+        selectedIds.has(reel.id) || (reel.instagram_url != null && deletedUrls.has(reel.instagram_url))
           ? {...reel, deleted_from_library: true}
           : reel,
       ));
-      setPostReels(current => current.filter(reel => !selectedPostIds.has(reel.id)));
-      librarySearch.removeReels(selectedPostIds);
-      setSelectedPostIds(new Set());
-      setIsEditingPosts(false);
+      setPostReels(current => current.filter(reel => !selectedIds.has(reel.id)));
+      librarySearch.removeReels(selectedIds);
+      setSelectedIds(new Set());
+      setIsEditing(false);
       onEditModeChange?.(false);
       await Promise.all([loadPostPage(), loadSavedPlaces()]);
     } catch (nextError) {
@@ -1347,12 +1348,12 @@ export function SavedBoxScreen({
     onEditModeChange,
     postReels,
     posthog,
-    selectedPostIds,
+    selectedIds,
   ]);
 
   const confirmDeleteSelectedPosts = useCallback(() => {
-    if (isDeleting || selectedPostIds.size === 0) return;
-    const count = selectedPostIds.size;
+    if (isDeleting || selectedIds.size === 0) return;
+    const count = selectedIds.size;
     analytics.button('post_delete_selected', {count});
     analytics.modal('post_delete_confirm', {count});
     showAlert(
@@ -1370,7 +1371,7 @@ export function SavedBoxScreen({
         }},
       ],
     );
-  }, [analytics, handleDeleteSelectedPosts, isDeleting, selectedPostIds.size]);
+  }, [analytics, handleDeleteSelectedPosts, isDeleting, selectedIds.size]);
 
   const handleOpenHistory = useCallback(() => {
     analytics.button('open_history');
@@ -1407,50 +1408,32 @@ export function SavedBoxScreen({
     [analytics, handleOpenHistory, handleOpenReel, onOpenFailedReel],
   );
 
-  const enterEditMode = useCallback(() => {
-    analytics.button('edit_long_press');
-    setIsEditing(true);
-    setSelectedPlaceIds(new Set());
-    onEditModeChange?.(true);
-  }, [analytics, onEditModeChange]);
-
-  const togglePlaceSelection = useCallback((placeId: string) => {
-    analytics.button('toggle_place_selection');
-    setSelectedPlaceIds(current => {
-      const next = new Set(current);
-      if (next.has(placeId)) {
-        next.delete(placeId);
-      } else {
-        next.add(placeId);
-      }
-      return next;
-    });
-  }, [analytics]);
-
   const handleDeleteSelectedPlaces = useCallback(async () => {
-    if (isDeleting || selectedPlaceIds.size === 0) {
+    // 게시물 탭에서 불리면(게시물 삭제 오류의 재시도) 아무것도 하지 않습니다. 장소와 게시물이 선택 상태(`selectedIds`)를 같이 써서, 그대로 두면 게시물 ID로 장소를 지우게 됩니다.
+    // 장소 선택이 늘 비어 있어 아무 일도 없던 지금 동작과 같습니다.
+    if (libraryView !== 'places' || isDeleting || selectedIds.size === 0) {
       return;
     }
 
-    const deleteCount = selectedPlaceIds.size;
+    const deleteCount = selectedIds.size;
     if (isGuest) {
       setPlaces(current =>
-        current.filter(place => !selectedPlaceIds.has(place.id)),
+        current.filter(place => !selectedIds.has(place.id)),
       );
-      librarySearch.removePlaces(place => selectedPlaceIds.has(place.id));
-      onDeleteGuestPlaces?.([...selectedPlaceIds]);
-      setSelectedPlaceIds(new Set());
+      librarySearch.removePlaces(place => selectedIds.has(place.id));
+      onDeleteGuestPlaces?.([...selectedIds]);
+      setSelectedIds(new Set());
       setIsEditing(false);
       onEditModeChange?.(false);
       return;
     }
 
     const savedPlaceIds = places.flatMap(place =>
-      selectedPlaceIds.has(place.id) && place.savedPlaceId
+      selectedIds.has(place.id) && place.savedPlaceId
         ? [place.savedPlaceId]
         : [],
     );
-    if (savedPlaceIds.length !== selectedPlaceIds.size) {
+    if (savedPlaceIds.length !== selectedIds.size) {
       setDeleteError({
         status: 400,
         errorCode: 'COMMON400_001',
@@ -1474,7 +1457,7 @@ export function SavedBoxScreen({
       librarySearch.removePlaces(place =>
         deletedIds.has(place.savedPlaceId ?? ''),
       );
-      setSelectedPlaceIds(new Set());
+      setSelectedIds(new Set());
       setIsEditing(false);
       onEditModeChange?.(false);
     } catch (nextError) {
@@ -1489,7 +1472,7 @@ export function SavedBoxScreen({
           );
 
         if (isDeletionConfirmed) {
-          setSelectedPlaceIds(new Set());
+          setSelectedIds(new Set());
           setIsEditing(false);
           onEditModeChange?.(false);
           return;
@@ -1513,6 +1496,7 @@ export function SavedBoxScreen({
   }, [
     isDeleting,
     isGuest,
+    libraryView,
     librarySearch,
     loadSavedPlaces,
     onAuthenticationRequired,
@@ -1520,15 +1504,15 @@ export function SavedBoxScreen({
     onEditModeChange,
     places,
     posthog,
-    selectedPlaceIds,
+    selectedIds,
   ]);
 
   const confirmDeleteSelectedPlaces = useCallback(() => {
-    if (isDeleting || selectedPlaceIds.size === 0) {
+    if (isDeleting || selectedIds.size === 0) {
       return;
     }
 
-    const count = selectedPlaceIds.size;
+    const count = selectedIds.size;
     analytics.button('delete_selected', {count});
     analytics.modal('delete_confirm', {count});
     showAlert(
@@ -1549,7 +1533,7 @@ export function SavedBoxScreen({
         },
       ],
     );
-  }, [analytics, handleDeleteSelectedPlaces, isDeleting, selectedPlaceIds.size]);
+  }, [analytics, handleDeleteSelectedPlaces, isDeleting, selectedIds.size]);
 
   const saveRecentSearch = useCallback((value: string) => {
     const normalizedValue = value.trim();
@@ -1627,22 +1611,19 @@ export function SavedBoxScreen({
   const closeNestedScreen = useCallback(() => {
     if (isSearchOpen) closeSearchPanel();
     else if (isEditing) handlePressEdit();
-    else if (isEditingPosts) handlePressEditPosts();
     else if (isSearching) clearSearch();
   }, [
     clearSearch,
     closeSearchPanel,
     handlePressEdit,
-    handlePressEditPosts,
     isEditing,
-    isEditingPosts,
     isSearchOpen,
     isSearching,
   ]);
   useEffect(() => {
     const canGoBack =
       isScreenActive &&
-      (isSearchOpen || isEditing || isEditingPosts || isSearching);
+      (isSearchOpen || isEditing || isSearching);
     onNestedBackStateChange?.(canGoBack);
     if (Platform.OS !== 'android' || !canGoBack) {
       return () => onNestedBackStateChange?.(false);
@@ -1664,7 +1645,6 @@ export function SavedBoxScreen({
     closeNestedScreen,
     isScreenActive,
     isEditing,
-    isEditingPosts,
     isSearchOpen,
     isSearching,
     onNestedBackStateChange,
@@ -1698,10 +1678,8 @@ export function SavedBoxScreen({
       <SavedPlacesViewToggle
         view={libraryView}
         onChangeView={handleChangeLibraryView}
-        isEditing={libraryView === 'places' ? isEditing : isEditingPosts}
-        onPressEdit={
-          libraryView === 'places' ? handlePressEdit : handlePressEditPosts
-        }
+        isEditing={isEditing}
+        onPressEdit={handlePressEdit}
       />
       {libraryView === 'places' ? (
         <CategoryFilterChips
@@ -1739,19 +1717,6 @@ export function SavedBoxScreen({
       }}
     />
   );
-
-  // 편집 중인 탭의 선택 상태와 동작입니다. 장소·게시물 편집 상태를 한 벌로 합치는 일은 5단계에서 합니다.
-  const editAction = isEditingPosts ? {
-    kind: 'posts' as const,
-    selectedCount: selectedPostIds.size,
-    onCancel: handlePressEditPosts,
-    onDelete: confirmDeleteSelectedPosts,
-  } : {
-    kind: 'places' as const,
-    selectedCount: selectedPlaceIds.size,
-    onCancel: handlePressEdit,
-    onDelete: confirmDeleteSelectedPlaces,
-  };
 
   const renderListContent = () => (
     <View style={styles.container}>
@@ -1905,8 +1870,8 @@ export function SavedBoxScreen({
                         )
                       : openPlaceDetail(place, 'saved_places_grid', position)
                   }
-                  onTogglePlaceSelection={togglePlaceSelection}
-                  selectedPlaceIds={selectedPlaceIds}
+                  onTogglePlaceSelection={toggleSelection}
+                  selectedPlaceIds={selectedIds}
                 />
                 {isSearching ? (
                   <GridStatusText
@@ -1923,12 +1888,12 @@ export function SavedBoxScreen({
             ) : (
               <>
                 <PostGrid
-                  isEditing={isEditingPosts}
+                  isEditing={isEditing}
                   reels={visiblePostReels}
-                  onLongPressReel={enterPostEditMode}
+                  onLongPressReel={enterEditMode}
                   onPressReel={handleOpenReel}
-                  onToggleReelSelection={togglePostSelection}
-                  selectedReelIds={selectedPostIds}
+                  onToggleReelSelection={toggleSelection}
+                  selectedReelIds={selectedIds}
                 />
                 {isSearching ? (
                   <GridStatusText
@@ -1992,9 +1957,16 @@ export function SavedBoxScreen({
           }}
         />
       )}
-      {isEditing || isEditingPosts ? (
+      {isEditing ? (
         <EditActionBar
-          {...editAction}
+          kind={libraryView}
+          selectedCount={selectedIds.size}
+          onCancel={handlePressEdit}
+          onDelete={
+            libraryView === 'posts'
+              ? confirmDeleteSelectedPosts
+              : confirmDeleteSelectedPlaces
+          }
           isDeleting={isDeleting}
           bottomOffset={bottomActionOffset}
         />
