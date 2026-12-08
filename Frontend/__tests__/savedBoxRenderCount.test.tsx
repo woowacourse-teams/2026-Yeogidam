@@ -1,6 +1,6 @@
 // @render-scenario 보관함
 // @render-keys savedBox.
-// @render-paths src/pages/saved-places/, src/pages/saved-box/, src/components/place/, src/components/PostCard.tsx, src/pages/place-detail/components/PlacePostGrid.tsx, src/components/CategoryFilterChips.tsx
+// @render-paths src/pages/saved-box/, src/components/place/, src/components/PostCard.tsx, src/components/SearchBar.tsx, src/components/CategoryFilterChips.tsx
 // @render-device 장소 100곳 이상 보관함에서 스크롤 — JS FPS·드롭 프레임·50ms 이상 긴 작업 수(Perf Monitor, Performance 패널) / 링크 저장 창 입력·카테고리 칩·편집 선택 — 동작 1회당 커밋 시간(React DevTools Profiler)
 // 보관함 화면에서 사용자가 하는 동작마다 React가 몇 번 커밋하고, 장소 행·게시물 카드를 몇 번 다시 그리는지 잰다.
 // 이 파일은 회귀를 막는 기대값 검사가 아니라 측정용이다. 값은 recordRenderMetric으로 남기고
@@ -12,7 +12,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import {ScrollView} from 'react-native';
 
 import {CategoryFilterChips} from '../src/components/CategoryFilterChips';
-import {PostCard} from '../src/pages/place-detail/components/PlacePostGrid';
+import {PostCard} from '../src/components/PostCard';
 import {PlaceListRow} from '../src/components/place/PlaceListRow';
 import {SearchBar} from '../src/components/SearchBar';
 import {getHistoryReels} from '../src/entities/content/history-api';
@@ -20,13 +20,12 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
-import {SavedPlacesScreen} from '../src/pages/saved-places/SavedPlacesScreen';
-import {SavedPlaceGrid} from '../src/pages/saved-places/components/SavedPlaceGrid';
-import {SavedPlacesRecentShares} from '../src/pages/saved-places/components/SavedPlacesRecentShares';
-import {SavedPlacesHeader} from '../src/pages/saved-places/components/SavedPlacesHeader';
-import {SavedPlacesLinkDialog} from '../src/pages/saved-places/components/SavedPlacesLinkDialog';
-import {SavedPlacesSearchPanel} from '../src/pages/saved-places/components/SavedPlacesSearchPanel';
-import {SavedPlacesViewToggle} from '../src/pages/saved-places/components/SavedPlacesViewToggle';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
+import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
+import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
+import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {recordRenderMetric} from '../test-utils/renderMetrics';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -74,8 +73,8 @@ jest.mock('../src/components/place/PlaceListRow', () => {
   const actual = jest.requireActual('../src/components/place/PlaceListRow');
   return {...actual, PlaceListRow: jest.fn(actual.PlaceListRow)};
 });
-jest.mock('../src/pages/place-detail/components/PlacePostGrid', () => {
-  const actual = jest.requireActual('../src/pages/place-detail/components/PlacePostGrid');
+jest.mock('../src/components/PostCard', () => {
+  const actual = jest.requireActual('../src/components/PostCard');
   return {...actual, PostCard: jest.fn(actual.PostCard)};
 });
 
@@ -158,8 +157,8 @@ async function renderScreen(view: 'places' | 'posts') {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = ReactTestRenderer.create(
-      <Profiler id="SavedPlacesScreen" onRender={() => { profile.commits += 1; }}>
-        <SavedPlacesScreen onOpenDetail={jest.fn()} />
+      <Profiler id="SavedBoxScreen" onRender={() => { profile.commits += 1; }}>
+        <SavedBoxScreen onOpenDetail={jest.fn()} />
       </Profiler>,
     );
   });
@@ -229,7 +228,7 @@ test('장소 ↔ 게시물 탭을 오가는 동안', async () => {
   recordRenderMetric('savedBox.toggle.rowRenders', '보관함 탭 전환 2번 중 장소 행 렌더', rows);
   recordRenderMetric('savedBox.toggle.cardRenders', '보관함 탭 전환 2번 중 게시물 카드 렌더', cards);
 
-  expect(renderer.root.findAllByType(SavedPlaceGrid)).toHaveLength(1);
+  expect(renderer.root.findAllByType(PlaceGrid)).toHaveLength(1);
   await cleanup();
 });
 
@@ -281,7 +280,7 @@ test(`목록을 ${SCROLL_EVENTS}번 스크롤하는 동안`, async () => {
 
 test('편집 모드에서 장소 하나를 선택하는 동안', async () => {
   const {renderer, reset, counts, cleanup} = await renderScreen('places');
-  const grid = () => renderer.root.findByType(SavedPlaceGrid);
+  const grid = () => renderer.root.findByType(PlaceGrid);
   await act(async () => {
     grid().props.onLongPressPlace();
   });
@@ -302,7 +301,7 @@ test('편집 모드에서 장소 하나를 선택하는 동안', async () => {
 test(`링크 저장 창에 링크를 한 글자씩 ${LINK_TEXT.length}번 입력하는 동안`, async () => {
   const {renderer, reset, counts, cleanup} = await renderScreen('places');
   await act(async () => {
-    renderer.root.findByType(SavedPlacesRecentShares).props.onPressAdd();
+    renderer.root.findByType(RecentShares).props.onPressAdd();
   });
   reset();
 
@@ -327,7 +326,7 @@ test(`링크 저장 창에 링크를 한 글자씩 ${LINK_TEXT.length}번 입력
 test(`검색창에 "${SEARCH_TEXT}"를 입력하는 동안`, async () => {
   const {renderer, reset, counts, cleanup} = await renderScreen('places');
   await act(async () => {
-    renderer.root.findByType(SavedPlacesHeader).props.onPressSearch();
+    renderer.root.findByType(SavedPlacesHeader).props.onOpenSearch();
   });
   await settle(1000);
   reset();
@@ -335,8 +334,9 @@ test(`검색창에 "${SEARCH_TEXT}"를 입력하는 동안`, async () => {
   const typed = Array.from(SEARCH_TEXT).map((_, i) => SEARCH_TEXT.slice(0, i + 1));
   for (const value of typed) {
     await act(async () => {
-      const panel = renderer.root.findByType(SavedPlacesSearchPanel);
-      panel.findByType(SearchBar).props.onChangeText(value);
+      // 입력 중 글자는 헤더가 들고 있다(#761). 검색 기록 패널은 그 아래에 펼쳐진다.
+      const header = renderer.root.findByType(SavedPlacesHeader);
+      header.findByType(SearchBar).props.onChangeText(value);
     });
   }
 
@@ -345,7 +345,7 @@ test(`검색창에 "${SEARCH_TEXT}"를 입력하는 동안`, async () => {
   recordRenderMetric('savedBox.searchInput.rowRenders', `보관함 검색어 ${typed.length}번 입력 중 장소 행 렌더`, rows);
 
   expect(
-    renderer.root.findByType(SavedPlacesSearchPanel).findByType(SearchBar).props.value,
+    renderer.root.findByType(SavedPlacesHeader).findByType(SearchBar).props.value,
   ).toBe(SEARCH_TEXT);
   await cleanup();
 });
