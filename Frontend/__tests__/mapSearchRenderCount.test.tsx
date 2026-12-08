@@ -60,8 +60,8 @@ jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
 jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
   BottomSheetViewToggle: () => null,
 }));
-jest.mock('../src/pages/map/components/PlaceFolderAssignPicker', () => ({
-  PlaceFolderAssignPicker: () => null,
+jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
+  FolderSelectSection: () => null,
 }));
 // 실제 시트처럼 지도와, 뒤로 가기 미리보기·지금 화면 두 페이지를 그립니다.
 jest.mock('../src/pages/map/components/PlaceResultSheet', () => {

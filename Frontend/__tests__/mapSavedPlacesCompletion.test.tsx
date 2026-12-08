@@ -54,8 +54,8 @@ jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
 jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
   BottomSheetViewToggle: () => null,
 }));
-jest.mock('../src/pages/map/components/PlaceFolderAssignPicker', () => ({
-  PlaceFolderAssignPicker: () => null,
+jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
+  FolderSelectSection: () => null,
 }));
 jest.mock('../src/pages/map/components/PlaceResultSheet', () => ({
   COLLAPSED_SHEET_HEIGHT: 100,

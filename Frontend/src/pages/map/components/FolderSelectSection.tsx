@@ -8,12 +8,13 @@ import { AppModal } from '../../../components/AppModal';
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import { getNextFolderColor } from '../../../entities/folder/color';
 import { MAX_FOLDER_COUNT } from '../../../lib/usePlaceFolders';
+import { FolderSelectRow } from './FolderSelectRow';
 import type { FolderListItem } from './FolderList';
 import { FolderNameDialog } from './FolderNameDialog';
 
 // 장소 상세의 폴더 버튼에서 여는 시트입니다. 한 장소를 여러 폴더에 중복해서 담을 수 있고,
 // onCreateFolder를 넘기면 시트 안에서 새 폴더를 만들 수 있습니다.
-export function PlaceFolderAssignPicker({
+export function FolderSelectSection({
   visible,
   placeName,
   folders,
@@ -108,41 +109,15 @@ export function PlaceFolderAssignPicker({
                 </Text>
               )
             }
-            renderItem={({ item }) => {
-              const checked = selected.includes(item.id);
-              return (
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked }}
-                  onPress={() => toggle(item.id)}
-                  style={[styles.row, styles.assignRow]}
-                >
-                  <View
-                    style={[
-                      styles.assignCheckbox,
-                      checked && styles.assignCheckboxChecked,
-                    ]}
-                  >
-                    {checked ? (
-                      <MaterialIcons color="#ffffff" name="check" size={18} />
-                    ) : null}
-                  </View>
-                  <View
-                    style={[
-                      styles.assignRowDot,
-                      { backgroundColor: item.color },
-                    ]}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.rowName, styles.assignName]}
-                  >
-                    {item.name}
-                  </Text>
-                  <Text style={styles.assignCount}>장소 {item.count}개</Text>
-                </Pressable>
-              );
-            }}
+            renderItem={({ item }) => (
+              <FolderSelectRow
+                name={item.name}
+                color={item.color}
+                count={item.count}
+                checked={selected.includes(item.id)}
+                onPress={() => toggle(item.id)}
+              />
+            )}
           />
         </SafeAreaView>
       </SafeAreaProvider>
@@ -187,23 +162,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  assignCheckboxChecked: {
-    borderColor: '#8FA2FF',
-    backgroundColor: '#8FA2FF',
-  },
-  assignRowDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
   assignName: {
     flex: 1,
     fontSize: 17,
     fontWeight: '700',
-  },
-  assignCount: {
-    fontSize: 14,
-    color: '#8A8FA8',
   },
   row: {
     flexDirection: 'row',
@@ -223,11 +185,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#8FA2FF',
-  },
-  rowName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a2e',
   },
   hint: {
     textAlign: 'center',

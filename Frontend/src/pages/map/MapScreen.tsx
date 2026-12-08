@@ -34,7 +34,7 @@ import {
   BottomSheetViewToggle,
   type BottomSheetView,
 } from './components/BottomSheetViewToggle';
-import { PlaceFolderAssignPicker } from './components/PlaceFolderAssignPicker';
+import { FolderSelectSection } from './components/FolderSelectSection';
 import {
   MAX_FOLDER_COUNT,
   syncSavedPlaceFolderIds,
@@ -1213,7 +1213,7 @@ export function MapScreen({
             }}
             onClose={() => setFolderActionId(null)}
           />
-          <PlaceFolderAssignPicker
+          <FolderSelectSection
             visible={folderAssignPlace !== null}
             placeName={folderAssignPlace?.name ?? ''}
             folders={folderListItems}
