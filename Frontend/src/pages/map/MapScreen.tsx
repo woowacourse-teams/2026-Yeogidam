@@ -26,7 +26,7 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
-import { FolderActionSheet } from './components/FolderActionSheet';
+import { FolderMenuSheet } from './components/FolderMenuSheet';
 import { FolderDetailHeader } from './components/FolderDetailHeader';
 import { FolderList } from './components/FolderList';
 import { FolderNameDialog } from './components/FolderNameDialog';
@@ -1195,7 +1195,7 @@ export function MapScreen({
             onSubmit={handleSubmitFolderName}
             onCancel={() => setFolderDialog(null)}
           />
-          <FolderActionSheet
+          <FolderMenuSheet
             folder={
               folderListItems.find(folder => folder.id === folderActionId) ??
               null

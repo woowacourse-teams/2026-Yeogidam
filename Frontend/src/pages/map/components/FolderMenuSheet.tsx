@@ -7,7 +7,7 @@ import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import type { FolderListItem } from './FolderList';
 
 // 폴더 상세의 ⋯, 폴더 목록 행 길게 누르기에서 여는 바텀 시트입니다.
-export function FolderActionSheet({
+export function FolderMenuSheet({
   folder,
   onEdit,
   onDelete,
@@ -40,7 +40,7 @@ export function FolderActionSheet({
           {folder ? (
             <View style={styles.actionInfo}>
               <View
-                style={[styles.assignDot, { backgroundColor: folder.color }]}
+                style={[styles.colorDot, { backgroundColor: folder.color }]}
               />
               <Text numberOfLines={1} style={styles.actionName}>
                 {folder.name}
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   actionDeleteText: {
     color: '#E5484D',
   },
-  assignDot: {
+  colorDot: {
     width: 20,
     height: 20,
     borderRadius: 10,
