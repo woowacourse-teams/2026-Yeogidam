@@ -242,18 +242,18 @@ export function SavedBoxScreen({
   const initialScrollOffsetRef = useRef(initialScrollOffset);
   const hasRestoredInitialScrollRef = useRef(false);
   const { bottom: bottomInset } = useSafeAreaInsets();
-  // 링크 입력창 열림. 최근 공유 줄(+ 버튼)이 열고 LinkDialogSection이 닫습니다. // 기준 2
+  // 🤝 링크 입력창 열림. 최근 공유 줄(+ 버튼)이 열고 LinkDialogSection이 닫습니다.
   const [isDialogVisible, setIsDialogVisible] = useState(false);
-  // 장소/게시물 탭. 토글·그리드·편집·무한 스크롤이 함께 씁니다. // 기준 2
+  // 🤝 장소/게시물 탭. 토글·그리드·편집·무한 스크롤이 함께 씁니다.
   const [libraryView, setLibraryView] = useState<SavedLibraryView>('posts');
-  // 편집 중인지와 고른 항목입니다. 탭을 바꾸면 편집이 끝나므로, 편집하는 것은 늘 지금 탭(libraryView)의 항목입니다.
-  // 토글의 편집 버튼, 그리드, 하단 버튼, 뒤로가기가 함께 씁니다. // 기준 2
+  // 🤝 편집 중인지와 고른 항목입니다. 탭을 바꾸면 편집이 끝나므로, 편집하는 것은 늘 지금 탭(libraryView)의 항목입니다.
+  // 토글의 편집 버튼, 그리드, 하단 버튼, 뒤로가기가 함께 씁니다.
   const [isEditing, setIsEditing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
     () => new Set(),
   );
+  // 🤝 최근 공유 목록. 최근 공유 줄, 보관함이 비었는지 판단(hasSavedPlaces), 게시물 삭제 뒤 표시가 함께 씁니다.
   // 탭을 다시 눌러 화면이 새로 마운트돼도 최근 공유 줄이 비지 않도록 폴러의 마지막 결과로 시작합니다.
-  // 최근 공유 목록. 최근 공유 줄, 보관함이 비었는지 판단(hasSavedPlaces), 게시물 삭제 뒤 표시가 함께 씁니다. // 기준 2
   const [sharedReels, setSharedReels] = useState<HistoryReel[]>(
     () => (isGuest ? [] : getRecentSharesSnapshot()?.reels ?? []),
   );
@@ -269,8 +269,8 @@ export function SavedBoxScreen({
       posts,
     };
   });
-  // 게시물 목록과 다음 페이지 커서. 게시물 그리드, 빈 결과 안내, 보관함이 비었는지 판단, 스크롤 끝 다음 페이지,
-  // 그리드 아래 오류 문구의 재요청, 게시물 삭제가 함께 씁니다. // 기준 2
+  // 🤝 게시물 목록과 다음 페이지 커서. 게시물 그리드, 빈 결과 안내, 보관함이 비었는지 판단, 스크롤 끝 다음 페이지,
+  // 그리드 아래 오류 문구의 재요청, 게시물 삭제가 함께 씁니다.
   const [postReels, setPostReels] = useState<HistoryReel[]>(
     () => startupCache?.posts?.reels ?? [],
   );
@@ -279,7 +279,7 @@ export function SavedBoxScreen({
   );
   // 캐시로 그린 게시물을 서버 응답으로 바꾸는 첫 요청은 "불러오는 중" 문구 없이 조용히 한다.
   const hasPostsFromCacheRef = useRef(Boolean(startupCache?.posts));
-  // 게시물 불러오기 상태. 그리드 아래 문구와 빈 결과 안내가 함께 씁니다(postError는 보관함이 비었는지 판단에도). // 기준 2
+  // 🤝 게시물 불러오기 상태. 그리드 아래 문구와 빈 결과 안내가 함께 씁니다(postError는 보관함이 비었는지 판단에도).
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   // 검색 기록 패널이 열렸는지(배치 상태). 헤더, 검색 기록 패널, 뒤로가기가 함께 씁니다.
@@ -289,8 +289,8 @@ export function SavedBoxScreen({
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isRecentSearchesHydrated, setIsRecentSearchesHydrated] =
     useState(false);
-  // 저장한 장소와 불러오기 상태. 보관함이 비었는지 판단(빈 화면·오류·스켈레톤 분기), 장소 그리드, 빈 결과 안내,
-  // 오류 띠, 헤더 고정 위치, 스크롤 위쪽 여백, 화면 조회 분석, 스크롤 위치 복원, 검색, 장소 삭제가 함께 씁니다. // 기준 2
+  // 🤝 저장한 장소와 불러오기 상태. 보관함이 비었는지 판단(빈 화면·오류·스켈레톤 분기), 장소 그리드, 빈 결과 안내,
+  // 오류 띠, 헤더 고정 위치, 스크롤 위쪽 여백, 화면 조회 분석, 스크롤 위치 복원, 검색, 장소 삭제가 함께 씁니다.
   const [places, setPlaces] = useState<Place[]>(
     providedPlaces ?? cachedSavedPlaces ?? startupCache?.places ?? [],
   );
@@ -320,11 +320,11 @@ export function SavedBoxScreen({
   const [isRefreshing, setIsRefreshing] = useState(false);
   // 삭제 중인지. 그리는 곳은 하단 버튼 하나지만, 중복 실행을 막는 삭제 함수들이 Screen에 있어 함께 둡니다.
   const [isDeleting, setIsDeleting] = useState(false);
-  // 삭제 오류. 삭제 오류 띠, 헤더 고정 위치, 스크롤 위쪽 여백이 함께 씁니다. // 기준 2
+  // 🤝 삭제 오류. 삭제 오류 띠, 헤더 고정 위치, 스크롤 위쪽 여백이 함께 씁니다.
   const [deleteError, setDeleteError] = useState<SavedPlacesApiError | null>(
     null,
   );
-  // 장소를 찾는 중인 공유. processingReelId는 공유 진행 추적만 쓰고, processingReel은 최근 공유 줄의 임시 카드에도 씁니다. // 기준 2
+  // 🤝 장소를 찾는 중인 공유. processingReelId는 공유 진행 추적만 쓰고, processingReel은 최근 공유 줄의 임시 카드에도 씁니다.
   // 공유 진행 추적을 훅으로 옮길지는 기준 2에서 정합니다.
   const [processingReelId, setProcessingReelId] = useState<string | null>(null);
   const [processingReel, setProcessingReel] =
@@ -366,7 +366,7 @@ export function SavedBoxScreen({
   // 이 화면에서 장소 찾기를 시작한 공유입니다. 상태 확인 폴링이 90초 뒤 멈춰도
   // 최근 공유 목록에서 끝난 것을 보고 결과를 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
-  // 최근 공유 줄에서 초점을 옮길 공유. 링크 입력창이 저장 뒤 요청하고 최근 공유 줄이 받습니다. // 기준 2
+  // 🤝 최근 공유 줄에서 초점을 옮길 공유. 링크 입력창이 저장 뒤 요청하고 최근 공유 줄이 받습니다.
   const [recentShareFocusRequest, setRecentShareFocusRequest] = useState<{
     reelId: string;
     requestId: number;
@@ -397,7 +397,7 @@ export function SavedBoxScreen({
   );
   const hasSavedPlaces =
     places.length > 0 || postReels.length > 0 || sharedReels.length > 0 || postError !== null;
-  // 고른 카테고리. 카테고리 칩, 장소 그리드 필터, 빈 결과 안내가 함께 씁니다. // 기준 2
+  // 🤝 고른 카테고리. 카테고리 칩, 장소 그리드 필터, 빈 결과 안내가 함께 씁니다.
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const activeCategory = selectedCategory;
   // 검색어가 있으면 보관함 화면은 그대로 두고 그리드 내용만 검색 결과로 바꿉니다.
