@@ -107,13 +107,11 @@ type BottomSheetProps = {
   /** 장소 상세에는 바텀 네비게이션이 없어 하단 안전 영역만큼만 띄웁니다. */
   detailBottomOffset?: number;
   onExpandedChange?: (isExpanded: boolean) => void;
-  onVisibleHeightChange?: (height: number) => void;
   collapseSignal?: number;
   mapPanCollapseSignal?: number;
   expandSignal?: number;
   openPlace?: Place | null;
   openPlaceContext?: SavedPlaceViewContext | null;
-  openPlaceId?: string;
   openPlaceSignal?: number;
   backToPlaceListSignal?: number;
   onDetailViewChange?: (isDetailView: boolean, placeId: string | null) => void;
@@ -173,13 +171,11 @@ export function BottomSheet({
   bottomTabOffset = 0,
   detailBottomOffset = 0,
   onExpandedChange,
-  onVisibleHeightChange,
   collapseSignal = 0,
   mapPanCollapseSignal = 0,
   expandSignal = 0,
   openPlace,
   openPlaceContext,
-  openPlaceId,
   openPlaceSignal = 0,
   backToPlaceListSignal = 0,
   onDetailViewChange,
@@ -330,18 +326,6 @@ export function BottomSheet({
     ? 1
     : activeSnapIndex;
 
-  const reportVisibleHeight = useCallback(
-    (offset: number) => {
-      onVisibleHeightChange?.(sheetHeight - offset);
-    },
-    [onVisibleHeightChange, sheetHeight],
-  );
-  useLayoutEffect(() => {
-    // Report the actual destination, including a collapsed/expanded list.
-    // A route change must not temporarily reapply the initial middle height.
-    reportVisibleHeight(snapOffsets[activeSnapIndex]);
-  }, [activeSnapIndex, reportVisibleHeight, snapOffsets]);
-
   const recordResultsScroll = useCallback((offset: number) => {
     const nextOffset = Math.max(0, offset);
     const restoringOffset = restoringResultsScrollOffsetRef.current;
@@ -480,7 +464,6 @@ export function BottomSheet({
       }
       setActiveSnapIndex(nearestSnapIndex);
       updatePageMode(nextIsPageMode);
-      reportVisibleHeight(nearestOffset);
       if (completingPageSwipe.current) {
         targetTranslateY.stopAnimation();
         targetTranslateY.setValue(nearestOffset);
@@ -497,7 +480,6 @@ export function BottomSheet({
     [
       activeSnapIndex,
       collapsedOffset,
-      reportVisibleHeight,
       selectedPlace,
       snapOffsets,
       topOffset,
@@ -546,14 +528,12 @@ export function BottomSheet({
     translateY.stopAnimation();
     translateY.setValue(offset);
     currentOffset.current = offset;
-    reportVisibleHeight(offset);
   }, [
     activeSnapIndex,
     collapsedOffset,
     hasDetail,
     listTopOffset,
     middleOffset,
-    reportVisibleHeight,
     sheetHeight,
     snapOffsets,
     translateY,
@@ -598,33 +578,23 @@ export function BottomSheet({
   useEffect(() => {
     if (
       openPlaceSignal === handledOpenPlaceSignal.current ||
-      (!openPlace && !openPlaceId)
+      !openPlace
     ) {
       return;
     }
-
-    const place =
-      openPlace ?? places.find(candidate => candidate.id === openPlaceId);
-    // A marker press recentres the map, during which the visible-place list is
-    // intentionally cleared until native reports the new bounds. Do not
-    // consume this request during that transient empty state; retry when the
-    // list is populated again.
-    if (!place) return;
 
     handledOpenPlaceSignal.current = openPlaceSignal;
     detailEntrySnapIndex.current = activeSnapIndex;
     detailTranslateY.stopAnimation();
     detailTranslateY.setValue(currentOffset.current);
-    setSelectedPlace(place);
+    setSelectedPlace(openPlace);
     setSelectedPlaceViewContext(openPlaceContext ?? null);
     snapTo(snapOffsets[1], detailTranslateY);
   }, [
     detailTranslateY,
     openPlace,
     openPlaceContext,
-    openPlaceId,
     openPlaceSignal,
-    places,
     activeSnapIndex,
     snapOffsets,
     snapTo,
