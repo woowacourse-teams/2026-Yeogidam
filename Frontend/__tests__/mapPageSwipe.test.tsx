@@ -14,9 +14,9 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { Place } from '../src/entities/place/types';
 import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
 import {
-  PlaceResultSheet,
-  type MapSheetPage,
-} from '../src/pages/map/components/PlaceResultSheet';
+  BottomSheet,
+  type BottomSheetPage,
+} from '../src/pages/map/components/BottomSheet';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 
 jest.mock('posthog-react-native', () => ({ usePostHog: () => null }));
@@ -62,7 +62,7 @@ const place: Place = {
 };
 const places = [place];
 const guestReelsByPlace = { one: [] };
-const renderPage = (sheet: React.ReactNode, page: MapSheetPage) => (
+const renderPage = (sheet: React.ReactNode, page: BottomSheetPage) => (
   <View testID={`map-frame-${page.isDetail ? 'detail' : 'list'}`}>
     <Text>지도 배경</Text>
     <Text>검색창</Text>
@@ -71,12 +71,12 @@ const renderPage = (sheet: React.ReactNode, page: MapSheetPage) => (
   </View>
 );
 async function render(
-  overrides: Partial<React.ComponentProps<typeof PlaceResultSheet>> = {},
+  overrides: Partial<React.ComponentProps<typeof BottomSheet>> = {},
 ) {
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <PlaceResultSheet
+      <BottomSheet
         pageHeight={800}
         bottomTabOffset={80}
         places={places}
@@ -174,7 +174,7 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
   function FolderFlow() {
     const [opened, setOpened] = React.useState(true);
     return (
-      <PlaceResultSheet
+      <BottomSheet
         pageHeight={800}
         bottomTabOffset={80}
         places={places}
@@ -327,10 +327,10 @@ test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카�
 
 test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이에 고정되고 복귀 후 내려가지 않는다', async () => {
   const renderer = await render();
-  const props = renderer.root.findByType(PlaceResultSheet)
-    .props as React.ComponentProps<typeof PlaceResultSheet>;
+  const props = renderer.root.findByType(BottomSheet)
+    .props as React.ComponentProps<typeof BottomSheet>;
   await act(async () =>
-    renderer.update(<PlaceResultSheet {...props} collapseSignal={1} />),
+    renderer.update(<BottomSheet {...props} collapseSignal={1} />),
   );
   const getListTranslation = () => {
     const stack = renderer.root.findByType(SwipeBackStack);
@@ -344,7 +344,7 @@ test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이
   expect(listTranslation.__getValue()).toBe(585);
   await act(async () =>
     renderer.update(
-      <PlaceResultSheet
+      <BottomSheet
         {...props}
         collapseSignal={1}
         openPlace={place}

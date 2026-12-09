@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 29,
   },
-  // 결과 시트의 '아직 저장한 장소가 없어요'와 같은 크기·위치 보정입니다.
+  // 바텀시트 장소 목록의 '아직 저장한 장소가 없어요'와 같은 크기·위치 보정입니다.
   emptyIllustration: {
     width: 132,
     height: 96,

@@ -65,10 +65,10 @@ import {
   COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
   COLLAPSED_SHEET_HEIGHT,
   LIST_TOP_GAP,
-  PlaceResultSheet,
-  type MapSheetPage,
+  BottomSheet,
+  type BottomSheetPage,
   type PlaceResultEmptyState,
-} from './components/PlaceResultSheet';
+} from './components/BottomSheet';
 import GoogleMapNativeComponent from '../../../spec/GoogleMapNativeComponent';
 import { GOOGLE_MAP_ZOOM_STYLES_JSON } from './googleMapStyles';
 import subwayStations from './subwayStations.json';
@@ -173,7 +173,7 @@ export function MapScreen({
   // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  // 🤝 지도(핀: folderScopedPlaces로 폴더 장소만 · 핀 색) · 결과 시트(어느 페이지 A 장소 / B 폴더 목록 / C 열린 폴더를 그릴지)
+  // 🤝 지도(핀: folderScopedPlaces로 폴더 장소만 · 핀 색) · 바텀시트(어느 페이지 A 장소 / B 폴더 목록 / C 열린 폴더를 그릴지)
   // — 탭과 열린 폴더는 핀을 거르는 필터이면서 시트 페이지를 고르는 값이라, 지도와 시트의 공통 부모인 이 화면에 둔다.
   //   값을 보고 페이지를 고르는 일은 시트가 한다. (#765 5단계 결정)
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
@@ -712,7 +712,7 @@ export function MapScreen({
     openedFolderId,
   ]);
 
-  const renderMap = (page: MapSheetPage) => {
+  const renderMap = (page: BottomSheetPage) => {
     if (page.isDetail && !detailCameraRef.current) {
       // Keep the map padding unchanged while the detail sheet opens.
       const markerCamera =
@@ -859,7 +859,7 @@ export function MapScreen({
     );
   };
 
-  const renderMapPage = (sheet: React.ReactNode, page: MapSheetPage) => {
+  const renderMapPage = (sheet: React.ReactNode, page: BottomSheetPage) => {
     // 목록·상세 시트는 카테고리 칩 아래에서 멈추므로, 현재 위치 버튼도 그 위치에서
     // 사라지도록 페이드 시작점을 맞춥니다.
     const locationFadeStart =
@@ -978,7 +978,7 @@ export function MapScreen({
       onLayout={event => setMapHeight(event.nativeEvent.layout.height)}
     >
       {mapHeight > 0 ? (
-        <PlaceResultSheet
+        <BottomSheet
           onOpenReel={onOpenReel}
           isActive={isActive}
           onBackGestureRegionChange={onBackGestureRegionChange}

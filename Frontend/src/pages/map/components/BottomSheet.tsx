@@ -69,7 +69,7 @@ import {
   type BottomSheetListControl,
 } from './BottomSheetList';
 
-export type MapSheetPage = {
+export type BottomSheetPage = {
   isBackPreview?: boolean;
   clearsSearch?: boolean;
   isDetail: boolean;
@@ -170,13 +170,13 @@ function PlaceResultEmptyMessage({
   );
 }
 
-type PlaceResultSheetProps = {
+type BottomSheetProps = {
   /** 지정하면 장소 상세의 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
   pageHeight: number;
-  renderPage: (sheet: React.ReactNode, page: MapSheetPage) => React.ReactNode;
+  renderPage: (sheet: React.ReactNode, page: BottomSheetPage) => React.ReactNode;
   /** Keep the native map outside the sheet navigation stack. */
-  renderMap?: (page: MapSheetPage) => React.ReactNode;
+  renderMap?: (page: BottomSheetPage) => React.ReactNode;
   isActive?: boolean;
   pageBackAvailable?: boolean;
   pageBackStateKey?: string;
@@ -250,7 +250,7 @@ const EMPTY_PLACE_COUNTS: Record<string, number> = {};
 // places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
 type ListPage = 'places' | 'folders' | 'folder-detail';
 
-export function PlaceResultSheet({
+export function BottomSheet({
   onOpenReel,
   pageHeight,
   renderPage,
@@ -295,7 +295,7 @@ export function PlaceResultSheet({
   onDeleteGuestPlaces,
   onEditPlaceFolders,
   getPlaceFoldersLabel,
-}: PlaceResultSheetProps) {
+}: BottomSheetProps) {
   const canOpenDetailMore =
     guestReelsByPlace === undefined || onDeleteGuestPlaces !== undefined;
   const posthog = usePostHog();
