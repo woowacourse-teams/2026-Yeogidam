@@ -390,7 +390,10 @@ export function MapScreen({
     }
     return allPlacesWithCoordinates;
   }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
-  // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수. 저장 장소는 MapScreen만 갖고 있어 여기서 센다. // 기준 2
+  // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수.
+  // 🤝 FolderListSection(폴더 목록의 개수) · FolderSelectSection(폴더 선택 시트의 개수, folderListItems로)
+  // — 저장 장소는 지도(핀·카메라)와 시트(목록·검색·빈 목록 안내)가 함께 써서 둘의 공통 부모인 이 화면에 있다.
+  //   개수도 같은 저장 장소로 세야 핀·목록과 숫자가 맞으므로, 여기서 한 번 세어 두 Section에 넘긴다.
   const placeCountByFolderId = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const place of allPlacesWithCoordinates) {

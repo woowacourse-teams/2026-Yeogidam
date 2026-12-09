@@ -6,7 +6,7 @@ import type { FolderListItem } from './FolderListSection';
 import { FolderMenuSection } from './FolderMenuSection';
 
 // 열린 폴더 화면을 맡습니다.
-// 지금은 폴더 머리와 ⋯로 여는 폴더 메뉴까지 맡고, #765에서 장소 목록과 빈 폴더 안내도 이 안으로 들어옵니다.
+// 지금은 폴더 상단(이름·개수·⋯ 버튼)과 ⋯로 여는 폴더 메뉴까지 맡고, #765에서 장소 목록과 빈 폴더 안내도 이 안으로 들어옵니다.
 export function FolderDetailSection({
   folder,
   onDeleted,
@@ -17,6 +17,9 @@ export function FolderDetailSection({
   onDeleted: (folderId: string) => void;
 }) {
   const analytics = useScreenAnalytics('map');
+  // 🤝 FolderDetailHeader(⋯로 메뉴 엶) · FolderMenuSection(메뉴 열림)
+  // — ⋯ 버튼은 FolderDetailHeader 안에 있지만 메뉴는 그 밖에 형제로 뜬다. 둘을 함께 그리는 이 Section이
+  //   가장 가까운 공통 부모라 여기에 둔다. (전에는 MapScreen의 folderActionId였다)
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (

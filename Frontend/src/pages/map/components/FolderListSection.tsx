@@ -42,6 +42,9 @@ export function FolderListSection({
   // 목록은 탭을 오갈 때마다 다시 붙으므로 서버에서 새로 받지 않고 받아 둔 폴더만 읽습니다.
   const { folders, createFolder } = usePlaceFolders(true, { refresh: false });
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  // 🤝 FolderListRow(길게 눌러 폴더 고름) · FolderMenuSection(고른 폴더로 메뉴 띄움)
+  // — 메뉴는 행마다 따로 뜨지 않고 목록 전체에 하나만 뜬다. 어느 행이 눌렸는지와 메뉴를 함께 아는 곳은
+  //   행들과 메뉴를 같이 그리는 이 Section뿐이라 여기에 둔다. (전에는 MapScreen의 folderActionId였다)
   const [menuFolderId, setMenuFolderId] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
   const items: FolderListItem[] = folders.map(folder => ({
