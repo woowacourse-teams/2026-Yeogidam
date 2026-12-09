@@ -26,7 +26,6 @@ import {
   Easing,
   Keyboard,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -49,7 +48,6 @@ import {
 } from '../../analytics/savedPlaceEvents';
 import { setLibraryPersonProperties } from '../../analytics/personProperties';
 import {
-  bottomNavigationBarContainerStyle,
   getBottomNavigationBarOffset,
 } from '../../components/BottomNavigationBar';
 import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
@@ -62,7 +60,10 @@ import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
 import { PlaceGrid } from './components/PlaceGrid';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
-import { SavedPlacesLinkDialog } from './components/SavedPlacesLinkDialog';
+import {
+  LinkDialogSection,
+  type SaveLinkResult,
+} from './components/LinkDialogSection';
 import {
   SavedPlacesEmptyResult,
   type SavedPlacesEmptyResultVariant,
@@ -73,12 +74,15 @@ import {
   useScreenReaderEnabled,
   visuallyHiddenTextStyle,
 } from '../../lib/accessibility';
-import { RecentShares } from './components/RecentShares';
+import { RecentSharesSection } from './components/RecentSharesSection';
 import {
   type SavedLibraryView,
   SavedPlacesViewToggle,
 } from './components/SavedPlacesViewToggle';
 import { PostGrid } from './components/PostGrid';
+import { EditActionBar } from './components/EditActionBar';
+import { GridStatusText } from './components/GridStatusText';
+import { ErrorBanner } from './components/ErrorBanner';
 import {
   INITIAL_BAR_REVEAL,
   INITIAL_BAR_SCROLL_STATE,
@@ -113,7 +117,6 @@ import type {
 } from '../../entities/content/types';
 import {
   normalizeReelError,
-  ReelApiError,
 } from '../../entities/content/errors';
 import {
   getSharedSaveState,
@@ -150,6 +153,26 @@ const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
 // 장소 찾기가 이만큼 지나도 끝나지 않으면 멈춘 게 아니라고 한 번 알립니다.
 const SHARE_STILL_PROCESSING_ANNOUNCE_MS = 10_000;
 
+// 편집 동작마다 탭별로 보내는 분석 이벤트 이름과 스크린 리더 안내입니다.
+const EDIT_EVENTS = {
+  places: {
+    start: 'edit_start',
+    cancel: 'edit_cancel',
+    longPress: 'edit_long_press',
+    toggle: 'toggle_place_selection',
+    announceStart:
+      '편집 모드. 북마크를 해제할 장소를 두 번 탭해 고른 뒤 화면 아래 북마크 해제 버튼을 눌러요',
+  },
+  posts: {
+    start: 'post_edit_start',
+    cancel: 'post_edit_cancel',
+    longPress: 'post_edit_long_press',
+    toggle: 'toggle_post_selection',
+    announceStart:
+      '편집 모드. 삭제할 게시물을 두 번 탭해 고른 뒤 화면 아래 삭제하기 버튼을 눌러요',
+  },
+} as const;
+
 // 폴링은 대부분 같은 목록을 돌려줍니다. 내용이 같으면 이전 배열을 그대로 써서 보관함 전체를 다시 그리지 않습니다.
 function isSameHistoryReels(current: HistoryReel[], next: HistoryReel[]) {
   return (
@@ -168,19 +191,6 @@ function isSameHistoryReels(current: HistoryReel[], next: HistoryReel[]) {
 // 상세페이지로 이동하면 이 화면이 언마운트되므로, 복귀 시 최신 요청을
 // 기다리는 동안 기존 목록을 바로 보여주기 위한 메모리 캐시입니다.
 let cachedSavedPlaces: Place[] | null = null;
-
-type ShareApiDiagnostics = {
-  source: SaveSource;
-  requestUrl: string;
-  saveStatus: ReelProcessingStatus['processing_status'];
-  reelId: string;
-  reused: boolean | null;
-  saveFailureReason: string | null;
-  statusQueryCount: number;
-  lastQueriedAt: Date | null;
-  queriedStatus: ReelProcessingStatus['processing_status'] | null;
-  queryFailureReason: string | null;
-};
 
 const EMPTY_GUEST_PLACES: Place[] = [];
 
@@ -232,14 +242,17 @@ export function SavedBoxScreen({
   const initialScrollOffsetRef = useRef(initialScrollOffset);
   const hasRestoredInitialScrollRef = useRef(false);
   const { bottom: bottomInset } = useSafeAreaInsets();
+  // 🤝 링크 입력창 열림. 최근 공유 줄(+ 버튼)이 열고 LinkDialogSection이 닫습니다.
   const [isDialogVisible, setIsDialogVisible] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  // 🤝 장소/게시물 탭. 토글·그리드·편집·무한 스크롤이 함께 씁니다.
   const [libraryView, setLibraryView] = useState<SavedLibraryView>('posts');
-  // 게시물 삭제와 장소 북마크 해제는 별도의 선택 상태를 사용합니다.
-  const [isEditingPosts, setIsEditingPosts] = useState(false);
-  const [selectedPostIds, setSelectedPostIds] = useState<Set<string>>(
+  // 🤝 편집 중인지와 고른 항목입니다. 탭을 바꾸면 편집이 끝나므로, 편집하는 것은 늘 지금 탭(libraryView)의 항목입니다.
+  // 토글의 편집 버튼, 그리드, 하단 버튼, 뒤로가기가 함께 씁니다.
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
     () => new Set(),
   );
+  // 🤝 최근 공유 목록. 최근 공유 줄, 보관함이 비었는지 판단(hasSavedPlaces), 게시물 삭제 뒤 표시가 함께 씁니다.
   // 탭을 다시 눌러 화면이 새로 마운트돼도 최근 공유 줄이 비지 않도록 폴러의 마지막 결과로 시작합니다.
   const [sharedReels, setSharedReels] = useState<HistoryReel[]>(
     () => (isGuest ? [] : getRecentSharesSnapshot()?.reels ?? []),
@@ -256,6 +269,8 @@ export function SavedBoxScreen({
       posts,
     };
   });
+  // 🤝 게시물 목록과 다음 페이지 커서. 게시물 그리드, 빈 결과 안내, 보관함이 비었는지 판단, 스크롤 끝 다음 페이지,
+  // 그리드 아래 오류 문구의 재요청, 게시물 삭제가 함께 씁니다.
   const [postReels, setPostReels] = useState<HistoryReel[]>(
     () => startupCache?.posts?.reels ?? [],
   );
@@ -264,16 +279,18 @@ export function SavedBoxScreen({
   );
   // 캐시로 그린 게시물을 서버 응답으로 바꾸는 첫 요청은 "불러오는 중" 문구 없이 조용히 한다.
   const hasPostsFromCacheRef = useRef(Boolean(startupCache?.posts));
+  // 🤝 게시물 불러오기 상태. 그리드 아래 문구와 빈 결과 안내가 함께 씁니다(postError는 보관함이 비었는지 판단에도).
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
-  const [selectedPlaceIds, setSelectedPlaceIds] = useState<Set<string>>(
-    () => new Set(),
-  );
+  // 검색 기록 패널이 열렸는지(배치 상태). 헤더, 검색 기록 패널, 뒤로가기가 함께 씁니다.
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  // 최근 검색어. 그리는 곳은 검색 기록 패널 하나지만, 쓰는 곳은 헤더와 패널이 함께 부르는 Screen의 검색 실행(submitSearch)이라 Screen에 둡니다.
+  // 저장 effect는 불러오기를 마친 뒤(isRecentSearchesHydrated)에만 기기에 저장합니다.
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isRecentSearchesHydrated, setIsRecentSearchesHydrated] =
     useState(false);
-  const [linkValue, setLinkValue] = useState('');
+  // 🤝 저장한 장소와 불러오기 상태. 보관함이 비었는지 판단(빈 화면·오류·스켈레톤 분기), 장소 그리드, 빈 결과 안내,
+  // 오류 띠, 헤더 고정 위치, 스크롤 위쪽 여백, 화면 조회 분석, 스크롤 위치 복원, 검색, 장소 삭제가 함께 씁니다.
   const [places, setPlaces] = useState<Place[]>(
     providedPlaces ?? cachedSavedPlaces ?? startupCache?.places ?? [],
   );
@@ -299,17 +316,20 @@ export function SavedBoxScreen({
     });
     return () => cancelAnimationFrame(frame);
   }, [startupCache]);
+  // 당겨서 새로고침 중인지(배치 상태).
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [linkError, setLinkError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // 삭제 중인지. 그리는 곳은 하단 버튼 하나지만, 중복 실행을 막는 삭제 함수들이 Screen에 있어 함께 둡니다.
   const [isDeleting, setIsDeleting] = useState(false);
+  // 🤝 삭제 오류. 삭제 오류 띠, 헤더 고정 위치, 스크롤 위쪽 여백이 함께 씁니다.
   const [deleteError, setDeleteError] = useState<SavedPlacesApiError | null>(
     null,
   );
+  // 🤝 장소를 찾는 중인 공유. processingReelId는 공유 진행 추적만 쓰고, processingReel은 최근 공유 줄의 임시 카드에도 씁니다.
+  // 공유 진행 추적을 훅으로 옮길지는 기준 2에서 정합니다.
   const [processingReelId, setProcessingReelId] = useState<string | null>(null);
   const [processingReel, setProcessingReel] =
     useState<ReelProcessingStatus | null>(null);
-  const [showSaveSuccess, setShowSaveSuccess] = useState(false);
+  // 장소 찾기가 끝나 목록을 다시 불러올 공유. 공유 진행 추적만 씁니다.
   const [completedRefreshIds, setCompletedRefreshIds] = useState<string[]>([]);
   const completedShareIdsRef = useRef<Set<string> | null>(null);
   const queueCompletedRefresh = useCallback((reelId: string) => {
@@ -317,16 +337,11 @@ export function SavedBoxScreen({
       current.includes(reelId) ? current : [...current, reelId],
     );
   }, []);
-  const [_statusQueryError, setStatusQueryError] =
-    useState<ReelApiError | null>(null);
-  const [_isSaveResponseFailure, setIsSaveResponseFailure] = useState(false);
-  const [_shareApiDiagnostics, setShareApiDiagnostics] =
-    useState<ShareApiDiagnostics | null>(null);
-  const [_lastRequestId, setLastRequestId] = useState<string | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   // 토글·카테고리 칩 바를 고정하기 위한 스크롤 위치와 바의 원래 y 위치입니다.
   const scrollY = useRef(new Animated.Value(0)).current;
   const screenReaderEnabled = useScreenReaderEnabled();
+  // 스크롤 안 바의 위치와 높이(배치 상태). 고정 바, 자리 확보용 바, 헤더가 함께 씁니다.
   const [libraryBarLayout, setLibraryBarLayout] = useState<{
     top: number;
     height: number;
@@ -351,16 +366,11 @@ export function SavedBoxScreen({
   // 이 화면에서 장소 찾기를 시작한 공유입니다. 상태 확인 폴링이 90초 뒤 멈춰도
   // 최근 공유 목록에서 끝난 것을 보고 결과를 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
+  // 🤝 최근 공유 줄에서 초점을 옮길 공유. 링크 입력창이 저장 뒤 요청하고 최근 공유 줄이 받습니다.
   const [recentShareFocusRequest, setRecentShareFocusRequest] = useState<{
     reelId: string;
     requestId: number;
   } | null>(null);
-  const pendingRecentShareFocusIdRef = useRef<string | null>(null);
-  const handleLinkDialogDismiss = useCallback(() => {
-    const reelId = pendingRecentShareFocusIdRef.current;
-    pendingRecentShareFocusIdRef.current = null;
-    if (reelId) setRecentShareFocusRequest({reelId, requestId: Date.now()});
-  }, []);
   const shareAnnounceTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const timers = shareAnnounceTimersRef.current;
@@ -387,6 +397,7 @@ export function SavedBoxScreen({
   );
   const hasSavedPlaces =
     places.length > 0 || postReels.length > 0 || sharedReels.length > 0 || postError !== null;
+  // 🤝 고른 카테고리. 카테고리 칩, 장소 그리드 필터, 빈 결과 안내가 함께 씁니다.
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const activeCategory = selectedCategory;
   // 검색어가 있으면 보관함 화면은 그대로 두고 그리드 내용만 검색 결과로 바꿉니다.
@@ -671,16 +682,6 @@ export function SavedBoxScreen({
       verificationKey: string,
     ) => {
       verificationInFlight.add(verificationKey);
-      setShareApiDiagnostics(current =>
-        current
-          ? {
-              ...current,
-              statusQueryCount: current.statusQueryCount + 1,
-              lastQueriedAt: new Date(),
-              queryFailureReason: null,
-            }
-          : current,
-      );
       try {
         // 토큰 갱신과 401 재시도는 Spring API 클라이언트가 처리합니다.
         let currentStatus: ReelProcessingStatus | null;
@@ -701,15 +702,6 @@ export function SavedBoxScreen({
               result: null,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queriedStatus: null,
-                  queryFailureReason: '조회 결과 없음',
-                }
-              : current,
-          );
           setSharedSaveState(null);
           await clearShareResult(state.shareResultId);
           return;
@@ -725,15 +717,6 @@ export function SavedBoxScreen({
             failureReason: currentStatus.failure_reason,
           });
         }
-        setShareApiDiagnostics(current =>
-          current
-            ? {
-                ...current,
-                queriedStatus: currentStatus.processing_status,
-                queryFailureReason: currentStatus.failure_reason,
-              }
-            : current,
-        );
         setSharedSaveState({
           ...state,
           status: currentStatus.processing_status,
@@ -749,14 +732,6 @@ export function SavedBoxScreen({
             message: normalized.message,
           });
         }
-        setShareApiDiagnostics(current =>
-          current
-            ? {
-                ...current,
-                queryFailureReason: normalized.errorCode ?? normalized.message,
-              }
-            : current,
-        );
         // 앱 진입 시 상태를 확인하지 못한 경우 추측으로 카드를 표시하지 않습니다.
       } finally {
         verificationInFlight.delete(verificationKey);
@@ -789,31 +764,12 @@ export function SavedBoxScreen({
       if (!state) {
         // 완료되어 소비했거나 새 공유 URL을 아직 찾지 못한 경우
         // 이전 요청의 진단 정보를 현재 요청처럼 남겨두지 않습니다.
-        setShareApiDiagnostics(null);
         setProcessingReelId(null);
         setProcessingReel(null);
-        setStatusQueryError(null);
         return;
       }
 
       const hasRealReelId = !state.reel.id.startsWith('share-');
-      setShareApiDiagnostics(current =>
-        current?.reelId === state.reel.id && current.requestUrl === state.url
-          ? current
-          : {
-              source:
-                state.source === 'instagram_share' ? 'url_input' : state.source,
-              requestUrl: state.url,
-              saveStatus: state.status,
-              reelId: state.reel.id,
-              reused: state.reused ?? null,
-              saveFailureReason: state.reel.failure_reason,
-              statusQueryCount: 0,
-              lastQueriedAt: null,
-              queriedStatus: null,
-              queryFailureReason: null,
-            },
-      );
       const isShareInProgress =
         state.status === 'PENDING' || state.status === 'PROCESSING';
       // 공유 시트에서 보낸 링크는 이 화면에서 시작한 동작이 아니라 포커스는 그대로 두고 읽어만 줍니다.
@@ -835,8 +791,6 @@ export function SavedBoxScreen({
         // reelId가 오기 전에는 상태 API를 호출하지 않고 응답 대기 카드만 표시합니다.
         setProcessingReelId(null);
         setProcessingReel(state.reel);
-        setStatusQueryError(null);
-        setIsSaveResponseFailure(false);
         announceShareProcessing();
         return;
       }
@@ -849,7 +803,6 @@ export function SavedBoxScreen({
       ) {
         setProcessingReelId(null);
         setProcessingReel(null);
-        setStatusQueryError(null);
         if (!verificationInFlight.has(verificationKey)) {
           verifySharedReelBeforeShowing(state, verificationKey).catch(
             () => undefined,
@@ -869,10 +822,6 @@ export function SavedBoxScreen({
         watchedReelIdsRef.current.add(state.reel.id);
         announceShareProcessing();
       }
-      setIsSaveResponseFailure(state.status === 'FAILED');
-      setShowSaveSuccess(
-        state.status === 'COMPLETED' && state.source === 'url_input',
-      );
       if (state.status === 'COMPLETED' && state.source === 'url_input') {
         queueCompletedRefresh(state.reel.id);
       }
@@ -901,28 +850,19 @@ export function SavedBoxScreen({
     }
     analytics.button('add_link');
     analytics.modal('link_dialog');
-    setLinkError(null);
     setIsDialogVisible(true);
   };
 
-  const closeDialog = () => {
-    if (isSubmitting) {
-      return;
-    }
-    analytics.button('link_dialog_close');
-    setIsDialogVisible(false);
-    setLinkValue('');
-    setLinkError(null);
-  };
+  const hideDialog = useCallback(() => setIsDialogVisible(false), []);
 
-  const handleSaveLink = async () => {
-    if (isSubmitting) {
-      return;
-    }
+  const focusRecentShare = useCallback((reelId: string) => {
+    setRecentShareFocusRequest({reelId, requestId: Date.now()});
+  }, []);
 
-    analytics.button('link_dialog_submit');
+  // 진행 카드와 공유 상태만 바꾸고, 입력창을 닫거나 오류를 보여 주는 일은 LinkDialogSection이 결과를 보고 합니다.
+  const saveLink = async (value: string): Promise<SaveLinkResult> => {
     const normalizedUrl =
-      normalizeInstagramContentUrl(linkValue) ?? linkValue.trim();
+      normalizeInstagramContentUrl(value) ?? value.trim();
     saveRequestIdRef.current = uuidv4();
     const clientRequestId = saveRequestIdRef.current;
     const initialReel: ReelProcessingStatus = {
@@ -936,20 +876,15 @@ export function SavedBoxScreen({
     // 새 링크 요청은 이전 릴스의 카드/폴링 상태를 이어받지 않습니다.
     setProcessingReelId(null);
     setProcessingReel(initialReel);
-    setStatusQueryError(null);
-    setIsSaveResponseFailure(false);
-    setShowSaveSuccess(false);
     setSharedSaveState({
       url: normalizedUrl,
       status: 'PROCESSING',
       source: 'url_input',
       reel: initialReel,
     });
-    setIsSubmitting(true);
-    setLinkError(null);
     try {
       const response = await saveContent(
-        linkValue,
+        value,
         'url_input',
         clientRequestId,
       );
@@ -980,19 +915,14 @@ export function SavedBoxScreen({
         // 입력창이 닫힌 뒤 포커스가 갈 곳이 없으므로 방금 추가한 공유로 옮깁니다.
         // 썸네일 label이 진행 상태를 읽어 주므로 따로 안내하지 않습니다.
         if (isFinished) announcedResultIdsRef.current.add(response.reelId);
-        if (Platform.OS === 'ios') {
-          // iOS는 입력창이 다 닫히기 전에 포커스를 옮기면 VoiceOver가 닫힌 뒤 위치를 다시 정해 덮어씁니다.
-          pendingRecentShareFocusIdRef.current = response.reelId;
-        } else {
-          setRecentShareFocusRequest({reelId: response.reelId, requestId: Date.now()});
-        }
-      } else if (isFinished) {
+        return {status: 'saved', focusReelId: response.reelId};
+      }
+      if (isFinished) {
         announceExtractionResult(response.reelId, status).catch(() => undefined);
       } else {
         announce(SHARE_ACCEPTED_MESSAGE);
       }
-      setIsDialogVisible(false);
-      setLinkValue('');
+      return {status: 'saved', focusReelId: null};
       // v2 대기함 흐름 복원 시:
       // if (response.saveMode === 'REVIEW_QUEUE') onOpenInbox?.();
     } catch (submitError) {
@@ -1001,7 +931,6 @@ export function SavedBoxScreen({
         source: 'url_input',
         failure_type: normalizedError.errorCode,
       });
-      setLastRequestId(normalizedError.requestId ?? null);
       const failedReel: ReelProcessingStatus = {
         id: `manual-failed-${Date.now()}`,
         processing_status: 'FAILED',
@@ -1016,18 +945,11 @@ export function SavedBoxScreen({
         source: 'url_input',
         reel: failedReel,
       });
-      setIsSaveResponseFailure(true);
-      if (normalizedError.errorCode === 'AUTH401_001') {
-        setIsDialogVisible(false);
-        onRequireLogin?.();
-        return;
-      }
-
-      setLinkError(normalizedError.message);
-      // 입력창 아래 오류 문구는 포커스가 가지 않으면 읽히지 않아 따로 알립니다.
-      announce(normalizedError.message);
-    } finally {
-      setIsSubmitting(false);
+      return {
+        status: 'failed',
+        message: normalizedError.message,
+        requiresLogin: normalizedError.errorCode === 'AUTH401_001',
+      };
     }
   };
 
@@ -1037,7 +959,6 @@ export function SavedBoxScreen({
     source: SaveSource,
   ) => {
     if (response.status === 'COMPLETED') {
-      setIsSaveResponseFailure(false);
       setProcessingReelId(null);
       setProcessingReel({
         id: response.reelId,
@@ -1046,13 +967,11 @@ export function SavedBoxScreen({
         instagram_thumbnail_url: null,
         created_at: new Date().toISOString(),
       });
-      setShowSaveSuccess(source === 'url_input');
       if (source === 'url_input') queueCompletedRefresh(response.reelId);
       return;
     }
 
     // REEL-01의 200 FAILED 결과는 reused 값과 관계없이 재시도 UI를 표시합니다.
-    setIsSaveResponseFailure(response.status === 'FAILED');
     setProcessingReelId(response.reelId);
     setProcessingReel({
       id: response.reelId,
@@ -1067,25 +986,6 @@ export function SavedBoxScreen({
     if (!processingReelId) {
       reelPollStartedAtRef.current = null;
       reelPollFailureCountRef.current = 0;
-
-      if (
-        processingReel?.processing_status === 'PENDING' &&
-        processingReel.id.startsWith('share-')
-      ) {
-        const createdAt = Date.parse(processingReel.created_at);
-        const elapsed = Number.isFinite(createdAt) ? Date.now() - createdAt : 0;
-        const timeoutId = setTimeout(() => {
-          setStatusQueryError(
-            new ReelApiError({
-              errorCode: 'CLIENT000_002',
-              message: '공유 저장 요청의 응답이 늦어지고 있어요.',
-              retryable: true,
-            }),
-          );
-          setIsSaveResponseFailure(true);
-        }, Math.max(0, 30_000 - elapsed));
-        return () => clearTimeout(timeoutId);
-      }
       return;
     }
 
@@ -1107,28 +1007,11 @@ export function SavedBoxScreen({
         REEL_POLL_TIMEOUT_MS
       ) {
         if (isActive) {
-          const timeoutError = new ReelApiError({
-            errorCode: 'CLIENT000_002',
-            message: '처리 시간이 너무 오래 걸리고 있어요. 다시 시도해주세요.',
-            retryable: true,
-          });
-          setStatusQueryError(timeoutError);
-          setIsSaveResponseFailure(true);
           setProcessingReelId(null);
         }
         return;
       }
       try {
-        setShareApiDiagnostics(current =>
-          current
-            ? {
-                ...current,
-                statusQueryCount: current.statusQueryCount + 1,
-                lastQueriedAt: new Date(),
-                queryFailureReason: null,
-              }
-            : current,
-        );
         let nextStatus: ReelProcessingStatus | null;
         try {
           // 서버에 단건 상태 조회 API가 없어 공유 목록 첫 페이지에서 찾습니다.
@@ -1155,25 +1038,8 @@ export function SavedBoxScreen({
               result: null,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queriedStatus: null,
-                  queryFailureReason: '조회 결과 없음',
-                }
-              : current,
-          );
           reelPollFailureCountRef.current += 1;
           if (reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT) {
-            setStatusQueryError(
-              new ReelApiError({
-                errorCode: 'CLIENT000_003',
-                message: '처리 중인 릴스 상태를 확인하지 못했어요.',
-                retryable: true,
-              }),
-            );
-            setIsSaveResponseFailure(true);
             setProcessingReelId(null);
           }
           return;
@@ -1181,7 +1047,6 @@ export function SavedBoxScreen({
 
         if (isActive && nextStatus) {
           reelPollFailureCountRef.current = 0;
-          setStatusQueryError(null);
           setProcessingReel(nextStatus);
           if (__DEV__) {
             console.info('[InstagramShare][status-response]', {
@@ -1190,15 +1055,6 @@ export function SavedBoxScreen({
               failureReason: nextStatus.failure_reason,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queriedStatus: nextStatus.processing_status,
-                  queryFailureReason: nextStatus.failure_reason,
-                }
-              : current,
-          );
           const sharedState = getSharedSaveState();
           if (sharedState?.reel.id === nextStatus.id) {
             setSharedSaveState({
@@ -1218,7 +1074,6 @@ export function SavedBoxScreen({
           }
           if (nextStatus.processing_status === 'COMPLETED') {
             setProcessingReelId(null);
-            setShowSaveSuccess(sharedState?.source === 'url_input');
             if (sharedState?.source === 'url_input') {
               queueCompletedRefresh(nextStatus.id);
             }
@@ -1236,16 +1091,6 @@ export function SavedBoxScreen({
               attempt: reelPollFailureCountRef.current,
             });
           }
-          setShareApiDiagnostics(current =>
-            current
-              ? {
-                  ...current,
-                  queryFailureReason:
-                    normalizedError.errorCode ?? normalizedError.message,
-                }
-              : current,
-          );
-          setStatusQueryError(normalizedError);
           if (normalizedError.errorCode === 'AUTH401_001') {
             setProcessingReelId(null);
             onRequireLogin?.();
@@ -1256,7 +1101,6 @@ export function SavedBoxScreen({
             reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT
           ) {
             setProcessingReelId(null);
-            setIsSaveResponseFailure(true);
           }
         }
       }
@@ -1412,36 +1256,26 @@ export function SavedBoxScreen({
     };
   }, [completedRefreshIds, isGuest, isScreenActive, loadPostPage, loadSavedPlaces]);
 
-  useEffect(() => {
-    if (!showSaveSuccess) return;
-    const timeoutId = setTimeout(() => setShowSaveSuccess(false), 1800);
-    return () => clearTimeout(timeoutId);
-  }, [showSaveSuccess]);
-
   // 편집 모드에 들어가고 나올 때 스크린 리더로 알려 줍니다. 화면 모양만 바뀌어서 알 수 없었어요.
-  const isAnyEditing = isEditing || isEditingPosts;
-  const wasEditingRef = useRef(isAnyEditing);
+  const wasEditingRef = useRef(isEditing);
   useEffect(() => {
-    if (wasEditingRef.current === isAnyEditing) return;
-    wasEditingRef.current = isAnyEditing;
-    if (!isAnyEditing) {
+    if (wasEditingRef.current === isEditing) return;
+    wasEditingRef.current = isEditing;
+    if (!isEditing) {
       announce('편집을 마쳤어요');
       return;
     }
-    announce(
-      isEditingPosts
-        ? '편집 모드. 삭제할 게시물을 두 번 탭해 고른 뒤 화면 아래 삭제하기 버튼을 눌러요'
-        : '편집 모드. 북마크를 해제할 장소를 두 번 탭해 고른 뒤 화면 아래 북마크 해제 버튼을 눌러요',
-    );
-  }, [isAnyEditing, isEditingPosts]);
+    announce(EDIT_EVENTS[libraryView].announceStart);
+  }, [isEditing, libraryView]);
 
   const handlePressEdit = useCallback(() => {
     const next = !isEditing;
-    analytics.button(next ? 'edit_start' : 'edit_cancel');
+    const events = EDIT_EVENTS[libraryView];
+    analytics.button(next ? events.start : events.cancel);
     setIsEditing(next);
-    setSelectedPlaceIds(new Set());
+    setSelectedIds(new Set());
     onEditModeChange?.(next);
-  }, [analytics, isEditing, onEditModeChange]);
+  }, [analytics, isEditing, libraryView, onEditModeChange]);
 
   const handleChangeLibraryView = useCallback(
     (next: SavedLibraryView) => {
@@ -1451,54 +1285,41 @@ export function SavedBoxScreen({
       analytics.selection('library_view', next);
       if (isEditing) {
         setIsEditing(false);
-        setSelectedPlaceIds(new Set());
-        onEditModeChange?.(false);
-      }
-      if (isEditingPosts) {
-        setIsEditingPosts(false);
-        setSelectedPostIds(new Set());
+        setSelectedIds(new Set());
         onEditModeChange?.(false);
       }
       setLibraryView(next);
     },
-    [analytics, isEditing, isEditingPosts, libraryView, onEditModeChange],
+    [analytics, isEditing, libraryView, onEditModeChange],
   );
 
-  const handlePressEditPosts = useCallback(() => {
-    const next = !isEditingPosts;
-    analytics.button(next ? 'post_edit_start' : 'post_edit_cancel');
-    setIsEditingPosts(next);
-    setSelectedPostIds(new Set());
-    onEditModeChange?.(next);
-  }, [analytics, isEditingPosts, onEditModeChange]);
-
-  // 장소 탭처럼 게시물을 길게 누르면 편집을 시작합니다.
-  const enterPostEditMode = useCallback(() => {
-    analytics.button('post_edit_long_press');
-    setIsEditingPosts(true);
-    setSelectedPostIds(new Set());
+  // 장소·게시물을 길게 누르면 편집을 시작합니다.
+  const enterEditMode = useCallback(() => {
+    analytics.button(EDIT_EVENTS[libraryView].longPress);
+    setIsEditing(true);
+    setSelectedIds(new Set());
     onEditModeChange?.(true);
-  }, [analytics, onEditModeChange]);
+  }, [analytics, libraryView, onEditModeChange]);
 
-  const togglePostSelection = useCallback(
-    (reelId: string) => {
-      analytics.button('toggle_post_selection');
-      setSelectedPostIds(current => {
+  const toggleSelection = useCallback(
+    (id: string) => {
+      analytics.button(EDIT_EVENTS[libraryView].toggle);
+      setSelectedIds(current => {
         const next = new Set(current);
-        if (next.has(reelId)) {
-          next.delete(reelId);
+        if (next.has(id)) {
+          next.delete(id);
         } else {
-          next.add(reelId);
+          next.add(id);
         }
         return next;
       });
     },
-    [analytics],
+    [analytics, libraryView],
   );
 
   const handleDeleteSelectedPosts = useCallback(async () => {
-    if (isDeleting || selectedPostIds.size === 0) return;
-    const ids = [...selectedPostIds];
+    if (isDeleting || selectedIds.size === 0) return;
+    const ids = [...selectedIds];
     setIsDeleting(true);
     setDeleteError(null);
     let deleted = false;
@@ -1510,19 +1331,19 @@ export function SavedBoxScreen({
       });
       const deletedUrls = new Set(
         [...postReels, ...librarySearch.reels]
-          .filter(reel => selectedPostIds.has(reel.id))
+          .filter(reel => selectedIds.has(reel.id))
           .map(reel => reel.instagram_url)
           .filter((url): url is string => url != null),
       );
       setSharedReels(current => current.map(reel =>
-        selectedPostIds.has(reel.id) || (reel.instagram_url != null && deletedUrls.has(reel.instagram_url))
+        selectedIds.has(reel.id) || (reel.instagram_url != null && deletedUrls.has(reel.instagram_url))
           ? {...reel, deleted_from_library: true}
           : reel,
       ));
-      setPostReels(current => current.filter(reel => !selectedPostIds.has(reel.id)));
-      librarySearch.removeReels(selectedPostIds);
-      setSelectedPostIds(new Set());
-      setIsEditingPosts(false);
+      setPostReels(current => current.filter(reel => !selectedIds.has(reel.id)));
+      librarySearch.removeReels(selectedIds);
+      setSelectedIds(new Set());
+      setIsEditing(false);
       onEditModeChange?.(false);
       await Promise.all([loadPostPage(), loadSavedPlaces()]);
     } catch (nextError) {
@@ -1545,12 +1366,12 @@ export function SavedBoxScreen({
     onEditModeChange,
     postReels,
     posthog,
-    selectedPostIds,
+    selectedIds,
   ]);
 
   const confirmDeleteSelectedPosts = useCallback(() => {
-    if (isDeleting || selectedPostIds.size === 0) return;
-    const count = selectedPostIds.size;
+    if (isDeleting || selectedIds.size === 0) return;
+    const count = selectedIds.size;
     analytics.button('post_delete_selected', {count});
     analytics.modal('post_delete_confirm', {count});
     showAlert(
@@ -1568,7 +1389,7 @@ export function SavedBoxScreen({
         }},
       ],
     );
-  }, [analytics, handleDeleteSelectedPosts, isDeleting, selectedPostIds.size]);
+  }, [analytics, handleDeleteSelectedPosts, isDeleting, selectedIds.size]);
 
   const handleOpenHistory = useCallback(() => {
     analytics.button('open_history');
@@ -1605,50 +1426,32 @@ export function SavedBoxScreen({
     [analytics, handleOpenHistory, handleOpenReel, onOpenFailedReel],
   );
 
-  const enterEditMode = useCallback(() => {
-    analytics.button('edit_long_press');
-    setIsEditing(true);
-    setSelectedPlaceIds(new Set());
-    onEditModeChange?.(true);
-  }, [analytics, onEditModeChange]);
-
-  const togglePlaceSelection = useCallback((placeId: string) => {
-    analytics.button('toggle_place_selection');
-    setSelectedPlaceIds(current => {
-      const next = new Set(current);
-      if (next.has(placeId)) {
-        next.delete(placeId);
-      } else {
-        next.add(placeId);
-      }
-      return next;
-    });
-  }, [analytics]);
-
   const handleDeleteSelectedPlaces = useCallback(async () => {
-    if (isDeleting || selectedPlaceIds.size === 0) {
+    // 게시물 탭에서 불리면(게시물 삭제 오류의 재시도) 아무것도 하지 않습니다. 장소와 게시물이 선택 상태(`selectedIds`)를 같이 써서, 그대로 두면 게시물 ID로 장소를 지우게 됩니다.
+    // 장소 선택이 늘 비어 있어 아무 일도 없던 지금 동작과 같습니다.
+    if (libraryView !== 'places' || isDeleting || selectedIds.size === 0) {
       return;
     }
 
-    const deleteCount = selectedPlaceIds.size;
+    const deleteCount = selectedIds.size;
     if (isGuest) {
       setPlaces(current =>
-        current.filter(place => !selectedPlaceIds.has(place.id)),
+        current.filter(place => !selectedIds.has(place.id)),
       );
-      librarySearch.removePlaces(place => selectedPlaceIds.has(place.id));
-      onDeleteGuestPlaces?.([...selectedPlaceIds]);
-      setSelectedPlaceIds(new Set());
+      librarySearch.removePlaces(place => selectedIds.has(place.id));
+      onDeleteGuestPlaces?.([...selectedIds]);
+      setSelectedIds(new Set());
       setIsEditing(false);
       onEditModeChange?.(false);
       return;
     }
 
     const savedPlaceIds = places.flatMap(place =>
-      selectedPlaceIds.has(place.id) && place.savedPlaceId
+      selectedIds.has(place.id) && place.savedPlaceId
         ? [place.savedPlaceId]
         : [],
     );
-    if (savedPlaceIds.length !== selectedPlaceIds.size) {
+    if (savedPlaceIds.length !== selectedIds.size) {
       setDeleteError({
         status: 400,
         errorCode: 'COMMON400_001',
@@ -1672,7 +1475,7 @@ export function SavedBoxScreen({
       librarySearch.removePlaces(place =>
         deletedIds.has(place.savedPlaceId ?? ''),
       );
-      setSelectedPlaceIds(new Set());
+      setSelectedIds(new Set());
       setIsEditing(false);
       onEditModeChange?.(false);
     } catch (nextError) {
@@ -1687,7 +1490,7 @@ export function SavedBoxScreen({
           );
 
         if (isDeletionConfirmed) {
-          setSelectedPlaceIds(new Set());
+          setSelectedIds(new Set());
           setIsEditing(false);
           onEditModeChange?.(false);
           return;
@@ -1711,6 +1514,7 @@ export function SavedBoxScreen({
   }, [
     isDeleting,
     isGuest,
+    libraryView,
     librarySearch,
     loadSavedPlaces,
     onAuthenticationRequired,
@@ -1718,15 +1522,15 @@ export function SavedBoxScreen({
     onEditModeChange,
     places,
     posthog,
-    selectedPlaceIds,
+    selectedIds,
   ]);
 
   const confirmDeleteSelectedPlaces = useCallback(() => {
-    if (isDeleting || selectedPlaceIds.size === 0) {
+    if (isDeleting || selectedIds.size === 0) {
       return;
     }
 
-    const count = selectedPlaceIds.size;
+    const count = selectedIds.size;
     analytics.button('delete_selected', {count});
     analytics.modal('delete_confirm', {count});
     showAlert(
@@ -1747,7 +1551,7 @@ export function SavedBoxScreen({
         },
       ],
     );
-  }, [analytics, handleDeleteSelectedPlaces, isDeleting, selectedPlaceIds.size]);
+  }, [analytics, handleDeleteSelectedPlaces, isDeleting, selectedIds.size]);
 
   const saveRecentSearch = useCallback((value: string) => {
     const normalizedValue = value.trim();
@@ -1825,22 +1629,19 @@ export function SavedBoxScreen({
   const closeNestedScreen = useCallback(() => {
     if (isSearchOpen) closeSearchPanel();
     else if (isEditing) handlePressEdit();
-    else if (isEditingPosts) handlePressEditPosts();
     else if (isSearching) clearSearch();
   }, [
     clearSearch,
     closeSearchPanel,
     handlePressEdit,
-    handlePressEditPosts,
     isEditing,
-    isEditingPosts,
     isSearchOpen,
     isSearching,
   ]);
   useEffect(() => {
     const canGoBack =
       isScreenActive &&
-      (isSearchOpen || isEditing || isEditingPosts || isSearching);
+      (isSearchOpen || isEditing || isSearching);
     onNestedBackStateChange?.(canGoBack);
     if (Platform.OS !== 'android' || !canGoBack) {
       return () => onNestedBackStateChange?.(false);
@@ -1862,7 +1663,6 @@ export function SavedBoxScreen({
     closeNestedScreen,
     isScreenActive,
     isEditing,
-    isEditingPosts,
     isSearchOpen,
     isSearching,
     onNestedBackStateChange,
@@ -1896,10 +1696,8 @@ export function SavedBoxScreen({
       <SavedPlacesViewToggle
         view={libraryView}
         onChangeView={handleChangeLibraryView}
-        isEditing={libraryView === 'places' ? isEditing : isEditingPosts}
-        onPressEdit={
-          libraryView === 'places' ? handlePressEdit : handlePressEditPosts
-        }
+        isEditing={isEditing}
+        onPressEdit={handlePressEdit}
       />
       {libraryView === 'places' ? (
         <CategoryFilterChips
@@ -1960,58 +1758,37 @@ export function SavedBoxScreen({
         </View>
       )}
       {error && hasSavedPlaces ? (
-        <View
-          style={[
-            styles.errorBanner,
-            hasSavedPlaces && styles.bannerBelowHeader,
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            variant="body2"
-            color={colors.status.danger}
-            style={styles.errorText}>
-            {error.message}
-          </Text>
-          {error.retryable ? (
-            <Pressable
-              onPress={() => {
-                analytics.button('retry_load_banner');
-                loadSavedPlaces();
-              }}>
-              <Text variant="label" color={colors.primary[600]}>
-                재시도
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <ErrorBanner
+          message={error.message}
+          numberOfLines={1}
+          onRetry={
+            error.retryable
+              ? () => {
+                  analytics.button('retry_load_banner');
+                  loadSavedPlaces();
+                }
+              : undefined
+          }
+          style={hasSavedPlaces && styles.bannerBelowHeader}
+        />
       ) : null}
       {deleteError ? (
-        <View
-          style={[
-            styles.deleteErrorBanner,
-            hasSavedPlaces && !(error && hasSavedPlaces) && styles.bannerBelowHeader,
-          ]}
-        >
-          <Text
-            numberOfLines={2}
-            variant="body2"
-            color={colors.status.danger}
-            style={styles.deleteErrorText}>
-            {deleteError.message}
-          </Text>
-          {deleteError.retryable ? (
-            <Pressable
-              onPress={() => {
-                analytics.button('retry_delete');
-                handleDeleteSelectedPlaces();
-              }}>
-              <Text variant="label" color={colors.primary[600]}>
-                재시도
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <ErrorBanner
+          message={deleteError.message}
+          numberOfLines={2}
+          onRetry={
+            deleteError.retryable
+              ? () => {
+                  analytics.button('retry_delete');
+                  // 게시물 삭제가 실패해도 장소 삭제를 부르는 버그가 있다. 별도 버그 PR에서 고친다(#758).
+                  handleDeleteSelectedPlaces();
+                }
+              : undefined
+          }
+          style={
+            hasSavedPlaces && !(error && hasSavedPlaces) && styles.bannerBelowHeader
+          }
+        />
       ) : null}
       {isLoading && !hasSavedPlaces ? (
         <SavedPlacesSkeleton />
@@ -2060,7 +1837,7 @@ export function SavedBoxScreen({
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
           >
-            <RecentShares
+            <RecentSharesSection
               reels={recentRowReels}
               onPressReel={handleOpenRecentReel}
               onPressViewAll={handleOpenHistory}
@@ -2111,84 +1888,52 @@ export function SavedBoxScreen({
                         )
                       : openPlaceDetail(place, 'saved_places_grid', position)
                   }
-                  onTogglePlaceSelection={togglePlaceSelection}
-                  selectedPlaceIds={selectedPlaceIds}
+                  onTogglePlaceSelection={toggleSelection}
+                  selectedPlaceIds={selectedIds}
                 />
-                {isSearching && librarySearch.isLoadingPlaces ? (
-                  <Text
-                    variant="body2"
-                    color={colors.text.tertiary}
-                    style={styles.categoryEmptyText}>
-                    검색하고 있어요.
-                  </Text>
-                ) : isSearching && librarySearch.placeError ? (
-                  <Pressable
-                    onPress={() => {
+                {isSearching ? (
+                  <GridStatusText
+                    isLoading={librarySearch.isLoadingPlaces}
+                    loadingText="검색하고 있어요."
+                    error={librarySearch.placeError}
+                    onRetry={() => {
                       analytics.button('retry_search_places');
                       librarySearch.retryPlaces();
-                    }}>
-                    <Text
-                      variant="body2"
-                      color={colors.text.tertiary}
-                      style={styles.categoryEmptyText}>
-                      {librarySearch.placeError} 다시 시도하기
-                    </Text>
-                  </Pressable>
+                    }}
+                  />
                 ) : null}
               </>
             ) : (
               <>
                 <PostGrid
-                  isEditing={isEditingPosts}
+                  isEditing={isEditing}
                   reels={visiblePostReels}
-                  onLongPressReel={enterPostEditMode}
+                  onLongPressReel={enterEditMode}
                   onPressReel={handleOpenReel}
-                  onToggleReelSelection={togglePostSelection}
-                  selectedReelIds={selectedPostIds}
+                  onToggleReelSelection={toggleSelection}
+                  selectedReelIds={selectedIds}
                 />
                 {isSearching ? (
-                  librarySearch.isLoadingReels ? (
-                    <Text
-                      variant="body2"
-                      color={colors.text.tertiary}
-                      style={styles.categoryEmptyText}>
-                      검색하고 있어요.
-                    </Text>
-                  ) : librarySearch.reelError ? (
-                    <Pressable
-                      onPress={() => {
-                        analytics.button('retry_search_posts');
-                        librarySearch.retryReels();
-                      }}>
-                      <Text
-                        variant="body2"
-                        color={colors.text.tertiary}
-                        style={styles.categoryEmptyText}>
-                        {librarySearch.reelError} 다시 시도하기
-                      </Text>
-                    </Pressable>
-                  ) : null
-                ) : isLoadingPosts ? (
-                  <Text
-                    variant="body2"
-                    color={colors.text.tertiary}
-                    style={styles.categoryEmptyText}>
-                    게시물을 불러오고 있어요.
-                  </Text>
-                ) : postError ? (
-                  <Pressable
-                    onPress={() => {
+                  <GridStatusText
+                    isLoading={librarySearch.isLoadingReels}
+                    loadingText="검색하고 있어요."
+                    error={librarySearch.reelError}
+                    onRetry={() => {
+                      analytics.button('retry_search_posts');
+                      librarySearch.retryReels();
+                    }}
+                  />
+                ) : (
+                  <GridStatusText
+                    isLoading={isLoadingPosts}
+                    loadingText="게시물을 불러오고 있어요."
+                    error={postError}
+                    onRetry={() => {
                       analytics.button('retry_load_posts');
                       loadPostPage(postCursor ?? undefined);
-                    }}>
-                    <Text
-                      variant="body2"
-                      color={colors.text.tertiary}
-                      style={styles.categoryEmptyText}>
-                      {postError} 다시 시도하기
-                    </Text>
-                  </Pressable>
-                ) : null}
+                    }}
+                  />
+                )}
               </>
             )}
           </ScrollView>
@@ -2230,52 +1975,19 @@ export function SavedBoxScreen({
           }}
         />
       )}
-      {isEditing || isEditingPosts ? (
-        <Pressable
-          // 몇 개를 고른 상태인지 버튼 이름에서 바로 알 수 있게 개수를 넣습니다.
-          accessibilityLabel={
-            isEditingPosts
-              ? selectedPostIds.size > 0
-                ? `선택한 게시물 ${selectedPostIds.size}개 삭제하기`
-                : '게시물 편집 취소'
-              : selectedPlaceIds.size > 0
-                ? `선택한 장소 ${selectedPlaceIds.size}개 북마크 해제하기`
-                : '보관함 편집 취소'
+      {isEditing ? (
+        <EditActionBar
+          kind={libraryView}
+          selectedCount={selectedIds.size}
+          onCancel={handlePressEdit}
+          onDelete={
+            libraryView === 'posts'
+              ? confirmDeleteSelectedPosts
+              : confirmDeleteSelectedPlaces
           }
-          accessibilityRole="button"
-          accessibilityState={{ busy: isDeleting, disabled: isDeleting }}
-          disabled={isDeleting}
-          onPress={isEditingPosts
-            ? selectedPostIds.size === 0 ? handlePressEditPosts : confirmDeleteSelectedPosts
-            : selectedPlaceIds.size === 0 ? handlePressEdit : confirmDeleteSelectedPlaces}
-          style={({ pressed }) => [
-            bottomNavigationBarContainerStyle,
-            styles.deleteAction,
-            { bottom: bottomActionOffset },
-            isDeleting && styles.deleteActionDisabled,
-            pressed && styles.deleteActionPressed,
-          ]}
-        >
-          <View
-            key="saved-places-delete-action-content"
-            style={styles.deleteActionContent}
-          >
-            <Text variant="body1Strong">
-              {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0
-                ? isEditingPosts
-                  ? isDeleting ? '삭제 중...' : '삭제하기'
-                  : isDeleting ? '해제 중...' : '북마크 해제'
-                : '취소'}
-            </Text>
-            {(isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size) > 0 ? (
-              <View style={styles.deleteCountBadge}>
-                <Text variant="caption2">
-                  {isEditingPosts ? selectedPostIds.size : selectedPlaceIds.size}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
+          isDeleting={isDeleting}
+          bottomOffset={bottomActionOffset}
+        />
       ) : null}
       {isSearchOpen ? (
         <View style={styles.searchPanelOverlay}>
@@ -2292,18 +2004,12 @@ export function SavedBoxScreen({
   return (
     <View style={styles.container}>
       {renderListContent()}
-      <SavedPlacesLinkDialog
+      <LinkDialogSection
         visible={isDialogVisible}
-        value={linkValue}
-        onChangeValue={value => {
-          setLinkValue(value);
-          setLinkError(null);
-        }}
-        errorMessage={linkError}
-        onClose={closeDialog}
-        isSubmitting={isSubmitting}
-        onSubmit={handleSaveLink}
-        onDismiss={handleLinkDialogDismiss}
+        onHide={hideDialog}
+        onSaveLink={saveLink}
+        onFocusRecentShare={focusRecentShare}
+        onRequireLogin={onRequireLogin}
       />
     </View>
   );
@@ -2313,45 +2019,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.screen,
-  },
-  deleteAction: {
-    backgroundColor: colors.primary[300],
-    justifyContent: 'center',
-  },
-  deleteActionPressed: {
-    opacity: 0.82,
-  },
-  deleteActionDisabled: {
-    opacity: 0.5,
-  },
-  deleteActionContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  deleteCountBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bg.screen,
-  },
-  deleteErrorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: colors.bg.highlight,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  deleteErrorText: {
-    flex: 1,
-  },
-  categoryEmptyText: {
-    textAlign: 'center',
-    marginTop: 80,
   },
   // 검색 헤더(좌우 24)를 시안의 좌우 여백(20)에 맞춥니다.
   header: {
@@ -2400,14 +2067,4 @@ const styles = StyleSheet.create({
   categoryChips: {
     marginHorizontal: -(24 - LIBRARY_GUTTER),
   },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: colors.bg.highlight,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  errorText: { flex: 1 },
 });

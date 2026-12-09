@@ -24,7 +24,7 @@ import {getCurrentProfile} from '../src/entities/info/api';
 import {signInWithGoogle} from '../src/lib/auth/signInWithGoogle';
 import {OnboardingScreen} from '../src/pages/onboarding/OnboardingScreen';
 import {LoginScreen} from '../src/pages/login/LoginScreen';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {MapScreen} from '../src/pages/map/MapScreen';
 import {HistoryScreen} from '../src/pages/history/HistoryScreen';
 import {ReelDetailScreen} from '../src/pages/reel-detail/ReelDetailScreen';
@@ -120,7 +120,7 @@ jest.mock('../src/pages/login/LoginScreen', () => ({
   LoginScreen: () => null,
 }));
 
-jest.mock('../src/pages/saved-box', () => ({
+jest.mock('../src/pages/saved-box/SavedBoxScreen', () => ({
   SavedBoxScreen: () => null,
 }));
 

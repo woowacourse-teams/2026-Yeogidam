@@ -6,8 +6,8 @@ import {getHistoryReels} from '../src/entities/content/history-api';
 import {getSharedSaveState, setSharedSaveState} from '../src/lib/reel-save-state';
 import {HistoryScreen} from '../src/pages/history/HistoryScreen';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
-import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -190,7 +190,7 @@ test('즉시 완료된 링크도 서버 목록에 나타날 때까지 히스토�
   });
 
   expect(historyItemIds(renderer)).toEqual(['8']);
-  expect(renderer.root.findByType(RecentShares).props.reels.map(
+  expect(renderer.root.findByType(RecentSharesSection).props.reels.map(
     (reel: {id: string}) => reel.id,
   )).toEqual(['8']);
   expect(getSharedSaveState()?.status).toBe('COMPLETED');
@@ -241,7 +241,7 @@ test('서버가 실패 상태로 접수한 링크도 히스토리에 바로 표�
     await renderer.root.findByType(SavedPlacesLinkDialog).props.onSubmit();
   });
   expect(historyItemIds(renderer)).toEqual(['8']);
-  expect(renderer.root.findByType(RecentShares).props.reels.map(
+  expect(renderer.root.findByType(RecentSharesSection).props.reels.map(
     (reel: {id: string}) => reel.id,
   )).toEqual(['8']);
   await ReactTestRenderer.act(async () => renderer.unmount());

@@ -13,12 +13,12 @@ import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlac
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {showAlert} from '../src/lib/app-alert';
 import {clearShareResult} from '../src/lib/share-intent';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import {announce, focusAccessibility} from '../src/lib/accessibility';
-import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('../src/lib/share-intent', () => ({
@@ -493,7 +493,7 @@ describe('장소 찾기 상태 안내', () => {
     await saveLink(renderer);
 
     // 닫히는 중에는 아직 옮기지 않는다.
-    const recentShares = () => renderer.root.findByType(RecentShares);
+    const recentShares = () => renderer.root.findByType(RecentSharesSection);
     expect(recentShares().props.focusRequest).toBeNull();
     expect(focusAccessibility).not.toHaveBeenCalled();
 
