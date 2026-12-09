@@ -1,0 +1,59 @@
+---
+branch: refactor/#762
+base: 7a20c43f
+started: 2026-12-10
+owner: goodsmell
+log:
+---
+
+<!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
+base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metrics.mjs plan --set-base <브랜치·커밋>
+머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
+log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
+
+# 히스토리 화면에 기준 1(화면을 어디서 나누나)을 적용해 목록·상세를 Section과 표시 컴포넌트로 나눈다
+
+기준은 `AGENTS.md` "컴포넌트를 나누는 기준"을 따른다. 이슈 #762, 상위 #756.
+
+## 문제
+- `src/pages/history/HistoryScreen.tsx` 한 파일(1,443줄)에 목록 카드, 성공 상세, 실패 상세, 상세 조회 훅, 스타일이 모두 있다. 무엇을 고치든 파일 전체를 봐야 한다.
+- `HistoryScreen`이 목록 불러오기·폴링·재시도 같은 데이터 로직과 함께 목록 영역만 쓰는 상태(카드 노출 분석 ref 7개, 스크롤 복원, 바닥에서 더 보기 요청)와 목록 JSX 전체를 갖고 있다.
+- 헤더(뒤로 버튼 + "히스토리")가 목록·성공 상세·실패 상세에 3번, "원본 릴스로 이동" 버튼이 두 상세에 2번 반복된다.
+
+## 범위
+- 바꿀 것: `src/pages/history/` (`components/`에 Section·표시 컴포넌트 추가, 상세 조회 훅 파일 분리)
+- 바꾸지 않을 것
+  - 동작과 분석 이벤트
+  - 목록 불러오기·폴링·더 보기, 재시도, 임시 항목(`pendingShare`) 구독, 조용한 재시도(`silentRetryIds`) 로직과 상세 선택 상태 2개(`selectedSuccess`·`selectedFailure`) 합치기 → 기준 2(12/11)
+  - 이름·폴더 정리, 공통 컴포넌트로 빼기 → 기준 3(12/15)
+  - 하드코딩된 Figma 썸네일 대체 URL 2개(`thumbnail`, `placeThumbnail`) → 별도 PR
+  - `HistoryScreen` export 이름과 경로(`App.tsx`, 테스트 3개가 import)
+
+## 계획
+- [ ] 1. 표시 컴포넌트 분리: `HistoryItem`을 `components/HistoryItem.tsx`로 옮김(코드 그대로), `HistoryHeader`(헤더 3곳 → 컴포넌트 1개), `OriginalReelButton`("원본 릴스로 이동" 2곳 → 컴포넌트 1개), `HistoryPlaceCard`(발견한 장소 카드)
+- [ ] 2. 상세 2개를 `components/HistorySuccessDetailSection.tsx`, `components/HistoryFailureDetailSection.tsx`로 옮기며 역할에 맞게 이름 변경. 두 상세가 같이 쓰는 `useHistoryReelDetail`은 코드를 바꾸지 않고 `pages/history/useHistoryReelDetail.ts`로만 옮김(어디에 둘지 최종 결정은 기준 2)
+- [ ] 3. `HistoryListSection` 분리: 목록 ScrollView, 카드 노출 분석(ref 7개·effect 3개), 날짜 묶기, 스크롤 복원, 바닥 더 보기 요청. 빈 화면 안내는 `HistoryEmptyState` 표시 컴포넌트로. 재시도 뒤 맨 위·상세에서 돌아올 때 원래 자리로 가는 스크롤 신호를 Screen이 어떻게 알릴지는 이 단계에서 정함
+- [ ] 4. Screen 정리: 남은 상태마다 쓰는 곳과 남은 이유를 주석으로, 두 영역 이상이 같이 쓰는 상태에 🤝. 코드는 바꾸지 않음
+- [ ] 5. 테스트(`--runInBand`)·report·실기기 확인 후 PR (`refactor/#756`으로). 실기기 확인은 2·3단계 커밋 전
+
+## 비교 기준
+- 기준 커밋: `7a20c43f`
+- 렌더 수 시나리오: 없음. 코드를 고치기 전에 히스토리 렌더 수 테스트를 추가한다
+- 실기기 기준값 (고치기 전에 잰 값): 구조 분리가 목표라 따로 재지 않는다. report가 측정을 권하면 그때 정한다.
+
+| 항목 | 값 | 기기·방법 |
+|---|---|---|
+
+## 핵심 지표
+<!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
+```refactor-metrics
+히스토리 헤더 | >히스토리</Text> | src/pages/history
+원본 릴스 버튼 | 원본 릴스로 이동 | src/pages/history
+Screen의 ref | useRef[(<] | src/pages/history/HistoryScreen.tsx
+```
+
+지금 값: 히스토리 헤더 3개, 원본 릴스 버튼 2개, `HistoryScreen.tsx`의 `useRef` 17개(모두 `HistoryScreen.tsx` 1파일). ref 17개에는 같은 파일에 있는 `HistoryItem`의 1개와 `useHistoryReelDetail`의 1개가 들어 있어, 1·2단계에서 파일을 옮기는 것만으로도 줄어든다. Screen 자체의 감소는 3단계 값으로 본다. 정규식이라 주석에 같은 문구를 쓰면 함께 세어진다. 화면 파일 줄 수와 파일 수는 report 기본 출력으로 본다.
+
+## 결정 기록
+- 2026-12-10 · 브랜치를 `origin/refactor/#756`(`7a20c43f`)에서 `refactor/#762`로 만들고 기준 커밋도 `7a20c43f`로 둠 · 사이클 PR은 통합 브랜치 #756으로 모음. `src/pages/history`는 #756과 #758이 같고, #758에만 있는 `AGENTS.md` 차이는 🤝 문구 2줄이라 #773 머지 뒤 들어옴
+- 2026-12-10 · 목록 Section(`HistoryListSection`)은 규칙 5에 걸리지 않는다고 봄 · 노출 분석 ref 7개와 스크롤 복원·더 보기 요청은 목록만 쓰고, Screen에서 받는 값(목록, 로딩·오류 상태, 콜백)은 Section 안에서 쓰여 아래로 지나가기만 하지 않음. 보관함 `LibrarySection`과 다른 점
