@@ -189,8 +189,6 @@ type PlaceResultSheetProps = {
   /** 폴더 목록 페이지에 보여줄 폴더별 장소 수입니다. */
   placeCountByFolderId?: Record<string, number>;
   onOpenFolder?: (folderId: string) => void;
-  /** 장소 목록이 비었을 때 기본 안내 대신 보여줄 내용입니다. */
-  emptyContent?: React.ReactNode;
   isSavedPlacesLoading?: boolean;
   savedPlacesLoadFailed?: boolean;
   isVisibleAreaUpdating?: boolean;
@@ -266,7 +264,6 @@ export function PlaceResultSheet({
   onOpenedFolderDeleted,
   placeCountByFolderId = EMPTY_PLACE_COUNTS,
   onOpenFolder,
-  emptyContent,
   isSavedPlacesLoading = false,
   savedPlacesLoadFailed = false,
   isVisibleAreaUpdating = false,
@@ -1250,15 +1247,8 @@ export function PlaceResultSheet({
               />
             )}
             ListEmptyComponent={
-              <View
-                style={[
-                  styles.emptyResult,
-                  emptyContent ? styles.customEmptyResult : null,
-                ]}
-              >
-                {emptyContent ? (
-                  emptyContent
-                ) : isVisibleAreaUpdating ? (
+              <View style={styles.emptyResult}>
+                {isVisibleAreaUpdating ? (
                   <Text style={styles.emptyResultText}>
                     현재 지도 영역을 확인하고 있어요.
                   </Text>
@@ -1599,9 +1589,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   // 화면이 넘긴 빈 상태(예: 빈 폴더)는 위 헤더에 붙여 보여줍니다.
-  customEmptyResult: {
-    paddingTop: 12,
-  },
   emptyIllustration: {
     width: 132,
     height: 96,

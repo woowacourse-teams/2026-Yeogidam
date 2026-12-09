@@ -9,7 +9,6 @@ import React, {
 import {
   Animated,
   BackHandler,
-  Image,
   Keyboard,
   Platform,
   Pressable,
@@ -1020,20 +1019,6 @@ export function MapScreen({
           }}
           placeCountByFolderId={placeCountByFolderId}
           onOpenFolder={handleOpenFolder}
-          emptyContent={
-            openedFolder && folderScopedPlaces.length === 0 ? (
-              <View style={[styles.folderEmpty, styles.folderEmptyInList]}>
-                <Image
-                  source={require('../../assets/illustrations/dami-empty-box-small-cropped.png')}
-                  style={styles.folderEmptyIllustration}
-                />
-                <Text style={styles.folderEmptyTitle}>폴더가 비어 있어요</Text>
-                <Text style={styles.folderEmptyHint}>
-                  장소 상세의 더보기에서 이 폴더에 담을 수 있어요.
-                </Text>
-              </View>
-            ) : undefined
-          }
           isSavedPlacesLoading={isSavedPlacesLoading}
           savedPlacesLoadFailed={savedPlacesLoadFailed}
           emptyState={resultEmptyState}
@@ -1106,30 +1091,6 @@ export function MapScreen({
 }
 
 const styles = StyleSheet.create({
-  folderEmpty: {
-    alignItems: 'center',
-    gap: 14,
-    paddingTop: 34,
-  },
-  // 장소 목록의 빈 상태 영역이 이미 위 여백을 주므로 겹치지 않게 뺍니다.
-  folderEmptyInList: {
-    paddingTop: 0,
-  },
-  // 빈 폴더 안내 일러스트. 결과 시트의 '아직 저장한 장소가 없어요'와 같은 크기·위치 보정입니다.
-  folderEmptyIllustration: {
-    width: 132,
-    height: 96,
-    transform: [{ translateX: -8 }],
-  },
-  folderEmptyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a2e',
-  },
-  folderEmptyHint: {
-    fontSize: 14,
-    color: '#8a8fa8',
-  },
   container: {
     flex: 1,
     backgroundColor: '#fafafa',
