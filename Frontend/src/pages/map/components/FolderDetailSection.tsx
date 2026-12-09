@@ -19,9 +19,6 @@ export function FolderDetailSection({
   onDeleted,
   renderList,
   emptyState,
-  isSavedPlacesLoading,
-  savedPlacesLoadFailed,
-  isVisibleAreaUpdating,
 }: {
   // 열린 폴더입니다. count는 지도에 보이는(좌표 있는) 장소 수입니다.
   folder: FolderListItem;
@@ -33,18 +30,21 @@ export function FolderDetailSection({
   onDeleted: (folderId: string) => void;
   // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백·스크롤 기억)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
   renderList: RenderBottomSheetList;
-  // 아래 네 값은 장소가 있는데 카테고리·검색으로 걸러 비었을 때 장소 탭과 같은 안내를 보이려고 SavedPlaceList에 건넵니다.
-  // 넘기기만 하는 값이라 다음 단계에서 emptyState 하나로 묶습니다.
+  // 목록이 비었을 때 왜 비었는지입니다. 걸러서 비면 SavedPlaceList가 장소 탭과 같은 안내를 보이고,
+  // 불러오는 중·실패면 폴더 장소 수를 아직 몰라 빈 폴더 안내 대신 그 안내를 보입니다.
   emptyState: PlaceResultEmptyState;
-  isSavedPlacesLoading: boolean;
-  savedPlacesLoadFailed: boolean;
-  isVisibleAreaUpdating: boolean;
 }) {
   const analytics = useScreenAnalytics('map');
   // 🤝 FolderDetailHeader(⋯로 메뉴 엶) · FolderMenuSection(메뉴 열림)
   // — ⋯ 버튼은 FolderDetailHeader 안에 있지만 메뉴는 그 밖에 형제로 뜬다. 둘을 함께 그리는 이 Section이
   //   가장 가까운 공통 부모라 여기에 둔다. (전에는 MapScreen의 folderActionId였다)
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // 폴더가 비었는지는 이 Section이 정합니다. 단, 불러오는 중·실패면 개수를 아직 몰라 비었다고 하지 않습니다.
+  const isFolderEmpty =
+    folder.count === 0 &&
+    emptyState.kind !== 'loading' &&
+    emptyState.kind !== 'loadFailed';
 
   return (
     <>
@@ -62,7 +62,7 @@ export function FolderDetailSection({
         onClose={() => setIsMenuOpen(false)}
         onDeleted={onDeleted}
       />
-      {folder.count === 0 ? (
+      {isFolderEmpty ? (
         <View style={styles.empty}>
           <Image
             source={require('../../../assets/illustrations/dami-empty-box-small-cropped.png')}
@@ -79,9 +79,6 @@ export function FolderDetailSection({
           onSelectPlace={onSelectPlace}
           renderList={renderList}
           emptyState={emptyState}
-          isSavedPlacesLoading={isSavedPlacesLoading}
-          savedPlacesLoadFailed={savedPlacesLoadFailed}
-          isVisibleAreaUpdating={isVisibleAreaUpdating}
         />
       )}
     </>

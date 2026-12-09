@@ -26,7 +26,7 @@ import {
 } from '../../components/CategoryFilterChips';
 import type { BottomSheetView } from './components/BottomSheetViewToggle';
 import { FolderSelectSection } from './components/FolderSelectSection';
-import type { PlaceResultEmptyState } from './components/SavedPlaceList';
+import { getPlaceResultEmptyState } from './components/SavedPlaceList';
 import {
   syncSavedPlaceFolderIds,
   usePlaceFolders,
@@ -441,24 +441,19 @@ export function MapScreen({
       searchMatches && filterPlacesByCategory(searchMatches, activeCategory),
     [searchMatches, activeCategory],
   );
-  // 결과 목록이 비었을 때의 안내입니다. 검색 결과 → 고른 카테고리 → 저장한 장소 순으로 비었는지 보고,
-  // 보여 줄 장소는 있는데 지금 지도 영역에만 없으면 지도를 움직여 보라고 안내합니다.
-  const resultEmptyState: PlaceResultEmptyState = (() => {
-    const category = activeCategory === ALL_CATEGORY ? null : activeCategory;
-    if (searchMatches !== null) {
-      if (searchMatches.length === 0) return { kind: 'noSearchResults' };
-      if (category && searchedPlaces?.length === 0) {
-        return { kind: 'noSearchResultsInCategory', category };
-      }
-      return { kind: 'outOfArea', isSearch: true };
-    }
-    if (savedPlaces.length === 0)
-      return { kind: 'noSavedPlaces', category: null };
-    if (placesWithCoordinates.length === 0) {
-      return { kind: 'noSavedPlaces', category };
-    }
-    return { kind: 'outOfArea', isSearch: false };
-  })();
+  // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 SavedPlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
+  const resultEmptyState = getPlaceResultEmptyState({
+    isFolderOpen: openedFolder !== null,
+    isSearching: hasActiveSearch,
+    isAreaKnown: visibleBounds !== null,
+    isLoading: isSavedPlacesLoading,
+    loadFailed: savedPlacesLoadFailed,
+    category: activeCategory === ALL_CATEGORY ? null : activeCategory,
+    searchMatchCount: searchMatches?.length ?? null,
+    searchedPlaceCount: searchedPlaces?.length ?? null,
+    savedPlaceCount: savedPlaces.length,
+    categoryPlaceCount: placesWithCoordinates.length,
+  });
   const resultPlaces = useMemo(() => {
     const candidatePlaces = searchedPlaces ?? placesWithCoordinates;
     // 폴더 안에서는 지도 범위와 상관없이 폴더의 모든 장소를 보여줍니다.
@@ -1022,8 +1017,6 @@ export function MapScreen({
           }}
           placeCountByFolderId={placeCountByFolderId}
           onOpenFolder={handleOpenFolder}
-          isSavedPlacesLoading={isSavedPlacesLoading}
-          savedPlacesLoadFailed={savedPlacesLoadFailed}
           emptyState={resultEmptyState}
           expandSignal={searchResultSignal}
           openPlace={openedMarker.place}
@@ -1051,7 +1044,6 @@ export function MapScreen({
               showGuestLoginPrompt();
             }
           }}
-          isVisibleAreaUpdating={!hasActiveSearch && visibleBounds === null}
         />
       ) : null}
       {!isGuest ? (

@@ -9,14 +9,66 @@ import type { Place } from '../../../entities/place/types';
 import type { RenderBottomSheetList } from './BottomSheetList';
 
 /**
- * 장소 목록이 비었을 때의 안내입니다. 보관함과 같은 기준(검색 결과 없음, 카테고리에만 없음, 저장한 장소 없음)에
+ * 장소 목록이 비었을 때 왜 비었는지입니다. MapScreen이 이유와 순서를 정합니다.
+ * 지도 영역 확인 중·불러오는 중·불러오기 실패에, 보관함과 같은 기준(검색 결과 없음, 카테고리에만 없음, 저장한 장소 없음)과
  * 장소는 있지만 지금 지도 영역에 없는 경우를 더했습니다.
  */
 export type PlaceResultEmptyState =
+  | { kind: 'areaUpdating' }
+  | { kind: 'loading' }
+  | { kind: 'loadFailed' }
   | { kind: 'noSearchResults' }
   | { kind: 'noSearchResultsInCategory'; category: string }
   | { kind: 'noSavedPlaces'; category: string | null }
   | { kind: 'outOfArea'; isSearch: boolean };
+
+// 목록이 비었을 때 왜 비었는지 정합니다. 안내 문구(아래)와 같은 파일에 두어 규칙과 문구를 함께 고칩니다.
+// 재료는 지도와 시트가 같이 쓰는 값이라 MapScreen이 넘기고, 순서는 여기서 정합니다:
+// 지도 영역 확인 중 → 불러오는 중 → 불러오기 실패 → 검색 결과 → 고른 카테고리 → 저장한 장소 → 지도 영역.
+export function getPlaceResultEmptyState({
+  isFolderOpen,
+  isSearching,
+  isAreaKnown,
+  isLoading,
+  loadFailed,
+  category,
+  searchMatchCount,
+  searchedPlaceCount,
+  savedPlaceCount,
+  categoryPlaceCount,
+}: {
+  // 폴더 안에서는 지도 영역으로 거르지 않으므로 지도 영역 확인 중은 이유가 아닙니다.
+  isFolderOpen: boolean;
+  isSearching: boolean;
+  // 지도가 보이는 영역을 알려 줬는지입니다.
+  isAreaKnown: boolean;
+  isLoading: boolean;
+  loadFailed: boolean;
+  // 고른 카테고리입니다. 전체면 null입니다.
+  category: string | null;
+  // 서버 검색 결과 수(검색하지 않았으면 null)와, 그중 고른 카테고리에 드는 수입니다.
+  searchMatchCount: number | null;
+  searchedPlaceCount: number | null;
+  // 저장한 장소 수와, 그중 고른 카테고리·열린 폴더에 드는 좌표 있는 장소 수입니다.
+  savedPlaceCount: number;
+  categoryPlaceCount: number;
+}): PlaceResultEmptyState {
+  if (!isFolderOpen && !isSearching && !isAreaKnown) {
+    return { kind: 'areaUpdating' };
+  }
+  if (isLoading) return { kind: 'loading' };
+  if (loadFailed) return { kind: 'loadFailed' };
+  if (searchMatchCount !== null) {
+    if (searchMatchCount === 0) return { kind: 'noSearchResults' };
+    if (category && searchedPlaceCount === 0) {
+      return { kind: 'noSearchResultsInCategory', category };
+    }
+    return { kind: 'outOfArea', isSearch: true };
+  }
+  if (savedPlaceCount === 0) return { kind: 'noSavedPlaces', category: null };
+  if (categoryPlaceCount === 0) return { kind: 'noSavedPlaces', category };
+  return { kind: 'outOfArea', isSearch: false };
+}
 
 // 저장한 장소를 한 줄씩 보여 주고, 없으면 왜 없는지 안내합니다.
 // 장소 탭과 열린 폴더가 같이 씁니다. 스크롤·여백·스크롤 기억은 시트가 건넨 renderList가 맡습니다.
@@ -25,20 +77,14 @@ export function SavedPlaceList({
   onSelectPlace,
   renderList,
   emptyState,
-  isSavedPlacesLoading,
-  savedPlacesLoadFailed,
-  isVisibleAreaUpdating,
 }: {
   places: readonly Place[];
   // 장소를 누르면 시트가 상세를 엽니다. position은 1부터 셉니다.
   onSelectPlace: (place: Place, position: number) => void;
   // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백·스크롤 기억)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
   renderList: RenderBottomSheetList;
-  // 아래 네 값은 목록이 비었을 때 어떤 안내를 보일지 정합니다.
+  // 목록이 비었을 때 왜 비었는지입니다. 이 값대로 안내합니다.
   emptyState: PlaceResultEmptyState;
-  isSavedPlacesLoading: boolean;
-  savedPlacesLoadFailed: boolean;
-  isVisibleAreaUpdating: boolean;
 }) {
   return renderList({
     data: places,
@@ -65,15 +111,15 @@ export function SavedPlaceList({
     ),
     ListEmptyComponent: (
       <View style={styles.emptyResult}>
-        {isVisibleAreaUpdating ? (
+        {emptyState.kind === 'areaUpdating' ? (
           <Text style={styles.emptyResultText}>
             현재 지도 영역을 확인하고 있어요.
           </Text>
-        ) : isSavedPlacesLoading ? (
+        ) : emptyState.kind === 'loading' ? (
           <Text style={styles.emptyResultText}>
             저장한 장소를 불러오고 있어요.
           </Text>
-        ) : savedPlacesLoadFailed ? (
+        ) : emptyState.kind === 'loadFailed' ? (
           <Text style={styles.emptyResultText}>
             저장한 장소를 불러오지 못했어요.
           </Text>
@@ -104,10 +150,16 @@ function FadeInOnChange({ children }: { children: React.ReactNode }) {
   );
 }
 
+// 글자만 보이는 세 가지(지도 영역 확인 중·불러오는 중·실패)는 위에서 그리고, 여기서는 그림이 있는 안내를 그립니다.
+type PlaceResultEmptyMessageState = Exclude<
+  PlaceResultEmptyState,
+  { kind: 'areaUpdating' } | { kind: 'loading' } | { kind: 'loadFailed' }
+>;
+
 function PlaceResultEmptyMessage({
   emptyState,
 }: {
-  emptyState: PlaceResultEmptyState;
+  emptyState: PlaceResultEmptyMessageState;
 }) {
   return emptyState.kind === 'noSearchResults' ? (
     <>

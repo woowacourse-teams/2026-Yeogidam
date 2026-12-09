@@ -57,9 +57,21 @@ jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
 jest.mock('../src/pages/map/components/BottomSheet', () => ({
   COLLAPSED_SHEET_HEIGHT: 100,
   LIST_TOP_GAP: 0,
-  BottomSheet: () => null,
+  // 지도만 그려 지도 영역(onCameraChanged)을 보낼 수 있게 합니다.
+  BottomSheet: ({renderMap}: {renderMap: (page: object) => React.ReactNode}) =>
+    renderMap({
+      isDetail: false,
+      sheetHeight: 0,
+      sheetBottomOffset: 0,
+      sheetVisibleHeight: 0,
+      translateY: 0,
+    }),
 }));
-jest.mock('../spec/GoogleMapNativeComponent', () => () => null);
+let mockMapProps: {onCameraChanged?: (event: object) => void} = {};
+jest.mock('../spec/GoogleMapNativeComponent', () => (props: object) => {
+  mockMapProps = props;
+  return null;
+});
 
 const completed = (id: string) => ({id, processing_status: 'COMPLETED'});
 const processing = (id: string) => ({id, processing_status: 'PROCESSING'});
@@ -71,6 +83,24 @@ async function showShares(reels: ReturnType<typeof completed>[]) {
         Parameters<typeof subscribeRecentShares>[0]['onResult']
       >[0]['reels'],
       nextCursor: null,
+    });
+  });
+}
+
+// 지도가 보이는 영역을 알립니다. 영역이 오기 전에는 빈 이유가 '지도 영역 확인 중'입니다.
+// 저장 장소(37.5, 127)가 들어가지 않는 영역이라, 장소가 있으면 빈 이유가 'outOfArea'가 됩니다.
+async function showMapArea() {
+  await act(async () => {
+    mockMapProps.onCameraChanged?.({
+      nativeEvent: {
+        latitude: 10.5,
+        longitude: 10.5,
+        zoomLevel: 14,
+        southLatitude: 10,
+        northLatitude: 11,
+        westLongitude: 10,
+        eastLongitude: 11,
+      },
     });
   });
 }
@@ -112,6 +142,7 @@ test('완료 직후 장소 목록 반영이 늦어도 지도에서 자동으로 
   await act(async () => {
     renderer.root.findByType(View).props.onLayout?.({nativeEvent: {layout: {height: 800}}});
   });
+  await showMapArea();
   await showShares([completed('new-reel')]);
   expect(renderer.root.findByType(BottomSheet).props.emptyState.kind).toBe('noSavedPlaces');
 
@@ -156,6 +187,7 @@ test('완료 결과로 다시 읽는 동안 이전 장소 조회가 늦게 끝�
   await act(async () => {
     renderer.root.findByType(View).props.onLayout?.({nativeEvent: {layout: {height: 800}}});
   });
+  await showMapArea();
 
   await showShares([completed('new-reel')]);
   // 저장 장소가 하나라도 있으면 빈 목록 안내가 'noSavedPlaces'가 아니라 'outOfArea'가 된다.

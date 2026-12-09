@@ -100,9 +100,6 @@ type BottomSheetProps = {
   /** 폴더 목록 페이지에 보여줄 폴더별 장소 수입니다. */
   placeCountByFolderId?: Record<string, number>;
   onOpenFolder?: (folderId: string) => void;
-  isSavedPlacesLoading?: boolean;
-  savedPlacesLoadFailed?: boolean;
-  isVisibleAreaUpdating?: boolean;
   translateY?: Animated.Value;
   topInset?: number;
   bottomTabOffset?: number;
@@ -175,9 +172,6 @@ export function BottomSheet({
   onOpenedFolderDeleted,
   placeCountByFolderId = EMPTY_PLACE_COUNTS,
   onOpenFolder,
-  isSavedPlacesLoading = false,
-  savedPlacesLoadFailed = false,
-  isVisibleAreaUpdating = false,
   translateY: sharedTranslateY,
   topInset = 0,
   bottomTabOffset = 0,
@@ -1156,9 +1150,6 @@ export function BottomSheet({
             onDeleted={folderId => onOpenedFolderDeleted?.(folderId)}
             renderList={renderList}
             emptyState={emptyState}
-            isSavedPlacesLoading={isSavedPlacesLoading}
-            savedPlacesLoadFailed={savedPlacesLoadFailed}
-            isVisibleAreaUpdating={isVisibleAreaUpdating}
           />
         ) : (
           <>
@@ -1175,9 +1166,6 @@ export function BottomSheet({
                 onSelectPlace={selectPlace}
                 renderList={renderList}
                 emptyState={emptyState}
-                isSavedPlacesLoading={isSavedPlacesLoading}
-                savedPlacesLoadFailed={savedPlacesLoadFailed}
-                isVisibleAreaUpdating={isVisibleAreaUpdating}
               />
             )}
           </>
