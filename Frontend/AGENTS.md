@@ -93,7 +93,7 @@ React Native 앱입니다. 이 파일은 어떤 AI 도구(Claude Code, Codex, Cu
 
 ### PR을 올릴 때
 
-제목은 `refactor`로 시작합니다. 본문의 "문제"와 "결정"은 계획 파일과 대화에서 채웁니다. 템플릿은 `.github/PULL_REQUEST_TEMPLATE/frontend-refactor.md`이고, `gh pr create --template frontend-refactor.md`로 만들면 본문에 채워집니다(웹 화면에서는 기본 브랜치 `main`에 템플릿이 들어간 뒤에 고를 수 있습니다). `fe-dev`로 가는 PR에는 코멘트에 수치 비교표가 자동으로 달리고, 계획 파일이 있으면 그 핵심 지표도 함께 잽니다.
+제목은 `refactor`로 시작합니다. 본문의 "문제"와 "결정"은 계획 파일과 대화에서 채웁니다. 템플릿은 `.github/PULL_REQUEST_TEMPLATE/frontend-refactor.md`이고, 사람이 터미널에서 만들 때는 `gh pr create --template frontend-refactor.md`로 편집기에 이 칸들을 띄웁니다(웹 화면에서는 기본 브랜치 `main`에 템플릿이 들어간 뒤에 고를 수 있습니다). AI가 만들 때는 이 파일의 칸대로 본문을 써서 `--body-file`로 넘깁니다. `fe-dev`로 가는 PR에는 코멘트에 수치 비교표가 자동으로 달리고, 계획 파일이 있으면 그 핵심 지표도 함께 잽니다.
 
 ### 기록 문서
 
