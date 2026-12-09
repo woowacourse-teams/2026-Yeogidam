@@ -2,25 +2,37 @@ import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
+import {
+  PLACE_LIST_ROW_HEIGHT,
+  PlaceListRow,
+} from '../../../components/place/PlaceListRow';
+import type { Place } from '../../../entities/place/types';
 import { FolderDetailHeader } from './FolderDetailHeader';
 import type { FolderListItem } from './FolderListSection';
 import { FolderMenuSection } from './FolderMenuSection';
+import type { RenderBottomSheetList } from './BottomSheetList';
 
 // 열린 폴더 화면을 맡습니다.
-// 폴더 상단(이름·개수·⋯ 버튼)과 ⋯로 여는 폴더 메뉴를 그리고, 그 아래에 시트가 만든 장소 목록을 children으로 받아 놓습니다.
+// 폴더 상단(이름·개수·⋯ 버튼)과 ⋯로 여는 폴더 메뉴를 그리고, 그 아래에 폴더의 장소 목록을 그립니다.
 // 폴더가 비었으면 목록 대신 빈 폴더 안내를 그립니다.
-// 장소 목록의 끌기·스크롤 처리는 시트에 묶여 있어 시트가 다 만든 목록을 넣어 줍니다.
+// 목록의 스크롤·여백·스크롤 기억은 시트 상태라 시트가 건넨 renderList로 그립니다.
 export function FolderDetailSection({
   folder,
+  places,
+  onSelectPlace,
   onDeleted,
-  children,
+  renderList,
 }: {
   // 열린 폴더입니다. count는 지도에 보이는(좌표 있는) 장소 수입니다.
   folder: FolderListItem;
+  // 이 폴더에서 보여 줄 장소입니다(카테고리·검색으로 거른 뒤).
+  places: readonly Place[];
+  // 장소를 누르면 시트가 상세를 엽니다. position은 1부터 셉니다.
+  onSelectPlace: (place: Place, position: number) => void;
   // 이 폴더를 지우면 부모가 폴더를 닫을 수 있게 알립니다.
   onDeleted: (folderId: string) => void;
-  // 이 폴더의 장소 목록입니다.
-  children: React.ReactNode;
+  // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백·스크롤 기억)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
+  renderList: RenderBottomSheetList;
 }) {
   const analytics = useScreenAnalytics('map');
   // 🤝 FolderDetailHeader(⋯로 메뉴 엶) · FolderMenuSection(메뉴 열림)
@@ -56,13 +68,43 @@ export function FolderDetailSection({
           </Text>
         </View>
       ) : (
-        children
+        renderList({
+          data: places,
+          keyExtractor: place => place.id,
+          getItemLayout: (_, index) => ({
+            length: PLACE_LIST_ROW_HEIGHT,
+            offset: PLACE_LIST_ROW_HEIGHT * index,
+            index,
+          }),
+          contentContainerStyle: styles.list,
+          // 카테고리·검색으로 걸러 비면 장소 탭과 같은 결과 안내를 보여 줍니다.
+          showsResultEmpty: true,
+          // 장소 탭과 같은 스크롤 기억을 씁니다. 둘은 동시에 그려지지 않습니다.
+          remembersScroll: true,
+          renderItem: ({ item: place, index, onRowPressIn }) => (
+            <PlaceListRow
+              accessibilityRole="button"
+              accessibilityLabel={`${place.name} 상세 보기`}
+              address={place.fullAddress || place.address}
+              category={place.category}
+              image={place.image}
+              name={place.name}
+              onPress={() => onSelectPlace(place, index + 1)}
+              onPressIn={onRowPressIn}
+            />
+          ),
+        })
       )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  // 장소 탭 목록과 같은 여백입니다.
+  list: {
+    flexGrow: 1,
+    paddingHorizontal: 13,
+  },
   // 전에 장소 목록의 빈 칸 안에 있을 때와 같은 자리에 오도록 맞춘 여백입니다.
   // (목록 좌우 여백 13 + 빈 칸 좌우 여백 16, 빈 칸 위 여백 12)
   empty: {

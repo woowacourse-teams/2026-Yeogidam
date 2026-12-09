@@ -173,6 +173,9 @@ export function MapScreen({
   // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
+  // 🤝 지도(핀: folderScopedPlaces로 폴더 장소만 · 핀 색) · 결과 시트(어느 페이지 A 장소 / B 폴더 목록 / C 열린 폴더를 그릴지)
+  // — 탭과 열린 폴더는 핀을 거르는 필터이면서 시트 페이지를 고르는 값이라, 지도와 시트의 공통 부모인 이 화면에 둔다.
+  //   값을 보고 페이지를 고르는 일은 시트가 한다. (#765 5단계 결정)
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
   const [folderAssignPlace, setFolderAssignPlace] = useState<Place | null>(

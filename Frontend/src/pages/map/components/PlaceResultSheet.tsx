@@ -63,6 +63,11 @@ import {
 } from './BottomSheetViewToggle';
 import { FolderDetailSection } from './FolderDetailSection';
 import { FolderListSection, type FolderListItem } from './FolderListSection';
+import {
+  BottomSheetList,
+  type RenderBottomSheetList,
+  type BottomSheetListControl,
+} from './BottomSheetList';
 
 export type MapSheetPage = {
   isBackPreview?: boolean;
@@ -369,8 +374,12 @@ export function PlaceResultSheet({
   const handledBackToPlaceListSignal = useRef(backToPlaceListSignal);
   const capturedPlaceViewIdRef = useRef<string | null>(null);
   const isPageModeRef = useRef(false);
+  // 🤝 장소 탭 목록 · 열린 폴더(FolderDetailSection)의 장소 목록 — 둘 다 BottomSheetList로 이 스크롤 기억을 쓴다(동시에는 안 그려짐)
+  // — 장소를 누를 때(selectPlace) 위치를 저장하고 상세에서 돌아올 때 되살리는 쪽이 시트라, 아래 스크롤 기억 ref들은 시트에 둔다.
+  //   목록은 listControl.scrollMemoryProps로 받아 걸기만 한다.
   const resultsScrollOffsetRef = useRef(0);
-  const resultsListRef = useRef<FlatList<Place>>(null);
+  // 장소 목록이 BottomSheetList 안에 있어 줄 타입을 모르는 채로 스크롤 위치만 다룹니다.
+  const resultsListRef = useRef<FlatList<unknown>>(null);
   const pendingResultsScrollOffsetRef = useRef<number | null>(null);
   const restoringResultsScrollOffsetRef = useRef<number | null>(null);
   const restoreScheduledRef = useRef(false);
@@ -1187,87 +1196,58 @@ export function PlaceResultSheet({
       : sheetView === 'folders'
       ? 'folders'
       : 'places';
-    const placeList = (
-          <FlatList
-            ref={preview ? undefined : resultsListRef}
-            contentOffset={
-              preview ? { x: 0, y: resultsScrollOffsetRef.current } : undefined
-            }
-            data={isPageBackPreview ? backPlaces ?? places : places}
-            style={styles.resultsScroll}
-            contentContainerStyle={[
-              styles.results,
-              {
-                paddingBottom:
-                  BOTTOM_TAB_CLEARANCE + listSnapOffsets[snapIndex],
-              },
-            ]}
-            keyExtractor={place => place.id}
-            getItemLayout={(_, index) => ({
-              length: PLACE_LIST_ROW_HEIGHT,
-              offset: PLACE_LIST_ROW_HEIGHT * index,
-              index,
-            })}
-            contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ bottom: BOTTOM_TAB_CLEARANCE }}
-            showsVerticalScrollIndicator={false}
-            scrollEnabled={snapIndex !== 2}
-            onScrollBeginDrag={event => {
-              isResultsUserScrollingRef.current = true;
-              restoringResultsScrollOffsetRef.current = null;
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-            }}
-            onScroll={event => {
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-            }}
-            scrollEventThrottle={16}
-            onScrollEndDrag={event => {
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-              isResultsUserScrollingRef.current = false;
-            }}
-            onMomentumScrollEnd={event => {
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-              isResultsUserScrollingRef.current = false;
-            }}
-            onContentSizeChange={preview ? undefined : restoreResultsScroll}
-            renderItem={({ item: place, index }) => (
-              <PlaceListRow
-                accessibilityRole="button"
-                accessibilityLabel={`${place.name} 상세 보기`}
-                address={place.fullAddress || place.address}
-                category={place.category}
-                image={place.image}
-                name={place.name}
-                onPress={() => selectPlace(place, index + 1)}
-                onPressIn={ignoreCollapsedBodyTapOnPressIn}
-              />
-            )}
-            ListEmptyComponent={
-              <View style={styles.emptyResult}>
-                {isVisibleAreaUpdating ? (
-                  <Text style={styles.emptyResultText}>
-                    현재 지도 영역을 확인하고 있어요.
-                  </Text>
-                ) : isSavedPlacesLoading ? (
-                  <Text style={styles.emptyResultText}>
-                    저장한 장소를 불러오고 있어요.
-                  </Text>
-                ) : savedPlacesLoadFailed ? (
-                  <Text style={styles.emptyResultText}>
-                    저장한 장소를 불러오지 못했어요.
-                  </Text>
-                ) : (
-                  <FadeInOnChange key={JSON.stringify(emptyState)}>
-                    <PlaceResultEmptyMessage emptyState={emptyState} />
-                  </FadeInOnChange>
-                )}
-              </View>
-            }
-          />
+    // 세 목록(장소 탭·폴더 탭·열린 폴더)이 같이 쓰는 시트 목록 틀입니다. 시트 상태를 채워 건넵니다.
+    const listControl: BottomSheetListControl = {
+      scrollEnabled: snapIndex !== 2,
+      bottomPadding: BOTTOM_TAB_CLEARANCE + listSnapOffsets[snapIndex],
+      onRowPressIn: ignoreCollapsedBodyTapOnPressIn,
+      resultEmpty: (
+        <View style={styles.emptyResult}>
+          {isVisibleAreaUpdating ? (
+            <Text style={styles.emptyResultText}>
+              현재 지도 영역을 확인하고 있어요.
+            </Text>
+          ) : isSavedPlacesLoading ? (
+            <Text style={styles.emptyResultText}>
+              저장한 장소를 불러오고 있어요.
+            </Text>
+          ) : savedPlacesLoadFailed ? (
+            <Text style={styles.emptyResultText}>
+              저장한 장소를 불러오지 못했어요.
+            </Text>
+          ) : (
+            <FadeInOnChange key={JSON.stringify(emptyState)}>
+              <PlaceResultEmptyMessage emptyState={emptyState} />
+            </FadeInOnChange>
+          )}
+        </View>
+      ),
+      scrollMemoryProps: {
+        listRef: preview ? undefined : resultsListRef,
+        contentOffset: preview
+          ? { x: 0, y: resultsScrollOffsetRef.current }
+          : undefined,
+        onScrollBeginDrag: event => {
+          isResultsUserScrollingRef.current = true;
+          restoringResultsScrollOffsetRef.current = null;
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+        },
+        onScroll: event => {
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+        },
+        onScrollEndDrag: event => {
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+          isResultsUserScrollingRef.current = false;
+        },
+        onMomentumScrollEnd: event => {
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+          isResultsUserScrollingRef.current = false;
+        },
+        onContentSizeChange: preview ? undefined : restoreResultsScroll,
+      },
+    };
+    const renderList: RenderBottomSheetList = props => (
+      <BottomSheetList {...props} control={listControl} />
     );
     const toggle =
       sheetView && onChangeSheetView ? (
@@ -1286,10 +1266,11 @@ export function PlaceResultSheet({
         {page === 'folder-detail' && openedFolder ? (
           <FolderDetailSection
             folder={openedFolder}
+            places={places}
+            onSelectPlace={selectPlace}
             onDeleted={folderId => onOpenedFolderDeleted?.(folderId)}
-          >
-            {placeList}
-          </FolderDetailSection>
+            renderList={renderList}
+          />
         ) : (
           <>
             {toggle}
@@ -1297,9 +1278,33 @@ export function PlaceResultSheet({
               <FolderListSection
                 placeCountByFolderId={placeCountByFolderId}
                 onOpenFolder={folderId => onOpenFolder?.(folderId)}
+                renderList={renderList}
               />
             ) : (
-              placeList
+              renderList({
+                data: isPageBackPreview ? backPlaces ?? places : places,
+                keyExtractor: place => place.id,
+                getItemLayout: (_, index) => ({
+                  length: PLACE_LIST_ROW_HEIGHT,
+                  offset: PLACE_LIST_ROW_HEIGHT * index,
+                  index,
+                }),
+                contentContainerStyle: styles.results,
+                showsResultEmpty: true,
+                remembersScroll: true,
+                renderItem: ({ item: place, index, onRowPressIn }) => (
+                  <PlaceListRow
+                    accessibilityRole="button"
+                    accessibilityLabel={`${place.name} 상세 보기`}
+                    address={place.fullAddress || place.address}
+                    category={place.category}
+                    image={place.image}
+                    name={place.name}
+                    onPress={() => selectPlace(place, index + 1)}
+                    onPressIn={onRowPressIn}
+                  />
+                ),
+              })
             )}
           </>
         )}
@@ -1575,10 +1580,6 @@ const styles = StyleSheet.create({
   results: {
     flexGrow: 1,
     paddingHorizontal: 13,
-  },
-  resultsScroll: {
-    flex: 1,
-    minHeight: 0,
   },
   emptyResult: {
     paddingTop: 34,
