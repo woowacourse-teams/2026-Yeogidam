@@ -47,6 +47,10 @@ async function render(count: number, onSelectPlace = jest.fn()) {
         onSelectPlace={onSelectPlace}
         onDeleted={jest.fn()}
         renderList={renderList}
+        emptyState={{kind: 'noSavedPlaces', category: null}}
+        isSavedPlacesLoading={false}
+        savedPlacesLoadFailed={false}
+        isVisibleAreaUpdating={false}
       />,
     );
   });

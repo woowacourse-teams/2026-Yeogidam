@@ -15,8 +15,6 @@ export type BottomSheetListControl = {
   bottomPadding: number;
   // 줄을 누르기 시작했음을 시트에 알립니다. 접힌 시트에서 줄을 눌렀을 때 시트가 펼쳐지지 않게 합니다.
   onRowPressIn: () => void;
-  // 데이터가 비었을 때 보여 줄 시트의 결과 안내(불러오는 중·빈 결과)입니다.
-  resultEmpty: React.ReactElement;
   // 장소 상세에서 돌아올 때 스크롤 위치를 되살리기 위한 FlatList props입니다.
   scrollMemoryProps: Pick<
     FlatListProps<unknown>,
@@ -41,8 +39,8 @@ export type BottomSheetListProps<T> = {
   getItemLayout?: FlatListProps<T>['getItemLayout'];
   ListFooterComponent?: React.ReactElement;
   contentContainerStyle?: StyleProp<ViewStyle>;
-  // 데이터가 비면 시트의 결과 안내를 보여 줍니다.
-  showsResultEmpty?: boolean;
+  // 데이터가 비었을 때 보여 줄 안내입니다.
+  ListEmptyComponent?: React.ReactElement;
   // 시트가 정한 아래 여백 대신 쓸 값입니다.
   bottomPadding?: number;
   // 상세에서 돌아올 때 스크롤 위치를 되살릴 목록인지입니다. 한 번에 하나만 켭니다.
@@ -59,7 +57,7 @@ export function BottomSheetList<T>({
   getItemLayout,
   ListFooterComponent,
   contentContainerStyle,
-  showsResultEmpty = false,
+  ListEmptyComponent,
   bottomPadding,
   remembersScroll = false,
 }: BottomSheetListProps<T> & { control: BottomSheetListControl }) {
@@ -86,7 +84,7 @@ export function BottomSheetList<T>({
       renderItem={({ item, index }) =>
         renderItem({ item, index, onRowPressIn: control.onRowPressIn })
       }
-      ListEmptyComponent={showsResultEmpty ? control.resultEmpty : null}
+      ListEmptyComponent={ListEmptyComponent}
       ListFooterComponent={ListFooterComponent}
     />
   );

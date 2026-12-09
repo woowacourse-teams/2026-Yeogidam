@@ -26,6 +26,7 @@ import {
 } from '../../components/CategoryFilterChips';
 import type { BottomSheetView } from './components/BottomSheetViewToggle';
 import { FolderSelectSection } from './components/FolderSelectSection';
+import type { PlaceResultEmptyState } from './components/SavedPlaceList';
 import {
   syncSavedPlaceFolderIds,
   usePlaceFolders,
@@ -67,7 +68,6 @@ import {
   LIST_TOP_GAP,
   BottomSheet,
   type BottomSheetPage,
-  type PlaceResultEmptyState,
 } from './components/BottomSheet';
 import GoogleMapNativeComponent from '../../../spec/GoogleMapNativeComponent';
 import { GOOGLE_MAP_ZOOM_STYLES_JSON } from './googleMapStyles';
