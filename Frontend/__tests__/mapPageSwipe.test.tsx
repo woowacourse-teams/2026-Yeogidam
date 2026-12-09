@@ -4,7 +4,6 @@ import {
   Animated,
   FlatList,
   PanResponder,
-  StyleSheet,
   Text,
   View,
   type GestureResponderEvent,
@@ -337,8 +336,9 @@ test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이
     const frame = stack.props.screens.find(
       (screen: { key: string }) => screen.key === 'list',
     ).content;
+    // renderPage가 받은 시트(BottomSheetFrame)의 위치 값입니다.
     const sheet = frame.props.children[2];
-    return StyleSheet.flatten(sheet.props.style).transform[0].translateY;
+    return sheet.props.translateY;
   };
   const listTranslation = getListTranslation();
   expect(listTranslation.__getValue()).toBe(585);
