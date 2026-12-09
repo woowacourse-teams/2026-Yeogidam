@@ -53,7 +53,6 @@ import {
 } from '../../entities/content/recent-shares-poller';
 import type {
   HistoryCursor,
-  HistoryPlace,
   HistoryReel,
   HistoryReelDetail,
 } from '../../entities/content/types';
@@ -74,15 +73,12 @@ type HistoryScreenProps = {
   guestReels?: HistoryReel[];
   guestDetails?: Record<string, HistoryReelDetail>;
   onRequireLogin?: () => void;
-  /** 성공한 공유를 누르면 게시물 상세 화면을 엽니다. 없으면 히스토리 안의 결과 화면을 씁니다. */
+  /** 성공한 공유와 처리 중인 공유를 누르면 게시물 상세·진행 화면을 엽니다. 없으면 눌리지 않습니다. */
   onOpenReel?: (reel: HistoryReel) => void;
 };
 
 const thumbnail =
   'https://www.figma.com/api/mcp/asset/88501ab5-fdd5-49c7-bda1-e486a502a36c.png';
-
-const placeThumbnail =
-  'https://www.figma.com/api/mcp/asset/9313bcb8-b3f7-43b7-847e-e794cf94e2d9.png';
 function getHistoryTitle(reel: HistoryReel) {
   return normalizeReelTitle(reel.instagram_description, reel.instagram_title);
 }
@@ -293,119 +289,6 @@ function useHistoryReelDetail(
   }, [guestDetail, reel.id]);
 
   return { detail, loading, error };
-}
-
-function HistorySuccessDetail({
-  onBack,
-  reel,
-  guestDetail,
-}: {
-  onBack: () => void;
-  reel: HistoryReel;
-  guestDetail?: HistoryReelDetail | null;
-}) {
-  const posthog = usePostHog();
-  const {button} = useScreenAnalytics('history_detail_success');
-  const {bottom: bottomInset} = useSafeAreaInsets();
-  const detailBottomPadding =
-    BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset) + 24;
-  useEffect(() => {
-    trackHistoryContentDetailViewed(posthog, reel.id, 'success');
-  }, [posthog, reel.id]);
-  const { detail, loading, error } = useHistoryReelDetail(reel, guestDetail);
-  const displayReel = detail ?? reel;
-  const places =
-    detail?.extraction?.extraction_places
-      .map(item => item.place)
-      .filter((place): place is HistoryPlace => Boolean(place)) ?? [];
-  const originalUrl = displayReel.instagram_url;
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="히스토리 목록으로 돌아가기"
-          hitSlop={12}
-          onPress={() => {
-            button('back');
-            onBack();
-          }}
-          style={styles.backButton}
-        >
-          <Text variant="title1" color={colors.text.secondary}>‹</Text>
-        </Pressable>
-        <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-      <ScrollView
-        contentContainerStyle={[
-          styles.detailContent,
-          {paddingBottom: detailBottomPadding},
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.detailHero}>
-          <Image
-            source={displayReel.local_thumbnail_source ?? { uri: displayReel.instagram_thumbnail_url ?? thumbnail }}
-            resizeMode="cover"
-            style={styles.detailThumbnail}
-          />
-          <Text variant="title3" style={styles.detailTitle}>장소 분석이 완료되었어요!</Text>
-          <Text variant="body2" color={colors.text.secondary} style={styles.detailSubtitle}>
-            {loading
-              ? '장소를 확인하고 있어요.'
-              : `총 ${places.length}개의 장소를 찾았어요`}
-          </Text>
-        </View>
-        <Pressable
-          disabled={!originalUrl}
-          onPress={() => {
-            if (originalUrl) {
-              button('open_original');
-              Linking.openURL(originalUrl).catch(() => undefined);
-            }
-          }}
-          style={[styles.originalButton, !originalUrl && styles.disabledButton]}
-        >
-          <InstagramIcon width={28} height={27} />
-          <Text variant="body1Strong" style={styles.originalText}>원본 릴스로 이동</Text>
-          <Text variant="title1">›</Text>
-        </Pressable>
-        <Text variant="title3" style={styles.foundTitle}>발견한 장소</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.placeRow}
-        >
-          {loading ? (
-            <Text variant="body2" color={colors.text.tertiary} style={styles.placeState}>장소를 불러오는 중이에요.</Text>
-          ) : error ? (
-            <Text variant="body2" color={colors.text.tertiary} style={styles.placeState}>장소를 불러오지 못했어요.</Text>
-          ) : places.length === 0 ? (
-            <Text variant="body2" color={colors.text.tertiary} style={styles.placeState}>발견한 장소가 없어요.</Text>
-          ) : (
-            places.map(place => (
-              // 히스토리의 장소는 보관함 저장 장소가 아니어서 상세 화면(삭제 등)으로 이동하지 않는다.
-              <View key={place.id} style={styles.placeCard}>
-                <Image
-                  source={place.local_thumbnail_source ?? { uri: place.thumbnail_url ?? placeThumbnail }}
-                  style={styles.placeImage}
-                />
-                <Text numberOfLines={1} variant="body2Strong" style={styles.placeName}>
-                  {place.name}
-                </Text>
-                <Text numberOfLines={1} variant="caption2" color={colors.text.tertiary} style={styles.placeAddress}>
-                  {place.road_address ?? place.address ?? ''}
-                </Text>
-              </View>
-            ))
-          )}
-        </ScrollView>
-      </ScrollView>
-      <View style={styles.homeIndicator} />
-    </View>
-  );
 }
 
 function HistoryFailureDetail({
@@ -672,12 +555,10 @@ export function HistoryScreen({
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [error, setError] = useState(false);
-  const [selectedSuccess, setSelectedSuccess] = useState(false);
   const [selectedFailure, setSelectedFailure] = useState(!!initialFailureReel);
   const [selectedReel, setSelectedReel] = useState<HistoryReel | null>(initialFailureReel ?? null);
   useEffect(() => {
     if (!initialFailureReel) return;
-    setSelectedSuccess(false);
     setSelectedReel(initialFailureReel);
     setSelectedFailure(true);
   }, [initialFailureReel]);
@@ -697,13 +578,12 @@ export function HistoryScreen({
       onBack();
     }
     shouldRestoreScrollRef.current = true;
-    setSelectedSuccess(false);
     setSelectedFailure(false);
     setSelectedReel(null);
   }, [initialFailureReel, onBack]);
 
   useEffect(() => {
-    const canGoBack = isActive && (selectedSuccess || selectedFailure);
+    const canGoBack = isActive && selectedFailure;
     onNestedBackStateChange?.(canGoBack);
     if (Platform.OS !== 'android' || !canGoBack) {
       return () => onNestedBackStateChange?.(false);
@@ -728,7 +608,6 @@ export function HistoryScreen({
     isActive,
     onNestedBackStateChange,
     selectedFailure,
-    selectedSuccess,
   ]);
 
   // 폴링 실패 시 이미 보이는 목록을 지우지 않도록 목록이 있는지 기억한다.
@@ -789,7 +668,7 @@ export function HistoryScreen({
   }));
 
   const evaluateVisibleCards = useCallback(() => {
-    if (!isActive || selectedSuccess || selectedFailure) return;
+    if (!isActive || selectedFailure) return;
     const top = scrollOffsetRef.current;
     const bottom = top + viewportHeightRef.current;
     for (const [contentId, layout] of cardLayoutsRef.current) {
@@ -821,7 +700,7 @@ export function HistoryScreen({
         visibleTimersRef.current.delete(key);
       }
     }
-  }, [isActive, posthog, selectedSuccess, selectedFailure]);
+  }, [isActive, posthog, selectedFailure]);
 
   useEffect(() => {
     evaluateVisibleCards();
@@ -833,11 +712,11 @@ export function HistoryScreen({
   }, []);
 
   useEffect(() => {
-    if (!isActive || selectedSuccess || selectedFailure) {
+    if (!isActive || selectedFailure) {
       visibleTimersRef.current.forEach(clearTimeout);
       visibleTimersRef.current.clear();
     }
-  }, [isActive, selectedSuccess, selectedFailure]);
+  }, [isActive, selectedFailure]);
 
   const sharesSubscriptionRef = useRef<RecentSharesSubscription | null>(null);
 
@@ -1057,7 +936,6 @@ export function HistoryScreen({
 
   useEffect(() => {
     if (
-      selectedSuccess ||
       selectedFailure ||
       loading ||
       !shouldRestoreScrollRef.current ||
@@ -1075,7 +953,7 @@ export function HistoryScreen({
     });
 
     return () => cancelAnimationFrame(restoreScroll);
-  }, [loading, reels.length, selectedFailure, selectedSuccess]);
+  }, [loading, reels.length, selectedFailure]);
 
   // 재시도를 받지 않은 항목은 정해진 시간 동안 처리 중 카드로 그린다(눌러도 상세로 가지 않는다).
   const displayedReels = silentRetryIds.size === 0
@@ -1100,13 +978,7 @@ export function HistoryScreen({
     ? undefined
     : guestDetails?.[selectedReel?.id ?? ''] ?? null;
 
-  const detailContent = selectedSuccess ? (
-      <HistorySuccessDetail
-        onBack={handleDetailBack}
-        reel={selectedReel as HistoryReel}
-        guestDetail={selectedGuestDetail}
-      />
-  ) : selectedFailure ? (
+  const detailContent = selectedFailure ? (
       <HistoryFailureDetail
         onBack={handleDetailBack}
         backLabel={initialFailureReel ? '보관함으로 돌아가기' : undefined}
@@ -1245,15 +1117,10 @@ export function HistoryScreen({
                   onPress={
                     reel.deleted_from_library
                       ? () => showAlert('보관함에서 삭제한 게시물이에요.')
-                      : reel.processing_status === 'COMPLETED'
+                      : reel.processing_status === 'COMPLETED' && onOpenReel
                       ? () => {
                           analytics.button('open_item', {status: 'completed'});
-                          if (onOpenReel) {
-                            onOpenReel(reel);
-                            return;
-                          }
-                          setSelectedReel(reel);
-                          setSelectedSuccess(true);
+                          onOpenReel(reel);
                         }
                       : reel.processing_status === 'FAILED'
                       ? () => {
@@ -1362,8 +1229,6 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   emptyLoginButtonPressed: { opacity: 0.82 },
-  detailContent: { paddingBottom: 60 },
-  detailHero: { alignItems: 'center', marginTop: 48 },
   detailThumbnail: {
     width: 180,
     height: 226,
@@ -1372,7 +1237,6 @@ const styles = StyleSheet.create({
   detailTitle: {
     marginTop: 24,
   },
-  detailSubtitle: { marginTop: 8 },
   originalButton: {
     height: 61,
     marginHorizontal: 22,
@@ -1391,18 +1255,6 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
   },
-  foundTitle: {
-    marginTop: 35,
-    marginLeft: 32,
-  },
-  placeRow: { paddingLeft: 31, paddingTop: 12, gap: 6 },
-  placeCard: { width: 98 },
-  placeImage: { width: 98, height: 98, borderRadius: 2 },
-  placeName: {
-    marginTop: 2,
-  },
-  placeAddress: { marginTop: 3 },
-  placeState: { paddingTop: 24 },
   failureContent: { flex: 1 },
   failureHero: { alignItems: 'center' },
   failureOriginalButton: { marginTop: 49 },

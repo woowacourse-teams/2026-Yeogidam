@@ -418,7 +418,8 @@ test('첫 페이지 밖의 항목도 목록의 공유 정보로 상세를 연다
   jest
     .mocked(getHistoryReels)
     .mockResolvedValueOnce({reels: page([5, 4, 3]), nextCursor: firstCursor})
-    .mockResolvedValueOnce({reels: page([2, 1]), nextCursor: null})
+    // 히스토리 안에서 여는 상세는 실패 상세뿐이라 이전 페이지 항목을 실패로 둔다.
+    .mockResolvedValueOnce({reels: page([2, 1], 'FAILED'), nextCursor: null})
     .mockResolvedValue({reels: page([5, 4, 3]), nextCursor: firstCursor});
   const renderer = await render();
   await scrollToBottom(renderer);
@@ -429,7 +430,7 @@ test('첫 페이지 밖의 항목도 목록의 공유 정보로 상세를 연다
   await ReactTestRenderer.act(async () => olderItem.props.onPress());
 
   expect(getHistoryReelDetail).toHaveBeenCalledWith(
-    expect.objectContaining({id: '1', processing_status: 'COMPLETED'}),
+    expect.objectContaining({id: '1', processing_status: 'FAILED'}),
   );
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
