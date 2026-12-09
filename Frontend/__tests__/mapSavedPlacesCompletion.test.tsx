@@ -5,7 +5,7 @@ import {View} from 'react-native';
 import {subscribeRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedPlaces} from '../src/entities/info/api';
 import {MapScreen} from '../src/pages/map/MapScreen';
-import {BottomSheet} from '../src/pages/map/components/BottomSheet';
+import {MapSheetStackSection} from '../src/pages/map/components/MapSheetStackSection';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -54,11 +54,11 @@ jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
 jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
   FolderSelectSection: () => null,
 }));
-jest.mock('../src/pages/map/components/BottomSheet', () => ({
+jest.mock('../src/pages/map/components/MapSheetStackSection', () => ({
   COLLAPSED_SHEET_HEIGHT: 100,
   LIST_TOP_GAP: 0,
   // 지도만 그려 지도 영역(onCameraChanged)을 보낼 수 있게 합니다.
-  BottomSheet: ({renderMap}: {renderMap: (page: object) => React.ReactNode}) =>
+  MapSheetStackSection: ({renderMap}: {renderMap: (page: object) => React.ReactNode}) =>
     renderMap({
       isDetail: false,
       sheetHeight: 0,
@@ -144,13 +144,13 @@ test('완료 직후 장소 목록 반영이 늦어도 지도에서 자동으로 
   });
   await showMapArea();
   await showShares([completed('new-reel')]);
-  expect(renderer.root.findByType(BottomSheet).props.emptyState.kind).toBe('noSavedPlaces');
+  expect(renderer.root.findByType(MapSheetStackSection).props.emptyState.kind).toBe('noSavedPlaces');
 
   await act(async () => {
     jest.advanceTimersByTime(700);
     await Promise.resolve();
   });
-  expect(renderer.root.findByType(BottomSheet).props.emptyState.kind).toBe('outOfArea');
+  expect(renderer.root.findByType(MapSheetStackSection).props.emptyState.kind).toBe('outOfArea');
   await act(async () => renderer.unmount());
   jest.useRealTimers();
 });
@@ -191,9 +191,9 @@ test('완료 결과로 다시 읽는 동안 이전 장소 조회가 늦게 끝�
 
   await showShares([completed('new-reel')]);
   // 저장 장소가 하나라도 있으면 빈 목록 안내가 'noSavedPlaces'가 아니라 'outOfArea'가 된다.
-  expect(renderer.root.findByType(BottomSheet).props.emptyState.kind).toBe('outOfArea');
+  expect(renderer.root.findByType(MapSheetStackSection).props.emptyState.kind).toBe('outOfArea');
 
   await act(async () => resolveFirst([]));
-  expect(renderer.root.findByType(BottomSheet).props.emptyState.kind).toBe('outOfArea');
+  expect(renderer.root.findByType(MapSheetStackSection).props.emptyState.kind).toBe('outOfArea');
   await act(async () => renderer.unmount());
 });

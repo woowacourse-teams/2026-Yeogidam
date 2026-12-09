@@ -183,7 +183,7 @@ export function PlacePreviewDemo({ width, height }: StepMediaFrame) {
   );
 }
 
-// 보관함·지도 시트 스타일은 SavedBoxScreen, BottomSheet(지도)와 같은 값을 쓴다.
+// 보관함·지도 시트 스타일은 SavedBoxScreen, MapSheetStackSection(지도)와 같은 값을 쓴다.
 const styles = StyleSheet.create({
   // 보관함 헤더 자리에 검색창 이미지를 띄웁니다.
   searchHeaderImage: {

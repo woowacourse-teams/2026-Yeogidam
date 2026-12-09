@@ -67,7 +67,8 @@ import {
 } from './BottomSheetList';
 import { SavedPlaceList, type PlaceResultEmptyState } from './SavedPlaceList';
 
-export type BottomSheetPage = {
+// 지도 화면 한 장(검색창·칩 + 시트 카드)의 정보입니다. MapScreen은 이 값으로 지도·검색창·내 위치 버튼을 맞춥니다.
+export type MapPageState = {
   isBackPreview?: boolean;
   clearsSearch?: boolean;
   isDetail: boolean;
@@ -79,13 +80,13 @@ export type BottomSheetPage = {
   translateY: Animated.Value | number;
 };
 
-type BottomSheetProps = {
+type MapSheetStackSectionProps = {
   /** 지정하면 장소 상세의 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
   pageHeight: number;
-  renderPage: (sheet: React.ReactNode, page: BottomSheetPage) => React.ReactNode;
+  renderPage: (sheet: React.ReactNode, page: MapPageState) => React.ReactNode;
   /** Keep the native map outside the sheet navigation stack. */
-  renderMap?: (page: BottomSheetPage) => React.ReactNode;
+  renderMap?: (page: MapPageState) => React.ReactNode;
   isActive?: boolean;
   pageBackAvailable?: boolean;
   pageBackStateKey?: string;
@@ -148,7 +149,9 @@ const DETAIL_ACTION_BOTTOM_PADDING = 24;
 // places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
 type ListPage = 'places' | 'folders' | 'folder-detail';
 
-export function BottomSheet({
+// 지도 화면의 장(장소 목록 · 폴더 · 장소 상세)을 쌓고(Stack), 시트를 위아래로 끕니다(Sheet).
+// 끌기가 장마다의 BottomSheet로 내려가면 MapPageStackSection이 됩니다. (#765 계획 "목표 구조")
+export function MapSheetStackSection({
   onOpenReel,
   pageHeight,
   renderPage,
@@ -185,7 +188,7 @@ export function BottomSheet({
   onSavedPlacesChanged,
   guestReelsByPlace,
   onDeleteGuestPlaces,
-}: BottomSheetProps) {
+}: MapSheetStackSectionProps) {
   const canOpenDetailMore =
     guestReelsByPlace === undefined || onDeleteGuestPlaces !== undefined;
   const posthog = usePostHog();

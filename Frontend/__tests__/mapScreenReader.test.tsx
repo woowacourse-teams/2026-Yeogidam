@@ -4,7 +4,7 @@ import {AccessibilityInfo, View} from 'react-native';
 
 import {getSavedPlaces} from '../src/entities/info/api';
 import {MapScreen} from '../src/pages/map/MapScreen';
-import {BottomSheet} from '../src/pages/map/components/BottomSheet';
+import {MapSheetStackSection} from '../src/pages/map/components/MapSheetStackSection';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -53,10 +53,10 @@ jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
 jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
   FolderSelectSection: () => null,
 }));
-jest.mock('../src/pages/map/components/BottomSheet', () => ({
+jest.mock('../src/pages/map/components/MapSheetStackSection', () => ({
   COLLAPSED_SHEET_HEIGHT: 100,
   LIST_TOP_GAP: 0,
-  BottomSheet: () => null,
+  MapSheetStackSection: () => null,
 }));
 jest.mock('../spec/GoogleMapNativeComponent', () => () => null);
 
@@ -91,7 +91,7 @@ test('스크린 리더가 꺼져 있으면 지도 범위를 알기 전에는 목
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
   const renderer = await renderMap();
 
-  expect(renderer.root.findByType(BottomSheet).props.places).toHaveLength(0);
+  expect(renderer.root.findByType(MapSheetStackSection).props.places).toHaveLength(0);
   await act(async () => renderer.unmount());
 });
 
@@ -99,7 +99,7 @@ test('스크린 리더가 켜져 있으면 지도 범위와 상관없이 저장�
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
   const renderer = await renderMap();
 
-  const places = renderer.root.findByType(BottomSheet).props.places;
+  const places = renderer.root.findByType(MapSheetStackSection).props.places;
   expect(places.map((place: {name: string}) => place.name)).toEqual(['먼 곳 카페']);
   await act(async () => renderer.unmount());
 });

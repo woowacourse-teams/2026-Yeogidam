@@ -10,7 +10,7 @@ import GoogleMapNativeComponent from '../spec/GoogleMapNativeComponent';
 import {SearchBar} from '../src/components/SearchBar';
 import {getSavedPlaces} from '../src/entities/info/api';
 import {MapScreen} from '../src/pages/map/MapScreen';
-import {BottomSheet} from '../src/pages/map/components/BottomSheet';
+import {MapSheetStackSection} from '../src/pages/map/components/MapSheetStackSection';
 import {recordRenderMetric} from '../test-utils/renderMetrics';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -61,7 +61,7 @@ jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
   FolderSelectSection: () => null,
 }));
 // 실제 시트처럼 지도와, 뒤로 가기 미리보기·지금 화면 두 페이지를 그립니다.
-jest.mock('../src/pages/map/components/BottomSheet', () => {
+jest.mock('../src/pages/map/components/MapSheetStackSection', () => {
   const page = {
     isDetail: false,
     isExpanded: false,
@@ -74,7 +74,7 @@ jest.mock('../src/pages/map/components/BottomSheet', () => {
   return {
     COLLAPSED_SHEET_HEIGHT: 100,
     LIST_TOP_GAP: 0,
-    BottomSheet: jest.fn(({renderMap, renderPage}) => (
+    MapSheetStackSection: jest.fn(({renderMap, renderPage}) => (
       <>
         {renderMap?.(page)}
         {renderPage(null, {...page, isBackPreview: true})}
@@ -122,7 +122,7 @@ async function renderMapScreen() {
   await act(async () => {
     renderer.root.findByType(View).props.onLayout?.({nativeEvent: {layout: {height: 800}}});
   });
-  jest.mocked(BottomSheet).mockClear();
+  jest.mocked(MapSheetStackSection).mockClear();
   jest.mocked(GoogleMapNativeComponent).mockClear();
   profile.commits = 0;
   return {renderer, profile};
@@ -143,11 +143,11 @@ test(`장소 ${PLACE_COUNT}곳이 있어도 검색어를 입력하는 동안 지
   }
 
   recordRenderMetric('map.search.commits', `지도 검색 ${TYPED_VALUES.length}번 입력 중 React 커밋`, profile.commits);
-  recordRenderMetric('map.search.sheetRenders', `지도 검색 ${TYPED_VALUES.length}번 입력 중 바텀시트 렌더`, jest.mocked(BottomSheet).mock.calls.length);
+  recordRenderMetric('map.search.sheetRenders', `지도 검색 ${TYPED_VALUES.length}번 입력 중 바텀시트 렌더`, jest.mocked(MapSheetStackSection).mock.calls.length);
   recordRenderMetric('map.search.mapRenders', `지도 검색 ${TYPED_VALUES.length}번 입력 중 지도 렌더`, jest.mocked(GoogleMapNativeComponent).mock.calls.length);
 
   // 첫 글자에서 뒤로 가기 버튼이 생기므로 한 번은 다시 그리고, 그 뒤 글자는 검색창만 다시 그린다.
-  expect(BottomSheet).toHaveBeenCalledTimes(1);
+  expect(MapSheetStackSection).toHaveBeenCalledTimes(1);
   expect(GoogleMapNativeComponent).toHaveBeenCalledTimes(1);
   expect(renderer.root.findAllByType(SearchBar).map(bar => bar.props.value)).toEqual(['카페', '카페']);
   await act(async () => renderer.unmount());
@@ -156,11 +156,11 @@ test(`장소 ${PLACE_COUNT}곳이 있어도 검색어를 입력하는 동안 지
 test('검색어를 모두 지우면 지도 화면을 한 번 다시 그려 검색 전 상태로 돌아간다', async () => {
   const {renderer} = await renderMapScreen();
   await typeInto(renderer, '카페');
-  jest.mocked(BottomSheet).mockClear();
+  jest.mocked(MapSheetStackSection).mockClear();
 
   await typeInto(renderer, '');
 
-  expect(BottomSheet).toHaveBeenCalledTimes(1);
+  expect(MapSheetStackSection).toHaveBeenCalledTimes(1);
   expect(renderer.root.findAllByType(SearchBar).map(bar => bar.props.value)).toEqual(['', '']);
   await act(async () => renderer.unmount());
 });

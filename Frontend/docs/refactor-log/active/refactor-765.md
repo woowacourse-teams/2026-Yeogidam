@@ -61,7 +61,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - [x] 7-2. 지도의 폴더 목록·열린 폴더 개수도 폴더에 담긴 장소 수(`savedPlaceIds.length`)로 센다. `MapScreen`의 `placeCountByFolderId`를 없앤다(기준 2 후보 정리)
   - [x] 8. 아무도 넘기지 않는 props(`openPlaceId`, `onVisibleHeightChange`)를 지운다
   - [x] 8-2. (6-2 뒤로 당겨서 함) 이름 바꾸기: `PlaceResultSheet` → `BottomSheet`(파일·`MapSheetPage` 같은 관련 타입·테스트·핵심 지표 "PlaceResultSheet props 수"의 경로·OpenPencil 제목). 이제 장소 결과뿐 아니라 끌기·높이 단계·페이지 A~D를 고르는 지도 바텀시트 틀이다
-  - [ ] 8-3. 이름 바꾸기: `BottomSheet` → `MapSheetStackSection`, `BottomSheetPage` → `MapPageState`(파일·테스트·상수를 가져다 쓰는 곳·`docs/posthog/SHARE_AND_HISTORY_EVENTS.md`·핵심 지표 "시트 props 수"의 경로·OpenPencil 제목). 지금 이 컴포넌트는 시트 카드만이 아니라 검색창과 시트 카드를 포함한 지도 화면의 장을 쌓고(Stack) 끈다(Sheet). 이름이 하는 일을 따르게 한다. `BottomSheet`라는 이름은 목표 구조에서 끌기를 가진 시트 Section에 쓴다
+  - [x] 8-3. 이름 바꾸기: `BottomSheet` → `MapSheetStackSection`, `BottomSheetPage` → `MapPageState`(파일·테스트·상수를 가져다 쓰는 곳·`docs/posthog/SHARE_AND_HISTORY_EVENTS.md`·핵심 지표 "시트 props 수"의 경로·OpenPencil 제목). 지금 이 컴포넌트는 시트 카드만이 아니라 검색창과 시트 카드를 포함한 지도 화면의 장을 쌓고(Stack) 끈다(Sheet). 이름이 하는 일을 따르게 한다. `BottomSheet`라는 이름은 목표 구조에서 끌기를 가진 시트 Section에 쓴다
   - [ ] 8-4. 시트 틀을 표시 컴포넌트 `BottomSheetFrame`으로 빼고 render 함수 4개를 2개로 합친다. `renderListSheet`·`renderDetailSheet`의 틀(움직이는 상자 + 손잡이)은 높이·아래 여백·위치만 다르고 손잡이는 한 글자도 다르지 않아(기준 1-4) 표시 컴포넌트 하나로 뺀다. `renderListContent`·`renderDetailContent`는 각 틀 함수 안에서 한 번씩만 불려 합쳐서 `renderListPage`·`renderDetailPage` 두 개로 둔다. 컴포넌트가 아니라 render 함수로 남기는 건 시트 안 값(`panResponder`·높이·`selectedPlace`·스크롤 기억 등)을 많이 읽어 props로 넘기면 넘기기만 하는 값이 잔뜩 생겨서다(기준 1-5)
   - [ ] 8-5. 높이 계산을 일반 함수로 뺀다. 상세용(시트 높이·접힘·중간·펼침 위치)과 목록용(`listHeight`·`listSnapOffsets`)이 같은 계산을 두 번 하므로 `getSheetLayout({ pageHeight, topInset, bottomTabOffset, detailBottomOffset, hasDetail })` 같은 순수 함수 하나로 두 번 부른다. 뒤로 스와이프 장마다 `renderPage`에 넘기는 위치 정보 4~5벌도 이 결과로 만드는 작은 함수로 줄인다. 중간 높이를 `pageHeight`로 셀 때와 `sheetHeight + bottomTabOffset`로 셀 때가 화면이 아주 작으면 다를 수 있어 바꾸기 전·후 비교 테스트로 확인한다
 - **#764 화면**
@@ -79,7 +79,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 핵심 지표
 ```refactor-metrics
 폴더 컴포넌트(파일 수 = 분리 정도) | export function \w*Folder\w*\( | src/pages/map
-바텀시트 props 수(전 PlaceResultSheet) | (?<=type \w*SheetProps = \{[^}]*)\n  \w+\??: | src/pages/map/components
+바텀시트 props 수(전 PlaceResultSheet·BottomSheet) | (?<=type \w*Sheet\w*Props = \{[^}]*)\n  \w+\??: | src/pages/map/components
 MapScreen 상태 수 | useState[<(] | src/pages/map/MapScreen.tsx
 MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages/map/MapScreen.tsx
 ```
@@ -187,3 +187,4 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-09 · #765는 8단계에서 멈추고 바텀시트에 남은 책임(높이 계산·끌기·상세 본문 스크롤 맞추기·장소 상세 D 데이터·숫자 신호)은 더 나누지 않는다 · 남은 것은 시트 자기 일이거나(높이·끌기·페이지 고르기·목록), 기준 2(숫자 신호·열린 장소를 누가 갖나), 기준 3(장소 상세 화면과 같은 코드 같이 쓰기), 또는 기준에 없는 방법(훅)이 필요한 일이다. 훅으로 덜어내는 일은 기준 1을 우리끼리 넓히는 셈이라 "기준 1 다시 볼 것"에 적고 팀과 정한다
 - 2026-12-09 · 바텀시트에 남은 책임을 세 층으로 나눠 "바텀시트에 남은 책임"에 적고, 지금 기준 안에서 할 수 있는 8-3(시트 틀 표시 컴포넌트 + render 함수 4 → 2)·8-4(높이 계산 일반 함수)를 #765에 더한다. 위 "#765는 8단계에서 멈춘다" 결정을 바꾼다 · 8단계 뒤 다시 보니 남은 것의 절반 이상이 제스처(위아래 끌기 ~450줄, 옆으로 뒤로가기 ~300줄)이고, 그중 반복(같은 손잡이·상자, 두 번 하는 높이 계산, 장마다 위치 정보)은 표시 컴포넌트와 일반 함수로 지금 기준 안에서 줄일 수 있다. 일반 함수는 React 기능을 쓰지 않아 6-4에서 쓴 방법과 같고, 훅은 기준에 없어 팀과 정한다. 번호는 #764의 9단계와 겹치지 않게 8-3·8-4로 했다
 - 2026-12-09 · 8-3단계로 이름을 바꾼다: `BottomSheet` → `MapSheetStackSection`, `BottomSheetPage` → `MapPageState`, 새 시트 틀은 `BottomSheetFrame`. 8-3·8-4를 8-4·8-5로 민다. 2026-12-09 8-2 "`PlaceResultSheet` → `BottomSheet`" 결정을 바꾼다 · 이 컴포넌트는 시트 카드가 아니라 검색창과 시트 카드를 포함한 지도 화면의 장을 쌓고 끄는 Section이고, `BottomSheetPage`는 장소·높이·위치를 담은 지도 화면 한 장의 정보다. `MapPageStackSection`으로 처음부터 짓고 끌기를 주석으로 적는 방법도 봤지만 지금 코드의 절반이 끌기라 이름이 하는 일을 그대로 보여 주는 쪽을 골랐다(사용자 결정). 목표 구조에서 끌기가 장마다 `BottomSheet` Section으로 내려가면 Sheet를 빼 `MapPageStackSection`으로 다시 바꾼다("바텀시트에 남은 책임"의 목표 구조)
+- 2026-12-09 · 8-3단계: `BottomSheet` → `MapSheetStackSection`(파일 `MapSheetStackSection.tsx`), `BottomSheetProps` → `MapSheetStackSectionProps`, `BottomSheetPage` → `MapPageState`. 컴포넌트와 타입 위에 역할 주석을 달았다. 테스트 4개·`PlacePreviewDemo` 주석·`docs/posthog/SHARE_AND_HISTORY_EVENTS.md`를 고쳤고 계획의 지난 결정 기록은 그때 이름 그대로 둔다. 핵심 지표 정규식을 `type \w*Sheet\w*Props = \{`로 넓혀 기준 커밋(`PlaceResultSheetProps`)과 지금(`MapSheetStackSectionProps`)을 같이 잰다(`BottomSheetListProps<T>`는 ` = {` 앞에 `<T>`가 있어 안 걸림). 쓰지 않는 `styles.title`은 8-4에서 지운다 · 이름만 바꿔 동작은 같다. 임시 테스트로 목록·상세 열기·접기 신호·핀으로 상세 열기 4장면의 화면 트리가 바꾸기 전과 같았고, 테스트 13묶음 77개 통과, 렌더 수 변화 없음, 시트 props 36 그대로

@@ -64,9 +64,9 @@ import {
   COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
   COLLAPSED_SHEET_HEIGHT,
   LIST_TOP_GAP,
-  BottomSheet,
-  type BottomSheetPage,
-} from './components/BottomSheet';
+  MapSheetStackSection,
+  type MapPageState,
+} from './components/MapSheetStackSection';
 import GoogleMapNativeComponent from '../../../spec/GoogleMapNativeComponent';
 import { GOOGLE_MAP_ZOOM_STYLES_JSON } from './googleMapStyles';
 import subwayStations from './subwayStations.json';
@@ -677,7 +677,7 @@ export function MapScreen({
     openedFolderId,
   ]);
 
-  const renderMap = (page: BottomSheetPage) => {
+  const renderMap = (page: MapPageState) => {
     if (page.isDetail && !detailCameraRef.current) {
       // Keep the map padding unchanged while the detail sheet opens.
       const markerCamera =
@@ -824,7 +824,7 @@ export function MapScreen({
     );
   };
 
-  const renderMapPage = (sheet: React.ReactNode, page: BottomSheetPage) => {
+  const renderMapPage = (sheet: React.ReactNode, page: MapPageState) => {
     // 목록·상세 시트는 카테고리 칩 아래에서 멈추므로, 현재 위치 버튼도 그 위치에서
     // 사라지도록 페이드 시작점을 맞춥니다.
     const locationFadeStart =
@@ -943,7 +943,7 @@ export function MapScreen({
       onLayout={event => setMapHeight(event.nativeEvent.layout.height)}
     >
       {mapHeight > 0 ? (
-        <BottomSheet
+        <MapSheetStackSection
           onOpenReel={onOpenReel}
           isActive={isActive}
           onBackGestureRegionChange={onBackGestureRegionChange}
