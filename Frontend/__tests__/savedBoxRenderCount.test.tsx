@@ -22,7 +22,7 @@ import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
-import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
@@ -301,7 +301,7 @@ test('편집 모드에서 장소 하나를 선택하는 동안', async () => {
 test(`링크 저장 창에 링크를 한 글자씩 ${LINK_TEXT.length}번 입력하는 동안`, async () => {
   const {renderer, reset, counts, cleanup} = await renderScreen('places');
   await act(async () => {
-    renderer.root.findByType(RecentShares).props.onPressAdd();
+    renderer.root.findByType(RecentSharesSection).props.onPressAdd();
   });
   reset();
 

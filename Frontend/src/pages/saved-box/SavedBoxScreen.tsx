@@ -74,7 +74,7 @@ import {
   useScreenReaderEnabled,
   visuallyHiddenTextStyle,
 } from '../../lib/accessibility';
-import { RecentShares } from './components/RecentShares';
+import { RecentSharesSection } from './components/RecentSharesSection';
 import {
   type SavedLibraryView,
   SavedPlacesViewToggle,
@@ -1837,7 +1837,7 @@ export function SavedBoxScreen({
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
           >
-            <RecentShares
+            <RecentSharesSection
               reels={recentRowReels}
               onPressReel={handleOpenRecentReel}
               onPressViewAll={handleOpenHistory}

@@ -9,7 +9,7 @@ import {getSavedPlaces} from '../src/entities/info/api';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
-import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -170,7 +170,7 @@ test('최근 공유의 상태가 바뀌면 최근 공유 줄을 다시 그린다
   await wait(BOTTOM_BAR_INTERVAL_MS);
 
   expect(profile.commits).toBeGreaterThan(0);
-  expect(renderer.root.findByType(RecentShares).props.reels[0]).toMatchObject({
+  expect(renderer.root.findByType(RecentSharesSection).props.reels[0]).toMatchObject({
     id: '99',
     processing_status: 'PROCESSING',
   });

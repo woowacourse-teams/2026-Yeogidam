@@ -6,7 +6,7 @@ import {BottomNavigationBar} from '../src/components/BottomNavigationBar';
 import {CategoryFilterChips} from '../src/components/CategoryFilterChips';
 import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {PlaceTabs} from '../src/pages/place-detail/components/PlaceTabs';
-import {RecentShares} from '../src/pages/saved-box/components/RecentShares';
+import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {getRecentShareAccessibilityLabel} from '../src/pages/saved-box/shareStatusMessages';
 import type {HistoryReel} from '../src/entities/content/types';
@@ -98,7 +98,7 @@ describe('최근 공유', () => {
     const onPressAdd = jest.fn();
     const onPressViewAll = jest.fn();
     const renderer = await render(
-      <RecentShares
+      <RecentSharesSection
         onPressAdd={onPressAdd}
         onPressViewAll={onPressViewAll}
         reels={[reel]}

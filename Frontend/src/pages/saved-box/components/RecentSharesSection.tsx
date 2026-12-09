@@ -12,7 +12,7 @@ import { focusAccessibility } from '../../../lib/accessibility';
 import { getRecentShareAccessibilityLabel } from '../shareStatusMessages';
 import { LIBRARY_GUTTER } from './libraryTheme';
 
-type RecentSharesProps = {
+type RecentSharesSectionProps = {
   reels: HistoryReel[];
   onPressAdd: () => void;
   /** 오른쪽 위 "전체보기"를 눌렀을 때 히스토리 화면으로 이동합니다. */
@@ -108,13 +108,13 @@ function getShareStatusLabel(status: ShareStatus) {
   }
 }
 
-export function RecentShares({
+export function RecentSharesSection({
   reels,
   onPressAdd,
   onPressViewAll,
   onPressReel,
   focusRequest = null,
-}: RecentSharesProps) {
+}: RecentSharesSectionProps) {
   const visibleReels = reels.slice(0, MAX_RECENT_REELS);
   const counts = useExtractedPlaceCounts(visibleReels);
   const itemRefs = useRef(new Map<string, View>());
