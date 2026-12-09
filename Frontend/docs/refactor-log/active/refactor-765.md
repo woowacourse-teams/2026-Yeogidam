@@ -61,6 +61,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - [x] 7-2. 지도의 폴더 목록·열린 폴더 개수도 폴더에 담긴 장소 수(`savedPlaceIds.length`)로 센다. `MapScreen`의 `placeCountByFolderId`를 없앤다(기준 2 후보 정리)
   - [x] 8. 아무도 넘기지 않는 props(`openPlaceId`, `onVisibleHeightChange`)를 지운다
   - [x] 8-2. (6-2 뒤로 당겨서 함) 이름 바꾸기: `PlaceResultSheet` → `BottomSheet`(파일·`MapSheetPage` 같은 관련 타입·테스트·핵심 지표 "PlaceResultSheet props 수"의 경로·OpenPencil 제목). 이제 장소 결과뿐 아니라 끌기·높이 단계·페이지 A~D를 고르는 지도 바텀시트 틀이다
+  - [ ] 8-3. 시트 틀을 표시 컴포넌트로 빼고 render 함수 4개를 2개로 합친다. `renderListSheet`·`renderDetailSheet`의 틀(움직이는 상자 + 손잡이)은 높이·아래 여백·위치만 다르고 손잡이는 한 글자도 다르지 않아(기준 1-4) 표시 컴포넌트 하나(이름은 같이 정함, 예: `BottomSheetFrame`)로 뺀다. `renderListContent`·`renderDetailContent`는 각 틀 함수 안에서 한 번씩만 불려 합쳐서 `renderListPage`·`renderDetailPage` 두 개로 둔다. 컴포넌트가 아니라 render 함수로 남기는 건 시트 안 값(`panResponder`·높이·`selectedPlace`·스크롤 기억 등)을 많이 읽어 props로 넘기면 넘기기만 하는 값이 잔뜩 생겨서다(기준 1-5)
+  - [ ] 8-4. 높이 계산을 일반 함수로 뺀다. 상세용(시트 높이·접힘·중간·펼침 위치)과 목록용(`listHeight`·`listSnapOffsets`)이 같은 계산을 두 번 하므로 `getSheetLayout({ pageHeight, topInset, bottomTabOffset, detailBottomOffset, hasDetail })` 같은 순수 함수 하나로 두 번 부른다. 뒤로 스와이프 장마다 `renderPage`에 넘기는 위치 정보 4~5벌도 이 결과로 만드는 작은 함수로 줄인다. 중간 높이를 `pageHeight`로 셀 때와 `sheetHeight + bottomTabOffset`로 셀 때가 화면이 아주 작으면 다를 수 있어 바꾸기 전·후 비교 테스트로 확인한다
 - **#764 화면**
   - [ ] 9. `renderMap` 본문 → 표시 컴포넌트 `MapView`, `renderMapPage` 본문(검색창·카테고리 등) → `MapOverlay`. render 함수 구조는 유지. 화면에 남는 공유 상태(탭·열린 폴더·검색·카테고리·저장 장소·카메라)에 `// 🤝` 주석
 - 단계마다: 바꾸기 전·후 출력을 비교하는 임시 테스트 + `npm test -- map PlaceInfo placeDetailData usePlaceBookmark folder savedPlaceFolderIds` + `1-지도.md` 8절 수동 확인 + OpenPencil 그림 반영. 분석 이벤트 이름·화면 이름(`map`)은 그대로 옮긴다. 뒤로 스와이프 미리보기로 페이지가 한 번 더 그려지는 단계(3·5·9)는 `mapPageSwipe`·렌더 수 테스트와 실기기 뒤로 스와이프·시트 끌기를 꼭 본다
@@ -84,6 +86,25 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
 #766 끝 값(fd50de53): 폴더 컴포넌트 8개(8파일) · 시트 props 43 · MapScreen 상태 28 · MapScreen 안 네이티브 지도 JSX 1
 목표: 폴더 컴포넌트 8개(파일마다 하나, `FolderMenuSheet`는 `FolderMenuSection`에 합침, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenuSection`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로 → #766 끝 28, `folderAssignPlace`는 시트로 → #765 끝 27) · 네이티브 지도 JSX 0(`MapView`로)
+
+## 바텀시트에 남은 책임 (#765 8단계 뒤, 세 층)
+
+8단계 뒤 `BottomSheet.tsx`는 1,419줄(wc), props 36개, 상태·ref 37개다. 이번 브랜치에서 빼낸 것은 페이지 안의 내용(목록·빈 안내·폴더 화면·폴더 선택)이고, 남은 것의 절반 이상(약 750줄)이 제스처다. 시트를 라이브러리 없이 `PanResponder`·`Animated`로 직접 만들었고(바텀시트·제스처 라이브러리 없음), 한 컴포넌트가 끄는 시트·페이지 쌓기와 뒤로가기·장소 상세 띄우기를 같이 하며, 뒤로 스와이프 미리보기 때문에 같은 페이지를 두 벌 그리기 때문이다.
+
+| 책임 | 대략 줄 |
+|---|---:|
+| 위아래 끌기(`snapTo`·`PanResponder`·손 놓으면 갈 높이·상세 본문 스크롤과 끌기 맞추기·접힌 시트 탭) | ~450 |
+| 옆으로 뒤로가기(`SwipeBackStack` 4장·미리보기 두 벌 그리기·장마다 위치 정보·`backToPlaceList`·스크롤 기억) | ~300 |
+| 준비(props 타입·상수·상태·높이 계산) | ~220 |
+| 장소 상세 D 데이터와 그리기 | ~150 |
+| 목록 페이지 A·B·C 고르기 | ~95 |
+| `MapScreen` 신호·알림 | ~70 |
+
+두 제스처는 같은 값(`activeSnapIndex`·`translateY`·`snapTo`·`selectedPlace`)을 같이 써서 따로 떼기 어렵다. 뒤로가기 미리보기는 한 단계 내린 높이로 그리고(`backSnapIndex`·`backOffset`), 끝까지 올린 상세의 뒤로가기는 페이지가 아니라 높이만 내린다(`swipeCollapsesDetail`).
+
+1. **지금 기준 안에서 할 것** (#765 8-3·8-4): 시트 틀 표시 컴포넌트 + render 함수 4 → 2, 높이 계산 일반 함수. 일반 함수는 6-4의 `getPlaceResultEmptyState`처럼 이미 쓴 방법이다. 줄은 크게 안 줄지만 반복(손잡이·상자·높이 계산·위치 정보)이 없어진다
+2. **팀과 정할 것** (훅, "기준 1 다시 볼 것"): 위아래 끌기를 훅으로 빼고(높이·위치·`snapTo`를 이 훅이 가짐) 뒤로가기는 그 결과를 받아 쓴다. 순서는 높이 계산 함수 → 끌기 훅 → 뒤로가기. 뒤로가기만 먼저 빼면 끌기 쪽 값을 전부 받아야 해 기준 1-5에 걸린다. 상세 본문 스크롤 맞추기도 끌기 훅 안에 같이 둔다. 둘 다 빼면 시트는 약 550~600줄이 되지만 코드는 훅 파일로 옮겨 갈 뿐이고, 제스처의 복잡함(iOS·Android 차이, 끌기와 스크롤 충돌)과 "세 역할 + 두 벌 그리기" 구조는 그대로다. 제스처 코드라 iOS·Android 실기기 확인이 꼭 필요하다. 시트를 바텀시트 라이브러리로 바꾸는 방법도 있지만 리팩토링이 아니라 교체(네이티브 의존성 추가, 지금 맞춘 iOS·Android 동작을 다시 맞춤)라 따로 판단한다
+3. **다른 기준으로 넘길 것**: 장소 상세 D 데이터 → 기준 3(장소 상세 화면과 같이 쓰기, 포도와 정함), 숫자 신호 5개·알림 3개 → 기준 2(열린 장소·펼침을 누가 갖나. 정리하면 시트에서 약 70~100줄, props 8개 안팎이 빠지지만 할 일은 어딘가에 남는다). #764(`MapView`·`MapOverlay`)는 `MapScreen`을 줄이고 시트는 거의 그대로다(render 함수 구조 유지)
 
 ## 기준 1 다시 볼 것
 - **Section은 "영역"인가 "상태 있는 영역"인가**: AGENTS.md 기준 1의 역할 표는 Section을 "화면의 한 영역을 맡는다"라고 하고, 나눌 때 묻는 순서 2번은 "그 영역만 쓰는 상태나 effect가 있으면 Section, 없으면 표시 컴포넌트"라고 한다. 지도 시트처럼 페이지가 여럿이면 두 읽기가 갈린다. (가) 상태가 있어야 Section: 이름만 보고 상태가 있는 곳을 안다. 지금까지 지도 컴포넌트 이름은 모두 이 기준이다(`FolderMenuSection`·`FolderSelectSection`·`FolderListSection`·`FolderDetailSection`은 상태 있음, `FolderDetailHeader`·`FolderListRow`·`BottomSheetViewToggle`·`BottomSheetList`는 없음). (나) 페이지 영역이면 상태가 없어도 Section: 페이지 A/B/C가 모두 Section이라 구조가 한눈에 맞는다. 6-3단계의 장소 목록은 상태가 없어 (가)로 `SavedPlaceList`라 했고, (나)로 정하면 `PlaceListSection`이 된다. 스크롤 기억은 뒤로 스와이프 미리보기 목록(다른 인스턴스)도 읽어서 목록 안에 들어올 수 없으니, 목록에 상태가 생기려면 정렬·밀어서 삭제·당겨서 새로고침 같은 기능이 생겨야 한다. 기준 1은 12/08 팀 합의라 고치려면 팀과 이야기한다
@@ -161,3 +182,4 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-09 · 7-2단계: 지도의 폴더 탭 목록(`FolderListSection`)과 열린 폴더 상단 개수도 폴더에 담긴 장소 수(`savedPlaceIds.length`)로 센다. 폴더 목록은 `usePlaceFolders`로 직접 세고, 열린 폴더는 `MapScreen`이 `openedFolder.savedPlaceIds.length`를 넘긴다. `MapScreen`의 `placeCountByFolderId`와 시트 prop이 빠졌다(시트 props 39 → 38). 2026-12-08 "폴더 목록 Section은 `placeCountByFolderId`만 받는다" 결정을 바꾼다 · 폴더 선택 시트·폴더 목록·열린 폴더가 한 기준으로 세어 같은 폴더가 어디서든 같은 숫자를 낸다. 저장 장소는 거의 다 좌표가 있어 숫자가 바뀌는 일은 드물다. 좌표 없는 장소만 담긴 폴더를 열면 전에는 "폴더가 비어 있어요"였고 이제는 개수가 1 이상이라 장소 목록의 빈 안내가 보인다(드문 경우라 받아들임). 저장 장소를 아직 불러오는 중에도 폴더 목록 개수가 0이 아니라 실제 수로 보인다. 시트가 폴더 Section에 건네주기만 하던 값(기준 2 후보)이 하나 줄었다
 - 2026-12-09 · 8단계: 아무도 넘기지 않는 시트 props `openPlaceId`·`onVisibleHeightChange`를 지운다(시트 props 38 → 36, 기준 43). 함께 쓰던 코드도 지웠다: 보이는 높이를 알리던 `reportVisibleHeight`와 그 layout effect·호출 3곳, `openPlaceId`로 `places`에서 장소를 찾고 못 찾으면(핀을 눌러 지도가 움직이는 동안 목록이 비는 때) 다음에 다시 시도하던 분기. 핀은 이제 장소 객체(`openPlace`)를 넘겨 찾을 필요가 없다 · `onVisibleHeightChange`는 #446, `openPlaceId`는 `openPlace`로 바뀐 뒤 넘기는 곳이 없었다. 넘기지 않는 값이라 동작은 같다. 임시 테스트로 9개 장면의 화면 트리가 바꾸기 전과 같고, 핀으로 상세 열기는 `mapPageSwipe` 테스트로 확인했다
 - 2026-12-09 · #765는 8단계에서 멈추고 바텀시트에 남은 책임(높이 계산·끌기·상세 본문 스크롤 맞추기·장소 상세 D 데이터·숫자 신호)은 더 나누지 않는다 · 남은 것은 시트 자기 일이거나(높이·끌기·페이지 고르기·목록), 기준 2(숫자 신호·열린 장소를 누가 갖나), 기준 3(장소 상세 화면과 같은 코드 같이 쓰기), 또는 기준에 없는 방법(훅)이 필요한 일이다. 훅으로 덜어내는 일은 기준 1을 우리끼리 넓히는 셈이라 "기준 1 다시 볼 것"에 적고 팀과 정한다
+- 2026-12-09 · 바텀시트에 남은 책임을 세 층으로 나눠 "바텀시트에 남은 책임"에 적고, 지금 기준 안에서 할 수 있는 8-3(시트 틀 표시 컴포넌트 + render 함수 4 → 2)·8-4(높이 계산 일반 함수)를 #765에 더한다. 위 "#765는 8단계에서 멈춘다" 결정을 바꾼다 · 8단계 뒤 다시 보니 남은 것의 절반 이상이 제스처(위아래 끌기 ~450줄, 옆으로 뒤로가기 ~300줄)이고, 그중 반복(같은 손잡이·상자, 두 번 하는 높이 계산, 장마다 위치 정보)은 표시 컴포넌트와 일반 함수로 지금 기준 안에서 줄일 수 있다. 일반 함수는 React 기능을 쓰지 않아 6-4에서 쓴 방법과 같고, 훅은 기준에 없어 팀과 정한다. 번호는 #764의 9단계와 겹치지 않게 8-3·8-4로 했다
