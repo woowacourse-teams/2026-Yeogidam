@@ -6,6 +6,7 @@ import {
   View,
   type GestureResponderHandlers,
 } from 'react-native';
+import { colors } from '@design-system/tokens';
 
 /** 손잡이 영역 높이입니다. 접힌 시트에서는 이 높이만큼 손잡이가 보입니다. */
 export const COLLAPSED_HANDLE_HEIGHT = 44;
@@ -55,11 +56,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.screen,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     overflow: 'hidden',
-    shadowColor: '#000000',
+    shadowColor: colors.text.primary,
     shadowOpacity: 0.15,
     shadowRadius: 16,
     elevation: 8,
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
     width: 97,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.text.primary,
     opacity: 0.15,
     marginBottom: 7,
   },
