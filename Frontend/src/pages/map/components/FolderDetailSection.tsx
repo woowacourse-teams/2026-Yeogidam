@@ -20,7 +20,7 @@ export function FolderDetailSection({
   renderList,
   emptyState,
 }: {
-  // 열린 폴더입니다. count는 지도에 보이는(좌표 있는) 장소 수입니다.
+  // 열린 폴더입니다. count는 폴더에 담긴 장소 수입니다.
   folder: FolderListItem;
   // 이 폴더에서 보여 줄 장소입니다(카테고리·검색으로 거른 뒤).
   places: readonly Place[];

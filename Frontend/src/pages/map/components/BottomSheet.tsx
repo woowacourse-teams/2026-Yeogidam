@@ -100,8 +100,6 @@ type BottomSheetProps = {
   /** 열린 폴더입니다. 있으면 폴더 상세 페이지를 보여주고 그 뒤에 폴더 목록 페이지를 둡니다. */
   openedFolder?: FolderListItem | null;
   onOpenedFolderDeleted?: (folderId: string) => void;
-  /** 폴더 목록 페이지에 보여줄 폴더별 장소 수입니다. */
-  placeCountByFolderId?: Record<string, number>;
   onOpenFolder?: (folderId: string) => void;
   translateY?: Animated.Value;
   topInset?: number;
@@ -147,7 +145,6 @@ const BOTTOM_TAB_CLEARANCE = 92;
 export const LIST_TOP_GAP = 12;
 const DETAIL_PAGE_BOTTOM_PADDING = 68;
 const DETAIL_ACTION_BOTTOM_PADDING = 24;
-const EMPTY_PLACE_COUNTS: Record<string, number> = {};
 
 // 시트 안 목록 쪽 페이지입니다. 장소 상세(D)는 renderDetailSheet가 따로 그립니다.
 // places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
@@ -170,7 +167,6 @@ export function BottomSheet({
   onChangeSheetView,
   openedFolder = null,
   onOpenedFolderDeleted,
-  placeCountByFolderId = EMPTY_PLACE_COUNTS,
   onOpenFolder,
   translateY: sharedTranslateY,
   topInset = 0,
@@ -1160,7 +1156,6 @@ export function BottomSheet({
             {toggle}
             {page === 'folders' ? (
               <FolderListSection
-                placeCountByFolderId={placeCountByFolderId}
                 onOpenFolder={folderId => onOpenFolder?.(folderId)}
                 renderList={renderList}
               />

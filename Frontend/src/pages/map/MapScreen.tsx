@@ -381,20 +381,6 @@ export function MapScreen({
     }
     return allPlacesWithCoordinates;
   }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
-  // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수.
-  // 🤝 FolderListSection(폴더 목록의 개수)
-  // — 저장 장소는 지도(핀·카메라)와 시트(목록·검색·빈 목록 안내)가 함께 써서 둘의 공통 부모인 이 화면에 있다.
-  //   개수도 같은 저장 장소로 세야 핀·목록과 숫자가 맞으므로 여기서 센다.
-  //   폴더 선택 시트는 7단계부터 폴더에 담긴 장소 수(savedPlaceIds)로 직접 센다. 7-2단계에서 폴더 목록도 그 기준으로 맞추면 이 값은 빠진다.
-  const placeCountByFolderId = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const place of allPlacesWithCoordinates) {
-      for (const folderId of new Set(place.folderIds)) {
-        counts[folderId] = (counts[folderId] ?? 0) + 1;
-      }
-    }
-    return counts;
-  }, [allPlacesWithCoordinates]);
   // 장소 탭에서는 모든 핀이 기본 색입니다. 폴더 목록에서는 장소를 가장 최근에 담은
   // 폴더(folderIds의 마지막)의 색, 폴더를 열어 둔 동안에는 그 폴더의 색으로 핀을 그립니다.
   const pinColorByPlaceId = useMemo(() => {
@@ -992,14 +978,14 @@ export function MapScreen({
                   id: openedFolder.id,
                   name: openedFolder.name,
                   color: openedFolder.color,
-                  count: folderScopedPlaces.length,
+                  // 폴더에 담긴 장소 수입니다. 폴더 목록·폴더 선택 시트와 같은 기준입니다. (#765 7-2단계)
+                  count: openedFolder.savedPlaceIds.length,
                 }
               : null
           }
           onOpenedFolderDeleted={folderId => {
             if (openedFolderId === folderId) handleCloseFolder();
           }}
-          placeCountByFolderId={placeCountByFolderId}
           onOpenFolder={handleOpenFolder}
           emptyState={resultEmptyState}
           expandSignal={searchResultSignal}
