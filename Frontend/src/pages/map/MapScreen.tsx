@@ -25,12 +25,7 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
-import { FolderDetailSection } from './components/FolderDetailSection';
-import { FolderListSection } from './components/FolderListSection';
-import {
-  BottomSheetViewToggle,
-  type BottomSheetView,
-} from './components/BottomSheetViewToggle';
+import type { BottomSheetView } from './components/BottomSheetViewToggle';
 import { FolderSelectSection } from './components/FolderSelectSection';
 import {
   syncSavedPlaceFolderIds,
@@ -975,19 +970,6 @@ export function MapScreen({
     );
   };
 
-  const sheetViewToggle = (
-    <BottomSheetViewToggle
-      view={sheetView}
-      onChangeView={handleChangeSheetView}
-    />
-  );
-  const folderList = (
-    <FolderListSection
-      placeCountByFolderId={placeCountByFolderId}
-      onOpenFolder={handleOpenFolder}
-    />
-  );
-
   return (
     <View
       style={styles.container}
@@ -1020,27 +1002,24 @@ export function MapScreen({
           bottomTabOffset={bottomNavigationOffset}
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
           places={resultPlaces}
-          // 폴더 안에서 뒤로 스와이프하면 뒤에 돌아갈 폴더 목록이 보여야 한다.
-          backFolderHeader={openedFolder ? sheetViewToggle : undefined}
-          backFolderContent={openedFolder ? folderList : undefined}
-          folderHeader={
-            isGuest ? undefined : openedFolder ? (
-              <FolderDetailSection
-                folder={{
+          // 시트가 탭·열린 폴더를 보고 장소 목록·폴더 목록·열린 폴더 페이지를 고른다. 비회원은 토글 없이 장소 목록만.
+          sheetView={isGuest ? undefined : sheetView}
+          onChangeSheetView={handleChangeSheetView}
+          openedFolder={
+            openedFolder
+              ? {
                   id: openedFolder.id,
                   name: openedFolder.name,
                   color: openedFolder.color,
                   count: folderScopedPlaces.length,
-                }}
-                onDeleted={folderId => {
-                  if (openedFolderId === folderId) handleCloseFolder();
-                }}
-              />
-            ) : (
-              sheetViewToggle
-            )
+                }
+              : null
           }
-          folderContent={isFolderListVisible ? folderList : undefined}
+          onOpenedFolderDeleted={folderId => {
+            if (openedFolderId === folderId) handleCloseFolder();
+          }}
+          placeCountByFolderId={placeCountByFolderId}
+          onOpenFolder={handleOpenFolder}
           emptyContent={
             openedFolder && folderScopedPlaces.length === 0 ? (
               <View style={[styles.folderEmpty, styles.folderEmptyInList]}>

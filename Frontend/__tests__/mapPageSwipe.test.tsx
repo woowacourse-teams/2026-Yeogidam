@@ -31,6 +31,28 @@ jest.mock(
   '../src/pages/place-detail/components/PlaceDetailActionSheet',
   () => ({ PlaceDetailActionSheet: () => null }),
 );
+// 폴더 페이지는 어느 화면에 무엇이 그려지는지만 보도록 글자로 바꿉니다.
+jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
+  BottomSheetViewToggle: () => {
+    const { Text: MockText } = require('react-native');
+    return <MockText>폴더 목록</MockText>;
+  },
+}));
+jest.mock('../src/pages/map/components/FolderListSection', () => ({
+  FolderListSection: () => {
+    const { Text: MockText } = require('react-native');
+    return <MockText>폴더 목록 내용</MockText>;
+  },
+}));
+jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
+  FolderDetailHeader: () => {
+    const { Text: MockText } = require('react-native');
+    return <MockText>폴더 상세</MockText>;
+  },
+}));
+jest.mock('../src/pages/map/components/FolderMenuSection', () => ({
+  FolderMenuSection: () => null,
+}));
 
 const place: Place = {
   id: 'one',
@@ -161,10 +183,13 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
         pageBackAvailable={opened}
         pageBackStateKey={opened ? 'folder-one' : ''}
         onPageBack={() => setOpened(false)}
-        folderHeader={<Text>{opened ? '폴더 상세' : '폴더 목록'}</Text>}
-        folderContent={opened ? undefined : <Text>폴더 목록 내용</Text>}
-        backFolderHeader={opened ? <Text>폴더 목록</Text> : undefined}
-        backFolderContent={opened ? <Text>폴더 목록 내용</Text> : undefined}
+        sheetView="folders"
+        onChangeSheetView={() => undefined}
+        openedFolder={
+          opened
+            ? { id: 'folder-one', name: '폴더', color: '#F07B3F', count: 1 }
+            : null
+        }
       />
     );
   }

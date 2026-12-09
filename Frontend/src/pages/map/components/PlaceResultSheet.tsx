@@ -57,6 +57,12 @@ import {
   PLACE_LIST_ROW_HEIGHT,
   PlaceListRow,
 } from '../../../components/place/PlaceListRow';
+import {
+  BottomSheetViewToggle,
+  type BottomSheetView,
+} from './BottomSheetViewToggle';
+import { FolderDetailSection } from './FolderDetailSection';
+import { FolderListSection, type FolderListItem } from './FolderListSection';
 
 export type MapSheetPage = {
   isBackPreview?: boolean;
@@ -174,13 +180,15 @@ type PlaceResultSheetProps = {
   backPlaces?: Place[];
   places: Place[];
   emptyState?: PlaceResultEmptyState;
-  /** 목록 위에 고정되는 폴더 전환/폴더 상세 헤더입니다. */
-  folderHeader?: React.ReactNode;
-  /** 지정하면 장소 목록 대신 이 내용을 보여줍니다(폴더 목록). */
-  folderContent?: React.ReactNode;
-  /** 폴더 상세 뒤에 유지할 폴더 목록 화면의 헤더와 내용입니다. */
-  backFolderHeader?: React.ReactNode;
-  backFolderContent?: React.ReactNode;
+  /** 장소/폴더 보기입니다. 지정하지 않으면(비회원) 토글 없이 장소 목록만 보여줍니다. */
+  sheetView?: BottomSheetView;
+  onChangeSheetView?: (view: BottomSheetView) => void;
+  /** 열린 폴더입니다. 있으면 폴더 상세 페이지를 보여주고 그 뒤에 폴더 목록 페이지를 둡니다. */
+  openedFolder?: FolderListItem | null;
+  onOpenedFolderDeleted?: (folderId: string) => void;
+  /** 폴더 목록 페이지에 보여줄 폴더별 장소 수입니다. */
+  placeCountByFolderId?: Record<string, number>;
+  onOpenFolder?: (folderId: string) => void;
   /** 장소 목록이 비었을 때 기본 안내 대신 보여줄 내용입니다. */
   emptyContent?: React.ReactNode;
   isSavedPlacesLoading?: boolean;
@@ -233,6 +241,11 @@ const BOTTOM_TAB_CLEARANCE = 92;
 export const LIST_TOP_GAP = 12;
 const DETAIL_PAGE_BOTTOM_PADDING = 68;
 const DETAIL_ACTION_BOTTOM_PADDING = 24;
+const EMPTY_PLACE_COUNTS: Record<string, number> = {};
+
+// 시트 안 목록 쪽 페이지입니다. 장소 상세(D)는 renderDetailSheet가 따로 그립니다.
+// places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
+type ListPage = 'places' | 'folders' | 'folder-detail';
 
 export function PlaceResultSheet({
   onOpenReel,
@@ -247,10 +260,12 @@ export function PlaceResultSheet({
   backPlaces,
   places,
   emptyState = { kind: 'noSavedPlaces', category: null },
-  folderHeader,
-  folderContent,
-  backFolderHeader,
-  backFolderContent,
+  sheetView,
+  onChangeSheetView,
+  openedFolder = null,
+  onOpenedFolderDeleted,
+  placeCountByFolderId = EMPTY_PLACE_COUNTS,
+  onOpenFolder,
   emptyContent,
   isSavedPlacesLoading = false,
   savedPlacesLoadFailed = false,
@@ -1165,17 +1180,17 @@ export function PlaceResultSheet({
     // 일반 상태 복귀는 미리보기를 쓰고, 폴더 복귀는 유지 중인 목록 화면을 씁니다.
     const isPageBackPreview =
       preview && !selectedPlace && snapIndex !== 0 && !hasFolderDetail;
+    // 열린 폴더(C) 뒤로 스와이프하면 밑에 돌아갈 폴더 목록(B)을 그립니다.
     const showsBackFolder =
-      (forceBackFolder || isPageBackPreview) && backFolderHeader !== undefined;
-    return (
-      <View
-        {...(snapIndex === 2 ? panResponder.panHandlers : {})}
-        onResponderStart={handleCollapsedBodyTouchStart}
-        onResponderEnd={handleCollapsedBodyTouchEnd}
-        style={styles.expansionTapArea}
-      >
-        {showsBackFolder ? backFolderHeader : folderHeader}
-        {(showsBackFolder ? backFolderContent : folderContent) ?? (
+      (forceBackFolder || isPageBackPreview) && hasFolderDetail;
+    const page: ListPage = showsBackFolder
+      ? 'folders'
+      : openedFolder
+      ? 'folder-detail'
+      : sheetView === 'folders'
+      ? 'folders'
+      : 'places';
+    const placeList = (
           <FlatList
             ref={preview ? undefined : resultsListRef}
             contentOffset={
@@ -1263,6 +1278,40 @@ export function PlaceResultSheet({
               </View>
             }
           />
+    );
+    const toggle =
+      sheetView && onChangeSheetView ? (
+        <BottomSheetViewToggle
+          view={sheetView}
+          onChangeView={onChangeSheetView}
+        />
+      ) : null;
+    return (
+      <View
+        {...(snapIndex === 2 ? panResponder.panHandlers : {})}
+        onResponderStart={handleCollapsedBodyTouchStart}
+        onResponderEnd={handleCollapsedBodyTouchEnd}
+        style={styles.expansionTapArea}
+      >
+        {page === 'folder-detail' && openedFolder ? (
+          <FolderDetailSection
+            folder={openedFolder}
+            onDeleted={folderId => onOpenedFolderDeleted?.(folderId)}
+          >
+            {placeList}
+          </FolderDetailSection>
+        ) : (
+          <>
+            {toggle}
+            {page === 'folders' ? (
+              <FolderListSection
+                placeCountByFolderId={placeCountByFolderId}
+                onOpenFolder={folderId => onOpenFolder?.(folderId)}
+              />
+            ) : (
+              placeList
+            )}
+          </>
         )}
       </View>
     );
@@ -1290,8 +1339,7 @@ export function PlaceResultSheet({
     ? snapOffsets[backSnapIndex]
     : listSnapOffsets[backSnapIndex];
   const folderListOffset = listSnapOffsets[backSnapIndex];
-  const hasFolderDetail =
-    backFolderHeader !== undefined && backFolderContent !== undefined;
+  const hasFolderDetail = openedFolder !== null;
   const hasStateBack =
     swipeCollapsesDetail ||
     (!selectedPlace &&

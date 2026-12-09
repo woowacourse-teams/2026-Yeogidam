@@ -6,15 +6,19 @@ import type { FolderListItem } from './FolderListSection';
 import { FolderMenuSection } from './FolderMenuSection';
 
 // 열린 폴더 화면을 맡습니다.
-// 지금은 폴더 상단(이름·개수·⋯ 버튼)과 ⋯로 여는 폴더 메뉴까지 맡고, #765에서 장소 목록과 빈 폴더 안내도 이 안으로 들어옵니다.
+// 폴더 상단(이름·개수·⋯ 버튼)과 ⋯로 여는 폴더 메뉴를 그리고, 그 아래에 시트가 만든 장소 목록을 children으로 받아 놓습니다.
+// 장소 목록의 끌기·스크롤 처리는 시트에 묶여 있어 시트가 다 만든 목록을 넣어 줍니다.
 export function FolderDetailSection({
   folder,
   onDeleted,
+  children,
 }: {
   // 열린 폴더입니다. count는 지도에 보이는(좌표 있는) 장소 수입니다.
   folder: FolderListItem;
   // 이 폴더를 지우면 부모가 폴더를 닫을 수 있게 알립니다.
   onDeleted: (folderId: string) => void;
+  // 이 폴더의 장소 목록입니다.
+  children: React.ReactNode;
 }) {
   const analytics = useScreenAnalytics('map');
   // 🤝 FolderDetailHeader(⋯로 메뉴 엶) · FolderMenuSection(메뉴 열림)
@@ -38,6 +42,7 @@ export function FolderDetailSection({
         onClose={() => setIsMenuOpen(false)}
         onDeleted={onDeleted}
       />
+      {children}
     </>
   );
 }
