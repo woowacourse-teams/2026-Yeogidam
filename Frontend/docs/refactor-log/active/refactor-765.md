@@ -1,9 +1,9 @@
 ---
-branch: refactor/#766
-base: 7a20c43f
+branch: refactor/#765
+base: fd50de53
 started: 2026-12-08
 owner: boyeon
-log: written
+log:
 ---
 
 <!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
@@ -61,7 +61,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 단계마다: 바꾸기 전·후 출력을 비교하는 임시 테스트 + `npm test -- map PlaceInfo placeDetailData usePlaceBookmark folder savedPlaceFolderIds` + `1-지도.md` 8절 수동 확인 + OpenPencil 그림 반영. 분석 이벤트 이름·화면 이름(`map`)은 그대로 옮긴다. 뒤로 스와이프 미리보기로 페이지가 한 번 더 그려지는 단계(3·5·9)는 `mapPageSwipe`·렌더 수 테스트와 실기기 뒤로 스와이프·시트 끌기를 꼭 본다
 
 ## 비교 기준
-- 기준 커밋: `7a20c43f` (`refactor/#756`, 지도 비포/애프터 문서까지)
+- 기준 커밋: `fd50de53` (`refactor/#768`, #766 스쿼시 머지 #772까지). 지도 리팩토링 전체의 누적 효과는 처음 기준 `7a20c43f`와 마지막 `refactor/#768` → `refactor/#756` PR에서 비교한다
 - 렌더 수 시나리오: 지도 검색 입력(`mapSearchRenderCount`, `src/pages/map/` 전체가 범위). 3단계에서 렌더 수가 바뀌는지 본다
 - 실기기 기준값 (고치기 전에 잰 값): 구조 정리가 목표라 지금은 재지 않았다. 3단계에서 비서가 측정을 권하면 그때 판단한다
 
@@ -77,6 +77,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 ```
 
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
+#766 끝 값(fd50de53): 폴더 컴포넌트 8개(8파일) · 시트 props 43 · MapScreen 상태 28 · MapScreen 안 네이티브 지도 JSX 1
 목표: 폴더 컴포넌트 8개(파일마다 하나, `FolderMenuSheet`는 `FolderMenuSection`에 합침, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenuSection`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로 → #766 끝 28, `folderAssignPlace`는 시트로 → #765 끝 27) · 네이티브 지도 JSX 0(`MapView`로)
 
 ## 기준 2 후보 (12/11에 볼 것)
