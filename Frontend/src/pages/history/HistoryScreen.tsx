@@ -11,8 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  Animated,
-  type LayoutChangeEvent,
 } from 'react-native';
 import {usePostHog} from 'posthog-react-native';
 import {Text} from '@design-system/Text';
@@ -56,9 +54,11 @@ import type {
   HistoryReel,
   HistoryReelDetail,
 } from '../../entities/content/types';
-import {normalizeReelTitle} from '../../entities/content/title';
 import {setLastSeenHistorySnapshot} from '../../lib/history-notification-storage';
 import {getSharedSaveState, setSharedSaveState, subscribeSharedSaveState} from '../../lib/reel-save-state';
+import {HistoryHeader} from './components/HistoryHeader';
+import {HistoryItem} from './components/HistoryItem';
+import {hasResolvedHistoryTitle, thumbnail} from './historyReel';
 
 // 앱이 직접 만든 임시 항목(보낸 직후의 manual-·share- 항목)이 서버 목록에 끝내 안 잡히면
 // 스켈레톤이 영원히 남지 않도록 이 시간이 지나면 숨깁니다.
@@ -76,16 +76,6 @@ type HistoryScreenProps = {
   /** 성공한 공유와 처리 중인 공유를 누르면 게시물 상세·진행 화면을 엽니다. 없으면 눌리지 않습니다. */
   onOpenReel?: (reel: HistoryReel) => void;
 };
-
-const thumbnail =
-  'https://www.figma.com/api/mcp/asset/88501ab5-fdd5-49c7-bda1-e486a502a36c.png';
-function getHistoryTitle(reel: HistoryReel) {
-  return normalizeReelTitle(reel.instagram_description, reel.instagram_title);
-}
-
-function hasResolvedHistoryTitle(reel: HistoryReel) {
-  return getHistoryTitle(reel) !== '저장한 콘텐츠';
-}
 
 function getFailureCode(reason: string | null) {
   return reason?.split(' | ', 1)[0]?.trim() || null;
@@ -128,126 +118,6 @@ function getHistoryFailureMessage(reason: string | null) {
     default:
       return '장소 분석에 실패했어요. 잠시 후 다시 시도해주세요.';
   }
-}
-
-function HistoryItem({
-  reel,
-  onPress,
-  onLayout,
-}: {
-  reel: HistoryReel;
-  onPress?: () => void;
-  onLayout?: (event: LayoutChangeEvent) => void;
-}) {
-  const completed = reel.processing_status === 'COMPLETED';
-  const processing =
-    reel.processing_status === 'PENDING' ||
-    reel.processing_status === 'PROCESSING';
-  const title = getHistoryTitle(reel);
-  const metadataPending =
-    processing &&
-    (!reel.instagram_thumbnail_url || !hasResolvedHistoryTitle(reel));
-  const showSkeleton = metadataPending;
-  const label = completed ? '성공' : processing ? '처리중' : '실패';
-  const pulse = useRef(new Animated.Value(0.45)).current;
-
-  useEffect(() => {
-    if (!processing) {
-      pulse.stopAnimation();
-      pulse.setValue(1);
-      return;
-    }
-
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.45,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [processing, pulse]);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={showSkeleton ? '새 히스토리를 불러오는 중' : undefined}
-      onPress={showSkeleton ? undefined : onPress}
-      onLayout={onLayout}
-      style={styles.item}
-    >
-      {showSkeleton ? (
-        <View style={[styles.thumbnail, styles.skeletonBlock]} />
-      ) : (
-        <Image
-          source={reel.local_thumbnail_source ?? { uri: reel.instagram_thumbnail_url ?? thumbnail }}
-          resizeMode="cover"
-          style={styles.thumbnail}
-        />
-      )}
-      <View style={styles.itemText}>
-        {showSkeleton ? (
-          <>
-            <View style={[styles.skeletonBadge, styles.skeletonBlock]} />
-            <View style={[styles.skeletonTitle, styles.skeletonBlock]} />
-          </>
-        ) : (
-          <>
-            <Animated.View
-              key={processing ? 'processing-badge' : 'static-badge'}
-              // eslint-disable-next-line react-native/no-inline-styles
-              style={{opacity: processing ? pulse : 1}}
-            >
-            <View
-              style={[
-                styles.badge,
-                completed
-                  ? styles.successBadge
-                  : processing
-                  ? styles.processingBadge
-                  : styles.failureBadge,
-              ]}
-            >
-              <Text
-                variant="caption2"
-                color={
-                  completed
-                    ? colors.status.success.marker
-                    : processing
-                    ? colors.text.tertiary
-                    : colors.status.danger
-                }
-              >
-                {label}
-              </Text>
-            </View>
-            </Animated.View>
-            <Text numberOfLines={1} variant="body1Strong">
-              {title}
-            </Text>
-          </>
-        )}
-      </View>
-      {!showSkeleton && !processing ? (
-        <Text variant="title1" style={styles.chevron}>›</Text>
-      ) : processing ? (
-        <Text
-          accessibilityElementsHidden
-          variant="title1"
-          style={[styles.chevron, styles.hiddenChevron]}
-        >
-          ›
-        </Text>
-      ) : null}
-    </Pressable>
-  );
 }
 
 function formatHistoryDate(createdAt: string) {
@@ -341,22 +211,13 @@ function HistoryFailureDetail({
       onLayout={event => setContainerHeight(event.nativeEvent.layout.height)}
       style={styles.container}
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={backLabel}
-          hitSlop={12}
-          onPress={() => {
-            button('back');
-            onBack();
-          }}
-          style={styles.backButton}
-        >
-          <Text variant="title1" color={colors.text.secondary}>‹</Text>
-        </Pressable>
-        <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <HistoryHeader
+        backLabel={backLabel}
+        onPressBack={() => {
+          button('back');
+          onBack();
+        }}
+      />
       <View
         style={[
           styles.failureContent,
@@ -1001,22 +862,13 @@ export function HistoryScreen({
 
   const listContent = (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="이전 화면으로 돌아가기"
-          hitSlop={12}
-          onPress={() => {
-            analytics.button('back');
-            onBack?.();
-          }}
-          style={styles.backButton}
-        >
-          <Text variant="title1" color={colors.text.secondary}>‹</Text>
-        </Pressable>
-        <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <HistoryHeader
+        backLabel="이전 화면으로 돌아가기"
+        onPressBack={() => {
+          analytics.button('back');
+          onBack?.();
+        }}
+      />
       <ScrollView
         ref={scrollViewRef}
         onLayout={event => {
@@ -1178,23 +1030,6 @@ export function HistoryScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.screen },
-  header: {
-    height: 84,
-    paddingHorizontal: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    marginLeft: 17,
-  },
-  headerSpacer: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
   emptyContent: {
     flexGrow: 1,
@@ -1303,37 +1138,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   date: { marginBottom: 8 },
-  item: {
-    height: 94,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.default,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 22,
-  },
-  thumbnail: {
-    width: 58,
-    height: 73,
-    borderRadius: 8,
-    backgroundColor: colors.bg.toggle,
-  },
-  skeletonBlock: { backgroundColor: colors.bg.toggle },
-  skeletonBadge: { width: 34, height: 19, borderRadius: 10 },
-  skeletonTitle: { width: '72%', height: 16, borderRadius: 5 },
-  itemText: { height: 73, flex: 1, justifyContent: 'center', gap: 4 },
-  badge: {
-    height: 19,
-    width: 34,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  failureBadge: { borderColor: colors.status.danger },
-  successBadge: { borderColor: colors.status.success.marker },
-  processingBadge: { borderColor: colors.text.tertiary },
-  chevron: { marginRight: 5 },
-  hiddenChevron: { opacity: 0 },
   homeIndicator: {
     position: 'absolute',
     bottom: 8,

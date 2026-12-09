@@ -280,7 +280,7 @@ test('더 보기 중에 폴링이 끝나도 같은 커서로 다시 요청하지
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('onOpenReel이 있으면 성공한 항목은 게시물 상세로 넘기고 히스토리 안 결과 화면은 열지 않는다', async () => {
+test('성공한 항목은 onOpenReel로 게시물 상세로 넘기고 상세 조회를 하지 않는다', async () => {
   jest.mocked(getHistoryReels).mockResolvedValue({reels: page([5, 4]), nextCursor: null});
   const onOpenReel = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -299,6 +299,18 @@ test('onOpenReel이 있으면 성공한 항목은 게시물 상세로 넘기고 
     expect.objectContaining({id: '4', processing_status: 'COMPLETED'}),
   );
   expect(getHistoryReelDetail).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('onOpenReel이 없으면 성공한 항목은 눌리지 않는다', async () => {
+  jest.mocked(getHistoryReels).mockResolvedValue({reels: page([4]), nextCursor: null});
+  const renderer = await render();
+
+  const item = renderer.root.find(
+    node => node.props.reel?.id === '4' && typeof node.props.onLayout === 'function',
+    {deep: false},
+  );
+  expect(item.props.onPress).toBeUndefined();
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
