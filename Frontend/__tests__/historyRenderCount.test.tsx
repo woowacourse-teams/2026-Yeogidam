@@ -65,6 +65,7 @@ const PAGE_SIZE = 30;
 const POLL_COUNT = 3;
 const POLL_INTERVAL_MS = 3000;
 const SCROLL_EVENTS = 10;
+const LOAD_MORE_DELAY_MS = 300;
 const FAILED_ID = '1';
 const NEXT_CURSOR: HistoryCursor = {created_at: '2026-10-01T00:00:00Z', id: '1'};
 
@@ -107,10 +108,17 @@ beforeEach(() => {
   jest.useFakeTimers();
   clearRecentShares();
   // 폴링(커서 없음)은 매번 같은 내용의 새 객체를 돌려준다. 서버 응답이 그렇다.
-  jest.mocked(getHistoryReels).mockReset().mockImplementation(async cursor => ({
-    reels: cursor ? nextPage() : firstPage(),
-    nextCursor: cursor ? null : NEXT_CURSOR,
-  }));
+  // 더 보기(커서 있음)는 실제처럼 응답이 늦게 와서, "불러오는 중" 커밋과 결과 커밋이 따로 생긴다.
+  jest.mocked(getHistoryReels).mockReset().mockImplementation(cursor =>
+    cursor
+      ? new Promise(resolve => {
+          setTimeout(
+            () => resolve({reels: nextPage(), nextCursor: null}),
+            LOAD_MORE_DELAY_MS,
+          );
+        })
+      : Promise.resolve({reels: firstPage(), nextCursor: NEXT_CURSOR}),
+  );
 });
 
 afterEach(() => {
@@ -194,7 +202,8 @@ test(`실패 상세를 연 채 폴링 결과가 ${POLL_COUNT}번 오는 동안`,
     node => node.props.reel?.id === FAILED_ID && typeof node.props.onPress === 'function',
   );
   await act(async () => failed.props.onPress());
-  await tick(1000);
+  // 상세로 넘어가는 전환이 끝나도록 폴링 한 번을 흘려보낸 뒤부터 센다.
+  await tick(POLL_INTERVAL_MS);
   reset();
 
   for (let i = 0; i < POLL_COUNT; i += 1) {
@@ -217,7 +226,7 @@ test('바닥까지 스크롤해 이전 기록을 한 번 더 불러오는 동안
   reset();
 
   await scrollList(1000, 1000);
-  await tick(0);
+  await tick(LOAD_MORE_DELAY_MS);
 
   const {commits, cards: cardRenders, screen} = counts();
   recordRenderMetric('history.loadMore.commits', '히스토리 더 보기 1번 중 React 커밋', commits);
