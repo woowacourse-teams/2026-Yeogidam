@@ -144,6 +144,32 @@ export const LIST_TOP_GAP = 12;
 const DETAIL_PAGE_BOTTOM_PADDING = 68;
 const DETAIL_ACTION_BOTTOM_PADDING = 24;
 
+// 시트 한 장의 높이와 세 높이 단계(끝까지 올림 · 중간 · 접힘)를 셉니다.
+// 목록 시트는 하단 탭 위에(bottomGap = 하단 탭 높이), 상세 시트는 화면 바닥까지(bottomGap = 0) 놓입니다.
+// 중간 높이는 두 시트가 화면에서 같은 곳에 서도록 화면 높이(pageHeight)로 셉니다.
+export function getSheetLayout({
+  pageHeight,
+  bottomGap,
+  collapsedHeight,
+  topLimit,
+}: {
+  pageHeight: number;
+  bottomGap: number;
+  /** 접혔을 때 보이는 높이입니다. */
+  collapsedHeight: number;
+  /** 끝까지 올렸을 때 시트 위쪽이 멈출 위치(카테고리 칩 아래)입니다. */
+  topLimit: number;
+}) {
+  const height = Math.max(collapsedHeight, pageHeight - bottomGap);
+  const collapsedOffset = height - collapsedHeight;
+  const middleOffset = Math.min(
+    collapsedOffset,
+    pageHeight * (1 - MIDDLE_VISIBLE_RATIO),
+  );
+  const topOffset = Math.min(middleOffset, topLimit);
+  return { height, snapOffsets: [topOffset, middleOffset, collapsedOffset] };
+}
+
 // 시트 안 목록 쪽 페이지입니다. 장소 상세(D)는 renderDetailPage가 따로 그립니다.
 // places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
 type ListPage = 'places' | 'folders' | 'folder-detail';
@@ -206,36 +232,32 @@ export function MapSheetStackSection({
   const isGuest = useIsGuest();
   // 상세 헤더의 폴더 아이콘(담겼는지)에 씁니다. 목록은 지도 화면이 이미 받아 두어 다시 요청하지 않습니다.
   const { getPlaceFolderIds } = usePlaceFolders(!isGuest, { refresh: false });
-  const collapsedHeight =
-    COLLAPSED_HANDLE_HEIGHT +
-    COLLAPSED_CONTENT_VISIBLE_HEIGHT +
-    (selectedPlace ? detailBottomOffset : 0);
-  const sheetHeight = Math.max(
-    collapsedHeight,
-    pageHeight - (selectedPlace ? 0 : bottomTabOffset),
-  );
-  const collapsedOffset = sheetHeight - collapsedHeight;
-  // The results sheet sits above the bottom navigation, while the detail
-  // sheet reaches the screen bottom. Use their shared screen-space height so
-  // the middle snap lands at the same vertical position in both modes.
-  const middleLayoutHeight = selectedPlace
-    ? sheetHeight
-    : sheetHeight + bottomTabOffset;
-  const middleOffset = Math.min(
-    collapsedOffset,
-    middleLayoutHeight * (1 - MIDDLE_VISIBLE_RATIO),
-  );
   // 목록과 장소 상세 시트 모두 카테고리 칩 아래까지만 올라갑니다.
-  const listTopOffset = Math.min(
-    middleOffset,
+  const topLimit =
     topInset +
-      SEARCH_BAR_TOP_GAP +
-      SEARCH_BAR_HEIGHT +
-      CATEGORY_CHIPS_TOP_GAP +
-      CATEGORY_CHIPS_HEIGHT +
-      LIST_TOP_GAP,
-  );
-  const topOffset = listTopOffset;
+    SEARCH_BAR_TOP_GAP +
+    SEARCH_BAR_HEIGHT +
+    CATEGORY_CHIPS_TOP_GAP +
+    CATEGORY_CHIPS_HEIGHT +
+    LIST_TOP_GAP;
+  const listLayout = getSheetLayout({
+    pageHeight,
+    bottomGap: bottomTabOffset,
+    collapsedHeight: COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
+    topLimit,
+  });
+  const detailLayout = getSheetLayout({
+    pageHeight,
+    bottomGap: 0,
+    collapsedHeight: COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT + detailBottomOffset,
+    topLimit,
+  });
+  const listHeight = listLayout.height;
+  const listSnapOffsets = listLayout.snapOffsets;
+  const { height: sheetHeight, snapOffsets: currentSnapOffsets } = selectedPlace
+    ? detailLayout
+    : listLayout;
+  const [topOffset, middleOffset, collapsedOffset] = currentSnapOffsets;
   const snapOffsets = useMemo(
     () => [topOffset, middleOffset, collapsedOffset],
     [collapsedOffset, middleOffset, topOffset],
@@ -264,7 +286,7 @@ export function MapSheetStackSection({
     sheetHeight,
     middleOffset,
     collapsedOffset,
-    listTopOffset,
+    topOffset,
     hasDetail: selectedPlace !== null,
   });
   const handledCollapseSignal = useRef(collapseSignal);
@@ -511,7 +533,7 @@ export function MapSheetStackSection({
       previous.sheetHeight === sheetHeight &&
       previous.middleOffset === middleOffset &&
       previous.collapsedOffset === collapsedOffset &&
-      previous.listTopOffset === listTopOffset
+      previous.topOffset === topOffset
     )
       return;
 
@@ -519,7 +541,7 @@ export function MapSheetStackSection({
       sheetHeight,
       middleOffset,
       collapsedOffset,
-      listTopOffset,
+      topOffset,
       hasDetail,
     };
     // 상세를 열면 시트가 바텀 네비게이션까지 길어져 높이가 바뀐다. 이때 위치를 다시 맞추면
@@ -536,7 +558,7 @@ export function MapSheetStackSection({
     activeSnapIndex,
     collapsedOffset,
     hasDetail,
-    listTopOffset,
+    topOffset,
     middleOffset,
     sheetHeight,
     snapOffsets,
@@ -910,7 +932,7 @@ export function MapSheetStackSection({
     // Commit the retained list's snap in the same render as the route change.
     // A later effect would expose the detail's height, then animate the list.
     const snapIndex = backSnapIndex;
-    const offset = [listTopOffset, middleOffset, collapsedOffset][snapIndex];
+    const offset = [topOffset, middleOffset, collapsedOffset][snapIndex];
     translateY.stopAnimation();
     translateY.setValue(offset);
     currentOffset.current = offset;
@@ -922,7 +944,7 @@ export function MapSheetStackSection({
     activeSnapIndex,
     backSnapIndex,
     collapsedOffset,
-    listTopOffset,
+    topOffset,
     middleOffset,
     snapOffsets,
     snapTo,
@@ -1171,24 +1193,9 @@ export function MapSheetStackSection({
       </BottomSheetFrame>
     );
   };
-  const listHeight = Math.max(
-    COLLAPSED_HANDLE_HEIGHT + COLLAPSED_CONTENT_VISIBLE_HEIGHT,
-    pageHeight - bottomTabOffset,
-  );
-  const listCollapsedOffset =
-    listHeight - COLLAPSED_HANDLE_HEIGHT - COLLAPSED_CONTENT_VISIBLE_HEIGHT;
-  const listMiddleOffset = Math.min(
-    listCollapsedOffset,
-    pageHeight * (1 - MIDDLE_VISIBLE_RATIO),
-  );
   const listSnapIndex = selectedPlace
     ? detailEntrySnapIndex.current
     : activeSnapIndex;
-  const listSnapOffsets = [
-    Math.min(listMiddleOffset, listTopOffset),
-    listMiddleOffset,
-    listCollapsedOffset,
-  ];
   const listOffset = listSnapOffsets[listSnapIndex];
   const backOffset = selectedPlace
     ? snapOffsets[backSnapIndex]
@@ -1206,17 +1213,35 @@ export function MapSheetStackSection({
     listTranslateY.stopAnimation();
     listTranslateY.setValue(listOffset);
   }, [listOffset, listTranslateY, selectedPlace]);
+  // renderMap·renderPage에 넘기는 장 하나의 정보입니다. 장소가 있으면 상세 시트, 없으면 목록 시트의 높이·바닥을 씁니다.
+  const toPageState = (
+    place: Place | null,
+    {
+      visibleHeight,
+      ...rest
+    }: Pick<
+      MapPageState,
+      'isBackPreview' | 'clearsSearch' | 'isExpanded' | 'translateY'
+    > & { visibleHeight: number },
+  ): MapPageState => ({
+    ...rest,
+    isDetail: place !== null,
+    place,
+    sheetHeight: place ? detailLayout.height : listLayout.height,
+    sheetBottomOffset: place ? 0 : bottomTabOffset,
+    sheetVisibleHeight: visibleHeight,
+  });
+  // 끌고 있는 시트의 지금 보이는 높이입니다.
+  const liveVisibleHeight = sheetHeight - currentOffset.current;
   return (
     <View style={styles.page}>
-      {renderMap?.({
-        isDetail: selectedPlace !== null,
-        isExpanded,
-        place: selectedPlace,
-        sheetHeight,
-        sheetBottomOffset: selectedPlace ? 0 : bottomTabOffset,
-        sheetVisibleHeight: sheetHeight - currentOffset.current,
-        translateY,
-      })}
+      {renderMap?.(
+        toPageState(selectedPlace, {
+          isExpanded,
+          visibleHeight: liveVisibleHeight,
+          translateY,
+        }),
+      )}
       <SwipeBackStack
         transparent={!!renderMap}
         gestureRegion={{ top: backGestureTop, bottom: backGestureBottom }}
@@ -1255,18 +1280,14 @@ export function MapSheetStackSection({
                     selectedPlace
                       ? renderDetailPage(backSnapIndex, true)
                       : renderListPage(true),
-                    {
+                    toPageState(selectedPlace, {
                       isBackPreview: true,
                       clearsSearch: !selectedPlace && activeSnapIndex !== 0,
-                      isDetail: selectedPlace !== null,
                       isExpanded: backSnapIndex === 0,
-                      place: selectedPlace,
-                      sheetHeight: selectedPlace ? sheetHeight : listHeight,
-                      sheetBottomOffset: selectedPlace ? 0 : bottomTabOffset,
-                      sheetVisibleHeight:
+                      visibleHeight:
                         (selectedPlace ? sheetHeight : listHeight) - backOffset,
                       translateY: backOffset,
-                    },
+                    }),
                   ),
                 },
               ]
@@ -1275,36 +1296,31 @@ export function MapSheetStackSection({
             key: 'list',
             content: renderPage(
               renderListPage(hasFolderDetail, hasFolderDetail),
-              {
+              toPageState(null, {
                 isBackPreview: hasFolderDetail,
-                isDetail: false,
                 isExpanded:
                   (hasFolderDetail ? backSnapIndex : listSnapIndex) === 0,
-                place: null,
-                sheetHeight: listHeight,
-                sheetBottomOffset: bottomTabOffset,
-                sheetVisibleHeight: hasFolderDetail
+                visibleHeight: hasFolderDetail
                   ? listHeight - folderListOffset
                   : selectedPlace
                   ? listHeight - listOffset
-                  : sheetHeight - currentOffset.current,
+                  : liveVisibleHeight,
                 translateY: hasFolderDetail ? folderListOffset : listTranslateY,
-              },
+              }),
             ),
           },
           ...(hasFolderDetail
             ? [
                 {
                   key: 'folder-detail',
-                  content: renderPage(renderListPage(), {
-                    isDetail: false,
-                    isExpanded: listSnapIndex === 0,
-                    place: null,
-                    sheetHeight: listHeight,
-                    sheetBottomOffset: bottomTabOffset,
-                    sheetVisibleHeight: sheetHeight - currentOffset.current,
-                    translateY: listTranslateY,
-                  }),
+                  content: renderPage(
+                    renderListPage(),
+                    toPageState(null, {
+                      isExpanded: listSnapIndex === 0,
+                      visibleHeight: liveVisibleHeight,
+                      translateY: listTranslateY,
+                    }),
+                  ),
                 },
               ]
             : []),
@@ -1312,15 +1328,14 @@ export function MapSheetStackSection({
             ? [
                 {
                   key: 'detail',
-                  content: renderPage(renderDetailPage(), {
-                    isDetail: true,
-                    isExpanded,
-                    place: selectedPlace,
-                    sheetHeight,
-                    sheetBottomOffset: 0,
-                    sheetVisibleHeight: sheetHeight - currentOffset.current,
-                    translateY,
-                  }),
+                  content: renderPage(
+                    renderDetailPage(),
+                    toPageState(selectedPlace, {
+                      isExpanded,
+                      visibleHeight: liveVisibleHeight,
+                      translateY,
+                    }),
+                  ),
                 },
               ]
             : []),
