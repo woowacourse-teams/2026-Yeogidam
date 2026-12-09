@@ -45,13 +45,20 @@ jest.mock('../src/lib/location-permission', () => ({
   checkLocationPermission: jest.fn(() => Promise.resolve(false)),
   ensureLocationPermission: jest.fn(() => Promise.resolve(false)),
 }));
-jest.mock('../src/pages/map/components/PlaceFolderPanel', () => ({
+jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
   FolderDetailHeader: () => null,
-  FolderActionSheet: () => null,
-  FolderList: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderListSection', () => ({
+  FolderListSection: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
   FolderNameDialog: () => null,
-  FolderSegmentHeader: () => null,
-  PlaceFolderAssignPicker: () => null,
+}));
+jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
+  BottomSheetViewToggle: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
+  FolderSelectSection: () => null,
 }));
 // 실제 시트처럼 지도와, 뒤로 가기 미리보기·지금 화면 두 페이지를 그립니다.
 jest.mock('../src/pages/map/components/PlaceResultSheet', () => {
