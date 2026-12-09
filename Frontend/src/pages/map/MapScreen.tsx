@@ -25,7 +25,6 @@ import {
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
 import type { BottomSheetView } from './components/BottomSheetViewToggle';
-import { FolderSelectSection } from './components/FolderSelectSection';
 import { getPlaceResultEmptyState } from './components/SavedPlaceList';
 import {
   syncSavedPlaceFolderIds,
@@ -34,7 +33,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import {
-  trackActionFinished,
   trackUi,
   UI_EVENTS,
   useScreenAnalytics,
@@ -178,11 +176,7 @@ export function MapScreen({
   //   값을 보고 페이지를 고르는 일은 시트가 한다. (#765 5단계 결정)
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
-  const [folderAssignPlace, setFolderAssignPlace] = useState<Place | null>(
-    null,
-  );
-  const { folders, getPlaceFolderIds, createFolder, setPlaceFolderIds } =
-    usePlaceFolders(!isGuest);
+  const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
   const [searchResultSignal, setSearchResultSignal] = useState(0);
   const [backToPlaceListSignal, setBackToPlaceListSignal] = useState(0);
   const [mapCenter, setMapCenter] = useState(
@@ -388,9 +382,10 @@ export function MapScreen({
     return allPlacesWithCoordinates;
   }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
   // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수.
-  // 🤝 FolderListSection(폴더 목록의 개수) · FolderSelectSection(폴더 선택 시트의 개수, folderListItems로)
+  // 🤝 FolderListSection(폴더 목록의 개수)
   // — 저장 장소는 지도(핀·카메라)와 시트(목록·검색·빈 목록 안내)가 함께 써서 둘의 공통 부모인 이 화면에 있다.
-  //   개수도 같은 저장 장소로 세야 핀·목록과 숫자가 맞으므로, 여기서 한 번 세어 두 Section에 넘긴다.
+  //   개수도 같은 저장 장소로 세야 핀·목록과 숫자가 맞으므로 여기서 센다.
+  //   폴더 선택 시트는 7단계부터 폴더에 담긴 장소 수(savedPlaceIds)로 직접 센다. 7-2단계에서 폴더 목록도 그 기준으로 맞추면 이 값은 빠진다.
   const placeCountByFolderId = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const place of allPlacesWithCoordinates) {
@@ -400,17 +395,6 @@ export function MapScreen({
     }
     return counts;
   }, [allPlacesWithCoordinates]);
-  // 폴더 선택 시트(FolderSelectSection)가 쓴다. #765에서 빠짐
-  const folderListItems = useMemo(
-    () =>
-      folders.map(folder => ({
-        id: folder.id,
-        name: folder.name,
-        color: folder.color,
-        count: placeCountByFolderId[folder.id] ?? 0,
-      })),
-    [folders, placeCountByFolderId],
-  );
   // 장소 탭에서는 모든 핀이 기본 색입니다. 폴더 목록에서는 장소를 가장 최근에 담은
   // 폴더(folderIds의 마지막)의 색, 폴더를 열어 둔 동안에는 그 폴더의 색으로 핀을 그립니다.
   const pinColorByPlaceId = useMemo(() => {
@@ -1030,10 +1014,6 @@ export function MapScreen({
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}
           onGuestExpandInteraction={isGuest ? showGuestLoginPrompt : undefined}
-          onEditPlaceFolders={isGuest ? undefined : setFolderAssignPlace}
-          getPlaceFoldersLabel={place =>
-            getPlaceFolderIds(place).length > 0 ? '폴더 수정' : '폴더에 담기'
-          }
           onSavedPlacesChanged={() =>
             setSavedPlacesRefreshSignal(signal => signal + 1)
           }
@@ -1045,41 +1025,6 @@ export function MapScreen({
             }
           }}
         />
-      ) : null}
-      {!isGuest ? (
-        <>
-          <FolderSelectSection
-            visible={folderAssignPlace !== null}
-            placeName={folderAssignPlace?.name ?? ''}
-            folders={folderListItems}
-            selectedFolderIds={
-              folderAssignPlace ? getPlaceFolderIds(folderAssignPlace) : []
-            }
-            onSave={folderIds => {
-              analytics.button('folder_picker_save', {
-                folder_count: folderIds.length,
-              });
-              if (folderAssignPlace) {
-                setPlaceFolderIds(folderAssignPlace, folderIds).then(saved =>
-                  trackActionFinished(
-                    posthog,
-                    'place_folder_assign',
-                    saved ? 'success' : 'failure',
-                    { screen_name: 'map', folder_count: folderIds.length },
-                  ),
-                );
-              }
-              setFolderAssignPlace(null);
-            }}
-            onCancel={() => {
-              analytics.button('folder_picker_cancel');
-              setFolderAssignPlace(null);
-            }}
-            onCreateFolder={async (name, color) =>
-              (await createFolder(name, color))?.id ?? null
-            }
-          />
-        </>
       ) : null}
     </View>
   );

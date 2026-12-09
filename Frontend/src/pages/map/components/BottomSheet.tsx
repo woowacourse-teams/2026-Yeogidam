@@ -51,12 +51,15 @@ import {
 import { PlaceDetailContent } from '../../place-detail/components/PlaceDetailContent';
 import { usePlaceBookmark } from '../../place-detail/usePlaceBookmark';
 import { usePlaceDetailData } from '../../place-detail/usePlaceDetailData';
+import { useIsGuest } from '../../../lib/auth/session';
+import { usePlaceFolders } from '../../../lib/usePlaceFolders';
 import {
   BottomSheetViewToggle,
   type BottomSheetView,
 } from './BottomSheetViewToggle';
 import { FolderDetailSection } from './FolderDetailSection';
 import { FolderListSection, type FolderListItem } from './FolderListSection';
+import { FolderSelectSection } from './FolderSelectSection';
 import {
   BottomSheetList,
   type RenderBottomSheetList,
@@ -125,9 +128,6 @@ type BottomSheetProps = {
   guestReelsByPlace?: Record<string, PlaceReel[]>;
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
-  /** 지정하면 상세 더보기에 폴더 담기/수정이 나타납니다. */
-  onEditPlaceFolders?: (place: Place) => void;
-  getPlaceFoldersLabel?: (place: Place) => string;
 };
 
 export const COLLAPSED_SHEET_HEIGHT = 84;
@@ -193,8 +193,6 @@ export function BottomSheet({
   onSavedPlacesChanged,
   guestReelsByPlace,
   onDeleteGuestPlaces,
-  onEditPlaceFolders,
-  getPlaceFoldersLabel,
 }: BottomSheetProps) {
   const canOpenDetailMore =
     guestReelsByPlace === undefined || onDeleteGuestPlaces !== undefined;
@@ -206,6 +204,14 @@ export function BottomSheet({
   const [selectedPlaceReels, setSelectedPlaceReels] = useState<PlaceReel[]>([]);
   const [reelsError, setReelsError] = useState<PlaceReelsApiError | null>(null);
   const [isReelsLoading, setIsReelsLoading] = useState(false);
+  // 장소 상세의 폴더 버튼으로 연 폴더 선택 시트의 장소입니다. 시트를 여는 상세가 이 안에 있어 여기서 엽니다. (#765 7단계)
+  const [folderSelectPlace, setFolderSelectPlace] = useState<Place | null>(
+    null,
+  );
+  // 비회원에게는 폴더 버튼을 보여주지 않는다. 비회원 여부는 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
+  // 상세 헤더의 폴더 아이콘(담겼는지)에 씁니다. 목록은 지도 화면이 이미 받아 두어 다시 요청하지 않습니다.
+  const { getPlaceFolderIds } = usePlaceFolders(!isGuest, { refresh: false });
   const collapsedHeight =
     COLLAPSED_HANDLE_HEIGHT +
     COLLAPSED_CONTENT_VISIBLE_HEIGHT +
@@ -1041,9 +1047,7 @@ export function BottomSheet({
             titleInHeader
             onInteractivePressIn={ignoreCollapsedBodyTapOnPressIn}
             onPressFolder={
-              onEditPlaceFolders
-                ? () => onEditPlaceFolders(selectedPlace)
-                : undefined
+              isGuest ? undefined : () => setFolderSelectPlace(selectedPlace)
             }
             onPressDelete={
               canOpenDetailMore
@@ -1059,7 +1063,7 @@ export function BottomSheet({
                 : undefined
             }
             isBookmarked={onDeleteGuestPlaces ? true : bookmark.isBookmarked}
-            isInFolder={getPlaceFoldersLabel?.(selectedPlace) === '폴더 수정'}
+            isInFolder={getPlaceFolderIds(selectedPlace).length > 0}
             isDeleting={bookmark.isPending}
             headerTopInset={0}
             compactHeader
@@ -1391,6 +1395,14 @@ export function BottomSheet({
             : []),
         ]}
       />
+      {isGuest ? null : (
+        <FolderSelectSection
+          visible={folderSelectPlace !== null}
+          place={folderSelectPlace}
+          screenName="map"
+          onClose={() => setFolderSelectPlace(null)}
+        />
+      )}
     </View>
   );
 }
