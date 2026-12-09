@@ -10,7 +10,10 @@ import {
   updateFolder as updateFolderRequest,
   type Folder,
 } from '../entities/folder/api';
-import { toFolderColorCode, toFolderColorHex } from '../entities/folder/color';
+import {
+  toFolderColorCode,
+  toFolderColorHex,
+} from '../entities/folder/color';
 import { getSavedPlaces } from '../entities/info/api';
 import type { SavedPlaceListItem } from '../entities/info/types';
 import { isScreenApiError } from './api/screen-error';
@@ -50,9 +53,7 @@ function toFolderIdsBySavedPlace(
 ): FolderIdsBySavedPlace {
   return Object.fromEntries(
     savedPlaces.flatMap(savedPlace =>
-      savedPlace.folderIds?.length
-        ? [[savedPlace.id, savedPlace.folderIds]]
-        : [],
+      savedPlace.folderIds?.length ? [[savedPlace.id, savedPlace.folderIds]] : [],
     ),
   );
 }
