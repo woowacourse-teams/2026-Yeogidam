@@ -110,8 +110,10 @@
 | 게시물 | `open_instagram_post`, `retry_posts` |
 
 `selection_changed`: `place_tab`(게시물/정보).
-`place_detail`에만 있는 것: `folder_picker`(노출), `folder_picker_save`, `folder_picker_cancel`, `folder_create`,
-`delete_confirm`(노출), `delete_confirm_cancel`, `delete_confirm_ok`.
+폴더 선택 시트(`FolderSelectSection`): `folder_picker`(노출, `modal_viewed`), `folder_picker_save`(`folder_count`), `folder_picker_cancel`, `folder_create`.
+시트가 직접 보내며, 장소 상세 화면에서 열면 `place_detail`, 지도 시트의 장소 상세에서 열면 `map`입니다.
+시트 안의 폴더 체크·새 폴더 만들기 줄은 따로 `folder_panel`로 보냅니다(위 폴더 패널 표).
+`place_detail`에만 있는 것: `delete_confirm`(노출), `delete_confirm_cancel`, `delete_confirm_ok`.
 
 ### 히스토리
 
@@ -134,6 +136,7 @@
 | `saved_places_delete` | 보관함 | `count`, 실패 시 `failure_type` |
 | `saved_place_delete` | 장소 상세, 지도 시트 | `source`(`place_detail`/`map`) |
 | `folder_create`, `folder_rename`, `folder_delete` | 지도 | `screen_name` |
+| `place_folder_assign` | 폴더 선택 시트 | `outcome`, `screen_name`(`place_detail`/`map`), `folder_count` |
 | `history_report` | 히스토리 실패 상세 | |
 
 `logout`, `account_deletion`은 PostHog 식별이 초기화되기 전에 기록하도록 순서를 맞춰 두었습니다.

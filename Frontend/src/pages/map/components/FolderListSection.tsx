@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { usePostHog } from 'posthog-react-native';
 
@@ -16,6 +16,7 @@ import {
 import { FolderListRow } from './FolderListRow';
 import { FolderMenuSection } from './FolderMenuSection';
 import { FolderNameDialog } from './FolderNameDialog';
+import type { RenderBottomSheetList } from './BottomSheetList';
 
 export type FolderListItem = {
   id: string;
@@ -24,18 +25,19 @@ export type FolderListItem = {
   count: number;
 };
 
-// 목록 아래 여백입니다. #765에서 시트가 아래 여백을 맡으면 그쪽으로 옮깁니다.
+// 목록 아래 여백입니다. 장소 목록처럼 시트가 정한 여백을 쓰지 않고 전부터 쓰던 값을 지킵니다.
+// 시트 여백에 맡기려면 이 상수와 bottomPadding을 지우면 됩니다. (계획 #765 "기준 3 후보")
 const BOTTOM_PADDING = 320;
 
 // 폴더 탭의 폴더 목록을 맡습니다.
 // 폴더를 그리고, 새 폴더 만들기와 길게 눌러 여는 폴더 메뉴까지 여기서 처리합니다.
 export function FolderListSection({
-  placeCountByFolderId,
   onOpenFolder,
+  renderList,
 }: {
-  // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수입니다.
-  placeCountByFolderId: Record<string, number>;
   onOpenFolder: (folderId: string) => void;
+  // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
+  renderList: RenderBottomSheetList;
 }) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
@@ -51,7 +53,8 @@ export function FolderListSection({
     id: folder.id,
     name: folder.name,
     color: folder.color,
-    count: placeCountByFolderId[folder.id] ?? 0,
+    // 폴더에 담긴 장소 수입니다. 폴더 선택 시트·열린 폴더와 같은 기준입니다. (#765 7-2단계)
+    count: folder.savedPlaceIds.length,
   }));
 
   const handleCreateFolder = () => {
@@ -92,37 +95,43 @@ export function FolderListSection({
 
   return (
     <>
-      <ScrollView
-        style={styles.listScroll}
-        contentContainerStyle={{ paddingBottom: BOTTOM_PADDING }}
-        showsVerticalScrollIndicator={false}
-      >
-        {items.map(folder => (
+      {renderList({
+        data: items,
+        keyExtractor: folder => folder.id,
+        bottomPadding: BOTTOM_PADDING,
+        renderItem: ({ item: folder }) => (
           <FolderListRow
-            key={folder.id}
             name={folder.name}
             color={folder.color}
             count={folder.count}
             onPress={() => onOpenFolder(folder.id)}
             onLongPress={() => showFolderMenu(folder.id)}
           />
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleCreateFolder}
-          style={styles.row}
-        >
-          <View style={[styles.thumb, styles.createThumb]}>
-            <MaterialIcons color="#8FA2FF" name="create-new-folder" size={26} />
-          </View>
-          <Text style={styles.createText}>새 폴더 만들기</Text>
-        </Pressable>
-        {folders.length === 0 ? (
-          <Text style={styles.hint}>
-            폴더를 만들어 장소를 나만의 기준으로 모아보세요.
-          </Text>
-        ) : null}
-      </ScrollView>
+        ),
+        ListFooterComponent: (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleCreateFolder}
+              style={styles.row}
+            >
+              <View style={[styles.thumb, styles.createThumb]}>
+                <MaterialIcons
+                  color="#8FA2FF"
+                  name="create-new-folder"
+                  size={26}
+                />
+              </View>
+              <Text style={styles.createText}>새 폴더 만들기</Text>
+            </Pressable>
+            {folders.length === 0 ? (
+              <Text style={styles.hint}>
+                폴더를 만들어 장소를 나만의 기준으로 모아보세요.
+              </Text>
+            ) : null}
+          </>
+        ),
+      })}
       <FolderNameDialog
         visible={isCreateDialogOpen}
         title="새 폴더"
@@ -142,10 +151,6 @@ export function FolderListSection({
 }
 
 const styles = StyleSheet.create({
-  listScroll: {
-    flex: 1,
-    minHeight: 0,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

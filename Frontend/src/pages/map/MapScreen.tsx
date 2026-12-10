@@ -9,7 +9,6 @@ import React, {
 import {
   Animated,
   BackHandler,
-  Image,
   Keyboard,
   Platform,
   Pressable,
@@ -25,13 +24,8 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
-import { FolderDetailSection } from './components/FolderDetailSection';
-import { FolderListSection } from './components/FolderListSection';
-import {
-  BottomSheetViewToggle,
-  type BottomSheetView,
-} from './components/BottomSheetViewToggle';
-import { FolderSelectSection } from './components/FolderSelectSection';
+import type { BottomSheetView } from './components/BottomSheetViewToggle';
+import { getPlaceResultEmptyState } from './components/SavedPlaceList';
 import {
   syncSavedPlaceFolderIds,
   usePlaceFolders,
@@ -39,7 +33,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import {
-  trackActionFinished,
   trackUi,
   UI_EVENTS,
   useScreenAnalytics,
@@ -71,10 +64,9 @@ import {
   COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
   COLLAPSED_SHEET_HEIGHT,
   LIST_TOP_GAP,
-  PlaceResultSheet,
-  type MapSheetPage,
-  type PlaceResultEmptyState,
-} from './components/PlaceResultSheet';
+  MapSheetStackSection,
+  type MapPageState,
+} from './components/MapSheetStackSection';
 import GoogleMapNativeComponent from '../../../spec/GoogleMapNativeComponent';
 import { GOOGLE_MAP_ZOOM_STYLES_JSON } from './googleMapStyles';
 import subwayStations from './subwayStations.json';
@@ -179,13 +171,12 @@ export function MapScreen({
   // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
+  // 🤝 지도(핀: folderScopedPlaces로 폴더 장소만 · 핀 색) · 바텀시트(어느 페이지 A 장소 / B 폴더 목록 / C 열린 폴더를 그릴지)
+  // — 탭과 열린 폴더는 핀을 거르는 필터이면서 시트 페이지를 고르는 값이라, 지도와 시트의 공통 부모인 이 화면에 둔다.
+  //   값을 보고 페이지를 고르는 일은 시트가 한다. (#765 5단계 결정)
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
-  const [folderAssignPlace, setFolderAssignPlace] = useState<Place | null>(
-    null,
-  );
-  const { folders, getPlaceFolderIds, createFolder, setPlaceFolderIds } =
-    usePlaceFolders(!isGuest);
+  const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
   const [searchResultSignal, setSearchResultSignal] = useState(0);
   const [backToPlaceListSignal, setBackToPlaceListSignal] = useState(0);
   const [mapCenter, setMapCenter] = useState(
@@ -390,30 +381,6 @@ export function MapScreen({
     }
     return allPlacesWithCoordinates;
   }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
-  // 폴더마다 지도에 보이는(좌표 있는) 저장 장소 수.
-  // 🤝 FolderListSection(폴더 목록의 개수) · FolderSelectSection(폴더 선택 시트의 개수, folderListItems로)
-  // — 저장 장소는 지도(핀·카메라)와 시트(목록·검색·빈 목록 안내)가 함께 써서 둘의 공통 부모인 이 화면에 있다.
-  //   개수도 같은 저장 장소로 세야 핀·목록과 숫자가 맞으므로, 여기서 한 번 세어 두 Section에 넘긴다.
-  const placeCountByFolderId = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const place of allPlacesWithCoordinates) {
-      for (const folderId of new Set(place.folderIds)) {
-        counts[folderId] = (counts[folderId] ?? 0) + 1;
-      }
-    }
-    return counts;
-  }, [allPlacesWithCoordinates]);
-  // 폴더 선택 시트(FolderSelectSection)가 쓴다. #765에서 빠짐
-  const folderListItems = useMemo(
-    () =>
-      folders.map(folder => ({
-        id: folder.id,
-        name: folder.name,
-        color: folder.color,
-        count: placeCountByFolderId[folder.id] ?? 0,
-      })),
-    [folders, placeCountByFolderId],
-  );
   // 장소 탭에서는 모든 핀이 기본 색입니다. 폴더 목록에서는 장소를 가장 최근에 담은
   // 폴더(folderIds의 마지막)의 색, 폴더를 열어 둔 동안에는 그 폴더의 색으로 핀을 그립니다.
   const pinColorByPlaceId = useMemo(() => {
@@ -444,24 +411,19 @@ export function MapScreen({
       searchMatches && filterPlacesByCategory(searchMatches, activeCategory),
     [searchMatches, activeCategory],
   );
-  // 결과 목록이 비었을 때의 안내입니다. 검색 결과 → 고른 카테고리 → 저장한 장소 순으로 비었는지 보고,
-  // 보여 줄 장소는 있는데 지금 지도 영역에만 없으면 지도를 움직여 보라고 안내합니다.
-  const resultEmptyState: PlaceResultEmptyState = (() => {
-    const category = activeCategory === ALL_CATEGORY ? null : activeCategory;
-    if (searchMatches !== null) {
-      if (searchMatches.length === 0) return { kind: 'noSearchResults' };
-      if (category && searchedPlaces?.length === 0) {
-        return { kind: 'noSearchResultsInCategory', category };
-      }
-      return { kind: 'outOfArea', isSearch: true };
-    }
-    if (savedPlaces.length === 0)
-      return { kind: 'noSavedPlaces', category: null };
-    if (placesWithCoordinates.length === 0) {
-      return { kind: 'noSavedPlaces', category };
-    }
-    return { kind: 'outOfArea', isSearch: false };
-  })();
+  // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 SavedPlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
+  const resultEmptyState = getPlaceResultEmptyState({
+    isFolderOpen: openedFolder !== null,
+    isSearching: hasActiveSearch,
+    isAreaKnown: visibleBounds !== null,
+    isLoading: isSavedPlacesLoading,
+    loadFailed: savedPlacesLoadFailed,
+    category: activeCategory === ALL_CATEGORY ? null : activeCategory,
+    searchMatchCount: searchMatches?.length ?? null,
+    searchedPlaceCount: searchedPlaces?.length ?? null,
+    savedPlaceCount: savedPlaces.length,
+    categoryPlaceCount: placesWithCoordinates.length,
+  });
   const resultPlaces = useMemo(() => {
     const candidatePlaces = searchedPlaces ?? placesWithCoordinates;
     // 폴더 안에서는 지도 범위와 상관없이 폴더의 모든 장소를 보여줍니다.
@@ -715,7 +677,7 @@ export function MapScreen({
     openedFolderId,
   ]);
 
-  const renderMap = (page: MapSheetPage) => {
+  const renderMap = (page: MapPageState) => {
     if (page.isDetail && !detailCameraRef.current) {
       // Keep the map padding unchanged while the detail sheet opens.
       const markerCamera =
@@ -862,7 +824,7 @@ export function MapScreen({
     );
   };
 
-  const renderMapPage = (sheet: React.ReactNode, page: MapSheetPage) => {
+  const renderMapPage = (sheet: React.ReactNode, page: MapPageState) => {
     // 목록·상세 시트는 카테고리 칩 아래에서 멈추므로, 현재 위치 버튼도 그 위치에서
     // 사라지도록 페이드 시작점을 맞춥니다.
     const locationFadeStart =
@@ -975,26 +937,13 @@ export function MapScreen({
     );
   };
 
-  const sheetViewToggle = (
-    <BottomSheetViewToggle
-      view={sheetView}
-      onChangeView={handleChangeSheetView}
-    />
-  );
-  const folderList = (
-    <FolderListSection
-      placeCountByFolderId={placeCountByFolderId}
-      onOpenFolder={handleOpenFolder}
-    />
-  );
-
   return (
     <View
       style={styles.container}
       onLayout={event => setMapHeight(event.nativeEvent.layout.height)}
     >
       {mapHeight > 0 ? (
-        <PlaceResultSheet
+        <MapSheetStackSection
           onOpenReel={onOpenReel}
           isActive={isActive}
           onBackGestureRegionChange={onBackGestureRegionChange}
@@ -1020,43 +969,24 @@ export function MapScreen({
           bottomTabOffset={bottomNavigationOffset}
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
           places={resultPlaces}
-          // 폴더 안에서 뒤로 스와이프하면 뒤에 돌아갈 폴더 목록이 보여야 한다.
-          backFolderHeader={openedFolder ? sheetViewToggle : undefined}
-          backFolderContent={openedFolder ? folderList : undefined}
-          folderHeader={
-            isGuest ? undefined : openedFolder ? (
-              <FolderDetailSection
-                folder={{
+          // 시트가 탭·열린 폴더를 보고 장소 목록·폴더 목록·열린 폴더 페이지를 고른다. 비회원은 토글 없이 장소 목록만.
+          sheetView={isGuest ? undefined : sheetView}
+          onChangeSheetView={handleChangeSheetView}
+          openedFolder={
+            openedFolder
+              ? {
                   id: openedFolder.id,
                   name: openedFolder.name,
                   color: openedFolder.color,
-                  count: folderScopedPlaces.length,
-                }}
-                onDeleted={folderId => {
-                  if (openedFolderId === folderId) handleCloseFolder();
-                }}
-              />
-            ) : (
-              sheetViewToggle
-            )
+                  // 폴더에 담긴 장소 수입니다. 폴더 목록·폴더 선택 시트와 같은 기준입니다. (#765 7-2단계)
+                  count: openedFolder.savedPlaceIds.length,
+                }
+              : null
           }
-          folderContent={isFolderListVisible ? folderList : undefined}
-          emptyContent={
-            openedFolder && folderScopedPlaces.length === 0 ? (
-              <View style={[styles.folderEmpty, styles.folderEmptyInList]}>
-                <Image
-                  source={require('../../assets/illustrations/dami-empty-box-small-cropped.png')}
-                  style={styles.folderEmptyIllustration}
-                />
-                <Text style={styles.folderEmptyTitle}>폴더가 비어 있어요</Text>
-                <Text style={styles.folderEmptyHint}>
-                  장소 상세의 더보기에서 이 폴더에 담을 수 있어요.
-                </Text>
-              </View>
-            ) : undefined
-          }
-          isSavedPlacesLoading={isSavedPlacesLoading}
-          savedPlacesLoadFailed={savedPlacesLoadFailed}
+          onOpenedFolderDeleted={folderId => {
+            if (openedFolderId === folderId) handleCloseFolder();
+          }}
+          onOpenFolder={handleOpenFolder}
           emptyState={resultEmptyState}
           expandSignal={searchResultSignal}
           openPlace={openedMarker.place}
@@ -1070,10 +1000,6 @@ export function MapScreen({
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}
           onGuestExpandInteraction={isGuest ? showGuestLoginPrompt : undefined}
-          onEditPlaceFolders={isGuest ? undefined : setFolderAssignPlace}
-          getPlaceFoldersLabel={place =>
-            getPlaceFolderIds(place).length > 0 ? '폴더 수정' : '폴더에 담기'
-          }
           onSavedPlacesChanged={() =>
             setSavedPlacesRefreshSignal(signal => signal + 1)
           }
@@ -1084,73 +1010,13 @@ export function MapScreen({
               showGuestLoginPrompt();
             }
           }}
-          isVisibleAreaUpdating={!hasActiveSearch && visibleBounds === null}
         />
-      ) : null}
-      {!isGuest ? (
-        <>
-          <FolderSelectSection
-            visible={folderAssignPlace !== null}
-            placeName={folderAssignPlace?.name ?? ''}
-            folders={folderListItems}
-            selectedFolderIds={
-              folderAssignPlace ? getPlaceFolderIds(folderAssignPlace) : []
-            }
-            onSave={folderIds => {
-              analytics.button('folder_picker_save', {
-                folder_count: folderIds.length,
-              });
-              if (folderAssignPlace) {
-                setPlaceFolderIds(folderAssignPlace, folderIds).then(saved =>
-                  trackActionFinished(
-                    posthog,
-                    'place_folder_assign',
-                    saved ? 'success' : 'failure',
-                    { screen_name: 'map', folder_count: folderIds.length },
-                  ),
-                );
-              }
-              setFolderAssignPlace(null);
-            }}
-            onCancel={() => {
-              analytics.button('folder_picker_cancel');
-              setFolderAssignPlace(null);
-            }}
-            onCreateFolder={async (name, color) =>
-              (await createFolder(name, color))?.id ?? null
-            }
-          />
-        </>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  folderEmpty: {
-    alignItems: 'center',
-    gap: 14,
-    paddingTop: 34,
-  },
-  // 장소 목록의 빈 상태 영역이 이미 위 여백을 주므로 겹치지 않게 뺍니다.
-  folderEmptyInList: {
-    paddingTop: 0,
-  },
-  // 빈 폴더 안내 일러스트. 결과 시트의 '아직 저장한 장소가 없어요'와 같은 크기·위치 보정입니다.
-  folderEmptyIllustration: {
-    width: 132,
-    height: 96,
-    transform: [{ translateX: -8 }],
-  },
-  folderEmptyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a2e',
-  },
-  folderEmptyHint: {
-    fontSize: 14,
-    color: '#8a8fa8',
-  },
   container: {
     flex: 1,
     backgroundColor: '#fafafa',

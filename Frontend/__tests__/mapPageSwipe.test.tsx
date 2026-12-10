@@ -4,7 +4,6 @@ import {
   Animated,
   FlatList,
   PanResponder,
-  StyleSheet,
   Text,
   View,
   type GestureResponderEvent,
@@ -14,9 +13,9 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { Place } from '../src/entities/place/types';
 import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
 import {
-  PlaceResultSheet,
-  type MapSheetPage,
-} from '../src/pages/map/components/PlaceResultSheet';
+  MapSheetStackSection,
+  type MapPageState,
+} from '../src/pages/map/components/MapSheetStackSection';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 
 jest.mock('posthog-react-native', () => ({ usePostHog: () => null }));
@@ -31,6 +30,28 @@ jest.mock(
   '../src/pages/place-detail/components/PlaceDetailActionSheet',
   () => ({ PlaceDetailActionSheet: () => null }),
 );
+// 폴더 페이지는 어느 화면에 무엇이 그려지는지만 보도록 글자로 바꿉니다.
+jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
+  BottomSheetViewToggle: () => {
+    const { Text: MockText } = require('react-native');
+    return <MockText>폴더 목록</MockText>;
+  },
+}));
+jest.mock('../src/pages/map/components/FolderListSection', () => ({
+  FolderListSection: () => {
+    const { Text: MockText } = require('react-native');
+    return <MockText>폴더 목록 내용</MockText>;
+  },
+}));
+jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
+  FolderDetailHeader: () => {
+    const { Text: MockText } = require('react-native');
+    return <MockText>폴더 상세</MockText>;
+  },
+}));
+jest.mock('../src/pages/map/components/FolderMenuSection', () => ({
+  FolderMenuSection: () => null,
+}));
 
 const place: Place = {
   id: 'one',
@@ -40,7 +61,7 @@ const place: Place = {
 };
 const places = [place];
 const guestReelsByPlace = { one: [] };
-const renderPage = (sheet: React.ReactNode, page: MapSheetPage) => (
+const renderPage = (sheet: React.ReactNode, page: MapPageState) => (
   <View testID={`map-frame-${page.isDetail ? 'detail' : 'list'}`}>
     <Text>지도 배경</Text>
     <Text>검색창</Text>
@@ -49,12 +70,12 @@ const renderPage = (sheet: React.ReactNode, page: MapSheetPage) => (
   </View>
 );
 async function render(
-  overrides: Partial<React.ComponentProps<typeof PlaceResultSheet>> = {},
+  overrides: Partial<React.ComponentProps<typeof MapSheetStackSection>> = {},
 ) {
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <PlaceResultSheet
+      <MapSheetStackSection
         pageHeight={800}
         bottomTabOffset={80}
         places={places}
@@ -152,7 +173,7 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
   function FolderFlow() {
     const [opened, setOpened] = React.useState(true);
     return (
-      <PlaceResultSheet
+      <MapSheetStackSection
         pageHeight={800}
         bottomTabOffset={80}
         places={places}
@@ -161,10 +182,13 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
         pageBackAvailable={opened}
         pageBackStateKey={opened ? 'folder-one' : ''}
         onPageBack={() => setOpened(false)}
-        folderHeader={<Text>{opened ? '폴더 상세' : '폴더 목록'}</Text>}
-        folderContent={opened ? undefined : <Text>폴더 목록 내용</Text>}
-        backFolderHeader={opened ? <Text>폴더 목록</Text> : undefined}
-        backFolderContent={opened ? <Text>폴더 목록 내용</Text> : undefined}
+        sheetView="folders"
+        onChangeSheetView={() => undefined}
+        openedFolder={
+          opened
+            ? { id: 'folder-one', name: '폴더', color: '#F07B3F', count: 1 }
+            : null
+        }
       />
     );
   }
@@ -302,24 +326,25 @@ test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카�
 
 test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이에 고정되고 복귀 후 내려가지 않는다', async () => {
   const renderer = await render();
-  const props = renderer.root.findByType(PlaceResultSheet)
-    .props as React.ComponentProps<typeof PlaceResultSheet>;
+  const props = renderer.root.findByType(MapSheetStackSection)
+    .props as React.ComponentProps<typeof MapSheetStackSection>;
   await act(async () =>
-    renderer.update(<PlaceResultSheet {...props} collapseSignal={1} />),
+    renderer.update(<MapSheetStackSection {...props} collapseSignal={1} />),
   );
   const getListTranslation = () => {
     const stack = renderer.root.findByType(SwipeBackStack);
     const frame = stack.props.screens.find(
       (screen: { key: string }) => screen.key === 'list',
     ).content;
+    // renderPage가 받은 시트(BottomSheetFrame)의 위치 값입니다.
     const sheet = frame.props.children[2];
-    return StyleSheet.flatten(sheet.props.style).transform[0].translateY;
+    return sheet.props.translateY;
   };
   const listTranslation = getListTranslation();
   expect(listTranslation.__getValue()).toBe(585);
   await act(async () =>
     renderer.update(
-      <PlaceResultSheet
+      <MapSheetStackSection
         {...props}
         collapseSignal={1}
         openPlace={place}

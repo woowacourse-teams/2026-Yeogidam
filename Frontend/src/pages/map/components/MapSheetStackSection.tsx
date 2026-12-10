@@ -14,13 +14,10 @@ import {
   Animated,
   FlatList,
   LayoutAnimation,
-  Image,
   PanResponder,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type PanResponderCallbacks,
@@ -53,12 +50,25 @@ import {
 import { PlaceDetailContent } from '../../place-detail/components/PlaceDetailContent';
 import { usePlaceBookmark } from '../../place-detail/usePlaceBookmark';
 import { usePlaceDetailData } from '../../place-detail/usePlaceDetailData';
+import { useIsGuest } from '../../../lib/auth/session';
+import { usePlaceFolders } from '../../../lib/usePlaceFolders';
 import {
-  PLACE_LIST_ROW_HEIGHT,
-  PlaceListRow,
-} from '../../../components/place/PlaceListRow';
+  BottomSheetViewToggle,
+  type BottomSheetView,
+} from './BottomSheetViewToggle';
+import { BottomSheetFrame, COLLAPSED_HANDLE_HEIGHT } from './BottomSheetFrame';
+import { FolderDetailSection } from './FolderDetailSection';
+import { FolderListSection, type FolderListItem } from './FolderListSection';
+import { FolderSelectSection } from './FolderSelectSection';
+import {
+  BottomSheetList,
+  type RenderBottomSheetList,
+  type BottomSheetListControl,
+} from './BottomSheetList';
+import { SavedPlaceList, type PlaceResultEmptyState } from './SavedPlaceList';
 
-export type MapSheetPage = {
+// 지도 화면 한 장(검색창·칩 + 시트 카드)의 정보입니다. MapScreen은 이 값으로 지도·검색창·내 위치 버튼을 맞춥니다.
+export type MapPageState = {
   isBackPreview?: boolean;
   clearsSearch?: boolean;
   isDetail: boolean;
@@ -70,102 +80,13 @@ export type MapSheetPage = {
   translateY: Animated.Value | number;
 };
 
-/**
- * 장소 목록이 비었을 때의 안내입니다. 보관함과 같은 기준(검색 결과 없음, 카테고리에만 없음, 저장한 장소 없음)에
- * 장소는 있지만 지금 지도 영역에 없는 경우를 더했습니다.
- */
-export type PlaceResultEmptyState =
-  | { kind: 'noSearchResults' }
-  | { kind: 'noSearchResultsInCategory'; category: string }
-  | { kind: 'noSavedPlaces'; category: string | null }
-  | { kind: 'outOfArea'; isSearch: boolean };
-
-/** 빈 안내가 바뀔 때 새 안내를 서서히 보여 줘, 칩을 넘길 때 그림이 툭 바뀌지 않게 합니다. */
-function FadeInOnChange({ children }: { children: React.ReactNode }) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-  }, [opacity]);
-  return (
-    <Animated.View style={[styles.emptyMessage, { opacity }]}>
-      {children}
-    </Animated.View>
-  );
-}
-
-function PlaceResultEmptyMessage({
-  emptyState,
-}: {
-  emptyState: PlaceResultEmptyState;
-}) {
-  return emptyState.kind === 'noSearchResults' ? (
-    <>
-      <Image
-        source={require('../../../assets/illustrations/dami-search-no-results-cropped.png')}
-        style={styles.searchEmptyIllustration}
-      />
-      <Text style={styles.emptyResultTitle}>검색 결과가 없어요</Text>
-      <Text style={styles.emptyResultText}>
-        다른 키워드로 다시 검색해보세요.
-      </Text>
-    </>
-  ) : emptyState.kind === 'noSearchResultsInCategory' ? (
-    <>
-      <Image
-        source={require('../../../assets/illustrations/dami-empty-category-cropped.png')}
-        style={styles.categoryEmptyIllustration}
-      />
-      <Text style={styles.emptyResultTitle}>
-        {emptyState.category} 카테고리에 검색 결과가 없어요
-      </Text>
-      <Text style={styles.emptyResultText}>다른 카테고리를 골라보세요.</Text>
-    </>
-  ) : emptyState.kind === 'noSavedPlaces' ? (
-    <>
-      <Image
-        source={require('../../../assets/illustrations/dami-empty-box-small-cropped.png')}
-        style={styles.emptyIllustration}
-      />
-      <Text style={styles.emptyResultTitle}>
-        {emptyState.category
-          ? `${emptyState.category} 카테고리에 저장한 장소가 없어요`
-          : '아직 저장한 장소가 없어요'}
-      </Text>
-      <Text style={styles.emptyResultText}>
-        {emptyState.category
-          ? '다른 카테고리를 골라보세요.'
-          : '장소를 저장하면 지도에서 확인할 수 있어요.'}
-      </Text>
-    </>
-  ) : (
-    <>
-      <Image
-        source={require('../../../assets/illustrations/dami-looking-around-cropped.png')}
-        style={styles.areaEmptyIllustration}
-      />
-      <Text style={styles.emptyResultTitle}>
-        {emptyState.isSearch
-          ? '이 지도 영역에 검색 결과가 없어요'
-          : '이 지도 영역에 저장한 장소가 없어요'}
-      </Text>
-      <Text style={styles.emptyResultText}>
-        지도를 움직여 다른 곳도 확인해보세요.
-      </Text>
-    </>
-  );
-}
-
-type PlaceResultSheetProps = {
+type MapSheetStackSectionProps = {
   /** 지정하면 장소 상세의 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
   pageHeight: number;
-  renderPage: (sheet: React.ReactNode, page: MapSheetPage) => React.ReactNode;
+  renderPage: (sheet: React.ReactNode, page: MapPageState) => React.ReactNode;
   /** Keep the native map outside the sheet navigation stack. */
-  renderMap?: (page: MapSheetPage) => React.ReactNode;
+  renderMap?: (page: MapPageState) => React.ReactNode;
   isActive?: boolean;
   pageBackAvailable?: boolean;
   pageBackStateKey?: string;
@@ -174,31 +95,24 @@ type PlaceResultSheetProps = {
   backPlaces?: Place[];
   places: Place[];
   emptyState?: PlaceResultEmptyState;
-  /** 목록 위에 고정되는 폴더 전환/폴더 상세 헤더입니다. */
-  folderHeader?: React.ReactNode;
-  /** 지정하면 장소 목록 대신 이 내용을 보여줍니다(폴더 목록). */
-  folderContent?: React.ReactNode;
-  /** 폴더 상세 뒤에 유지할 폴더 목록 화면의 헤더와 내용입니다. */
-  backFolderHeader?: React.ReactNode;
-  backFolderContent?: React.ReactNode;
-  /** 장소 목록이 비었을 때 기본 안내 대신 보여줄 내용입니다. */
-  emptyContent?: React.ReactNode;
-  isSavedPlacesLoading?: boolean;
-  savedPlacesLoadFailed?: boolean;
-  isVisibleAreaUpdating?: boolean;
+  /** 장소/폴더 보기입니다. 지정하지 않으면(비회원) 토글 없이 장소 목록만 보여줍니다. */
+  sheetView?: BottomSheetView;
+  onChangeSheetView?: (view: BottomSheetView) => void;
+  /** 열린 폴더입니다. 있으면 폴더 상세 페이지를 보여주고 그 뒤에 폴더 목록 페이지를 둡니다. */
+  openedFolder?: FolderListItem | null;
+  onOpenedFolderDeleted?: (folderId: string) => void;
+  onOpenFolder?: (folderId: string) => void;
   translateY?: Animated.Value;
   topInset?: number;
   bottomTabOffset?: number;
   /** 장소 상세에는 바텀 네비게이션이 없어 하단 안전 영역만큼만 띄웁니다. */
   detailBottomOffset?: number;
   onExpandedChange?: (isExpanded: boolean) => void;
-  onVisibleHeightChange?: (height: number) => void;
   collapseSignal?: number;
   mapPanCollapseSignal?: number;
   expandSignal?: number;
   openPlace?: Place | null;
   openPlaceContext?: SavedPlaceViewContext | null;
-  openPlaceId?: string;
   openPlaceSignal?: number;
   backToPlaceListSignal?: number;
   onDetailViewChange?: (isDetailView: boolean, placeId: string | null) => void;
@@ -211,13 +125,9 @@ type PlaceResultSheetProps = {
   guestReelsByPlace?: Record<string, PlaceReel[]>;
   /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
   onDeleteGuestPlaces?: (placeIds: string[]) => void;
-  /** 지정하면 상세 더보기에 폴더 담기/수정이 나타납니다. */
-  onEditPlaceFolders?: (place: Place) => void;
-  getPlaceFoldersLabel?: (place: Place) => string;
 };
 
 export const COLLAPSED_SHEET_HEIGHT = 84;
-const COLLAPSED_HANDLE_HEIGHT = 44;
 const COLLAPSED_CONTENT_VISIBLE_HEIGHT = 91;
 // 목록 시트를 끝까지 내렸을 때 지도 위로 보이는 높이입니다.
 export const COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT =
@@ -234,7 +144,39 @@ export const LIST_TOP_GAP = 12;
 const DETAIL_PAGE_BOTTOM_PADDING = 68;
 const DETAIL_ACTION_BOTTOM_PADDING = 24;
 
-export function PlaceResultSheet({
+// 시트 한 장의 높이와 세 높이 단계(끝까지 올림 · 중간 · 접힘)를 셉니다.
+// 목록 시트는 하단 탭 위에(bottomGap = 하단 탭 높이), 상세 시트는 화면 바닥까지(bottomGap = 0) 놓입니다.
+// 중간 높이는 두 시트가 화면에서 같은 곳에 서도록 화면 높이(pageHeight)로 셉니다.
+export function getSheetLayout({
+  pageHeight,
+  bottomGap,
+  collapsedHeight,
+  topLimit,
+}: {
+  pageHeight: number;
+  bottomGap: number;
+  /** 접혔을 때 보이는 높이입니다. */
+  collapsedHeight: number;
+  /** 끝까지 올렸을 때 시트 위쪽이 멈출 위치(카테고리 칩 아래)입니다. */
+  topLimit: number;
+}) {
+  const height = Math.max(collapsedHeight, pageHeight - bottomGap);
+  const collapsedOffset = height - collapsedHeight;
+  const middleOffset = Math.min(
+    collapsedOffset,
+    pageHeight * (1 - MIDDLE_VISIBLE_RATIO),
+  );
+  const topOffset = Math.min(middleOffset, topLimit);
+  return { height, snapOffsets: [topOffset, middleOffset, collapsedOffset] };
+}
+
+// 시트 안 목록 쪽 페이지입니다. 장소 상세(D)는 renderDetailPage가 따로 그립니다.
+// places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
+type ListPage = 'places' | 'folders' | 'folder-detail';
+
+// 지도 화면의 장(장소 목록 · 폴더 · 장소 상세)을 쌓고(Stack), 시트를 위아래로 끕니다(Sheet).
+// 끌기가 장마다의 BottomSheet로 내려가면 MapPageStackSection이 됩니다. (#765 계획 "목표 구조")
+export function MapSheetStackSection({
   onOpenReel,
   pageHeight,
   renderPage,
@@ -247,26 +189,21 @@ export function PlaceResultSheet({
   backPlaces,
   places,
   emptyState = { kind: 'noSavedPlaces', category: null },
-  folderHeader,
-  folderContent,
-  backFolderHeader,
-  backFolderContent,
-  emptyContent,
-  isSavedPlacesLoading = false,
-  savedPlacesLoadFailed = false,
-  isVisibleAreaUpdating = false,
+  sheetView,
+  onChangeSheetView,
+  openedFolder = null,
+  onOpenedFolderDeleted,
+  onOpenFolder,
   translateY: sharedTranslateY,
   topInset = 0,
   bottomTabOffset = 0,
   detailBottomOffset = 0,
   onExpandedChange,
-  onVisibleHeightChange,
   collapseSignal = 0,
   mapPanCollapseSignal = 0,
   expandSignal = 0,
   openPlace,
   openPlaceContext,
-  openPlaceId,
   openPlaceSignal = 0,
   backToPlaceListSignal = 0,
   onDetailViewChange,
@@ -276,9 +213,7 @@ export function PlaceResultSheet({
   onSavedPlacesChanged,
   guestReelsByPlace,
   onDeleteGuestPlaces,
-  onEditPlaceFolders,
-  getPlaceFoldersLabel,
-}: PlaceResultSheetProps) {
+}: MapSheetStackSectionProps) {
   const canOpenDetailMore =
     guestReelsByPlace === undefined || onDeleteGuestPlaces !== undefined;
   const posthog = usePostHog();
@@ -289,36 +224,40 @@ export function PlaceResultSheet({
   const [selectedPlaceReels, setSelectedPlaceReels] = useState<PlaceReel[]>([]);
   const [reelsError, setReelsError] = useState<PlaceReelsApiError | null>(null);
   const [isReelsLoading, setIsReelsLoading] = useState(false);
-  const collapsedHeight =
-    COLLAPSED_HANDLE_HEIGHT +
-    COLLAPSED_CONTENT_VISIBLE_HEIGHT +
-    (selectedPlace ? detailBottomOffset : 0);
-  const sheetHeight = Math.max(
-    collapsedHeight,
-    pageHeight - (selectedPlace ? 0 : bottomTabOffset),
+  // 장소 상세의 폴더 버튼으로 연 폴더 선택 시트의 장소입니다. 시트를 여는 상세가 이 안에 있어 여기서 엽니다. (#765 7단계)
+  const [folderSelectPlace, setFolderSelectPlace] = useState<Place | null>(
+    null,
   );
-  const collapsedOffset = sheetHeight - collapsedHeight;
-  // The results sheet sits above the bottom navigation, while the detail
-  // sheet reaches the screen bottom. Use their shared screen-space height so
-  // the middle snap lands at the same vertical position in both modes.
-  const middleLayoutHeight = selectedPlace
-    ? sheetHeight
-    : sheetHeight + bottomTabOffset;
-  const middleOffset = Math.min(
-    collapsedOffset,
-    middleLayoutHeight * (1 - MIDDLE_VISIBLE_RATIO),
-  );
+  // 비회원에게는 폴더 버튼을 보여주지 않는다. 비회원 여부는 세션에서 직접 읽는다.
+  const isGuest = useIsGuest();
+  // 상세 헤더의 폴더 아이콘(담겼는지)에 씁니다. 목록은 지도 화면이 이미 받아 두어 다시 요청하지 않습니다.
+  const { getPlaceFolderIds } = usePlaceFolders(!isGuest, { refresh: false });
   // 목록과 장소 상세 시트 모두 카테고리 칩 아래까지만 올라갑니다.
-  const listTopOffset = Math.min(
-    middleOffset,
+  const topLimit =
     topInset +
-      SEARCH_BAR_TOP_GAP +
-      SEARCH_BAR_HEIGHT +
-      CATEGORY_CHIPS_TOP_GAP +
-      CATEGORY_CHIPS_HEIGHT +
-      LIST_TOP_GAP,
-  );
-  const topOffset = listTopOffset;
+    SEARCH_BAR_TOP_GAP +
+    SEARCH_BAR_HEIGHT +
+    CATEGORY_CHIPS_TOP_GAP +
+    CATEGORY_CHIPS_HEIGHT +
+    LIST_TOP_GAP;
+  const listLayout = getSheetLayout({
+    pageHeight,
+    bottomGap: bottomTabOffset,
+    collapsedHeight: COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
+    topLimit,
+  });
+  const detailLayout = getSheetLayout({
+    pageHeight,
+    bottomGap: 0,
+    collapsedHeight: COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT + detailBottomOffset,
+    topLimit,
+  });
+  const listHeight = listLayout.height;
+  const listSnapOffsets = listLayout.snapOffsets;
+  const { height: sheetHeight, snapOffsets: currentSnapOffsets } = selectedPlace
+    ? detailLayout
+    : listLayout;
+  const [topOffset, middleOffset, collapsedOffset] = currentSnapOffsets;
   const snapOffsets = useMemo(
     () => [topOffset, middleOffset, collapsedOffset],
     [collapsedOffset, middleOffset, topOffset],
@@ -347,7 +286,7 @@ export function PlaceResultSheet({
     sheetHeight,
     middleOffset,
     collapsedOffset,
-    listTopOffset,
+    topOffset,
     hasDetail: selectedPlace !== null,
   });
   const handledCollapseSignal = useRef(collapseSignal);
@@ -357,8 +296,12 @@ export function PlaceResultSheet({
   const handledBackToPlaceListSignal = useRef(backToPlaceListSignal);
   const capturedPlaceViewIdRef = useRef<string | null>(null);
   const isPageModeRef = useRef(false);
+  // 🤝 장소 탭 목록 · 열린 폴더(FolderDetailSection)의 장소 목록 — 둘 다 BottomSheetList로 이 스크롤 기억을 쓴다(동시에는 안 그려짐)
+  // — 장소를 누를 때(selectPlace) 위치를 저장하고 상세에서 돌아올 때 되살리는 쪽이 시트라, 아래 스크롤 기억 ref들은 시트에 둔다.
+  //   목록은 listControl.scrollMemoryProps로 받아 걸기만 한다.
   const resultsScrollOffsetRef = useRef(0);
-  const resultsListRef = useRef<FlatList<Place>>(null);
+  // 장소 목록이 BottomSheetList 안에 있어 줄 타입을 모르는 채로 스크롤 위치만 다룹니다.
+  const resultsListRef = useRef<FlatList<unknown>>(null);
   const pendingResultsScrollOffsetRef = useRef<number | null>(null);
   const restoringResultsScrollOffsetRef = useRef<number | null>(null);
   const restoreScheduledRef = useRef(false);
@@ -393,7 +336,9 @@ export function PlaceResultSheet({
   const [tapDirection, setTapDirection] = useState<'up' | 'down'>('up');
   const isExpanded = activeSnapIndex === 0;
   const backGestureTop = Math.max(0, snapOffsets[activeSnapIndex]);
-  const backGestureBottom = selectedPlace ? detailBottomOffset : bottomTabOffset;
+  const backGestureBottom = selectedPlace
+    ? detailBottomOffset
+    : bottomTabOffset;
   useLayoutEffect(() => {
     onBackGestureRegionChange?.({
       top: backGestureTop,
@@ -406,18 +351,6 @@ export function PlaceResultSheet({
     : activeSnapIndex === 0
     ? 1
     : activeSnapIndex;
-
-  const reportVisibleHeight = useCallback(
-    (offset: number) => {
-      onVisibleHeightChange?.(sheetHeight - offset);
-    },
-    [onVisibleHeightChange, sheetHeight],
-  );
-  useLayoutEffect(() => {
-    // Report the actual destination, including a collapsed/expanded list.
-    // A route change must not temporarily reapply the initial middle height.
-    reportVisibleHeight(snapOffsets[activeSnapIndex]);
-  }, [activeSnapIndex, reportVisibleHeight, snapOffsets]);
 
   const recordResultsScroll = useCallback((offset: number) => {
     const nextOffset = Math.max(0, offset);
@@ -557,7 +490,6 @@ export function PlaceResultSheet({
       }
       setActiveSnapIndex(nearestSnapIndex);
       updatePageMode(nextIsPageMode);
-      reportVisibleHeight(nearestOffset);
       if (completingPageSwipe.current) {
         targetTranslateY.stopAnimation();
         targetTranslateY.setValue(nearestOffset);
@@ -574,7 +506,6 @@ export function PlaceResultSheet({
     [
       activeSnapIndex,
       collapsedOffset,
-      reportVisibleHeight,
       selectedPlace,
       snapOffsets,
       topOffset,
@@ -602,7 +533,7 @@ export function PlaceResultSheet({
       previous.sheetHeight === sheetHeight &&
       previous.middleOffset === middleOffset &&
       previous.collapsedOffset === collapsedOffset &&
-      previous.listTopOffset === listTopOffset
+      previous.topOffset === topOffset
     )
       return;
 
@@ -610,7 +541,7 @@ export function PlaceResultSheet({
       sheetHeight,
       middleOffset,
       collapsedOffset,
-      listTopOffset,
+      topOffset,
       hasDetail,
     };
     // 상세를 열면 시트가 바텀 네비게이션까지 길어져 높이가 바뀐다. 이때 위치를 다시 맞추면
@@ -623,14 +554,12 @@ export function PlaceResultSheet({
     translateY.stopAnimation();
     translateY.setValue(offset);
     currentOffset.current = offset;
-    reportVisibleHeight(offset);
   }, [
     activeSnapIndex,
     collapsedOffset,
     hasDetail,
-    listTopOffset,
+    topOffset,
     middleOffset,
-    reportVisibleHeight,
     sheetHeight,
     snapOffsets,
     translateY,
@@ -673,35 +602,22 @@ export function PlaceResultSheet({
   }, [expandSignal, snapOffsets, snapTo]);
 
   useEffect(() => {
-    if (
-      openPlaceSignal === handledOpenPlaceSignal.current ||
-      (!openPlace && !openPlaceId)
-    ) {
+    if (openPlaceSignal === handledOpenPlaceSignal.current || !openPlace) {
       return;
     }
-
-    const place =
-      openPlace ?? places.find(candidate => candidate.id === openPlaceId);
-    // A marker press recentres the map, during which the visible-place list is
-    // intentionally cleared until native reports the new bounds. Do not
-    // consume this request during that transient empty state; retry when the
-    // list is populated again.
-    if (!place) return;
 
     handledOpenPlaceSignal.current = openPlaceSignal;
     detailEntrySnapIndex.current = activeSnapIndex;
     detailTranslateY.stopAnimation();
     detailTranslateY.setValue(currentOffset.current);
-    setSelectedPlace(place);
+    setSelectedPlace(openPlace);
     setSelectedPlaceViewContext(openPlaceContext ?? null);
     snapTo(snapOffsets[1], detailTranslateY);
   }, [
     detailTranslateY,
     openPlace,
     openPlaceContext,
-    openPlaceId,
     openPlaceSignal,
-    places,
     activeSnapIndex,
     snapOffsets,
     snapTo,
@@ -888,7 +804,7 @@ export function PlaceResultSheet({
           return;
         }
         sheetDragRevision.current += 1;
-        analytics.gesture('sheet_drag', {direction: 'down', from_snap: 0});
+        analytics.gesture('sheet_drag', { direction: 'down', from_snap: 0 });
         const shouldLower =
           gesture.dy >= DETAIL_PULL_DOWN_DISTANCE ||
           gesture.vy >= DETAIL_PULL_DOWN_VELOCITY;
@@ -917,7 +833,10 @@ export function PlaceResultSheet({
     velocityY: number,
   ) => {
     if (distance <= 0) return;
-    analytics.gesture('sheet_drag', {direction: 'down', from_snap: snapIndex});
+    analytics.gesture('sheet_drag', {
+      direction: 'down',
+      from_snap: snapIndex,
+    });
     const shouldLower =
       distance >= DETAIL_PULL_DOWN_DISTANCE ||
       velocityY <= -DETAIL_PULL_DOWN_VELOCITY;
@@ -1013,7 +932,7 @@ export function PlaceResultSheet({
     // Commit the retained list's snap in the same render as the route change.
     // A later effect would expose the detail's height, then animate the list.
     const snapIndex = backSnapIndex;
-    const offset = [listTopOffset, middleOffset, collapsedOffset][snapIndex];
+    const offset = [topOffset, middleOffset, collapsedOffset][snapIndex];
     translateY.stopAnimation();
     translateY.setValue(offset);
     currentOffset.current = offset;
@@ -1025,7 +944,7 @@ export function PlaceResultSheet({
     activeSnapIndex,
     backSnapIndex,
     collapsedOffset,
-    listTopOffset,
+    topOffset,
     middleOffset,
     snapOffsets,
     snapTo,
@@ -1049,249 +968,240 @@ export function PlaceResultSheet({
   const isDetailTopLocked =
     Platform.OS === 'android' && isPageMode && isDetailAtTop;
   isDetailTopLockedRef.current = isDetailTopLocked;
-  const renderDetailContent = (snapIndex: number, preview = false) =>
+  // 장소 상세(D) 장입니다. 미리보기는 끌기 대신 정한 높이(snapIndex)에 둡니다.
+  const renderDetailPage = (snapIndex = activeSnapIndex, preview = false) =>
     selectedPlace ? (
-      <View
-        {...(snapIndex === 2 ? panResponder.panHandlers : {})}
-        onResponderStart={handleCollapsedBodyTouchStart}
-        onResponderEnd={handleCollapsedBodyTouchEnd}
-        style={[
-          styles.detailArea,
-          {
-            height: Math.max(
-              0,
-              sheetHeight - snapOffsets[snapIndex] - COLLAPSED_HANDLE_HEIGHT,
-            ),
-          },
-        ]}
+      <BottomSheetFrame
+        height={sheetHeight}
+        bottom={0}
+        translateY={preview ? snapOffsets[snapIndex] : translateY}
+        handlePanHandlers={panResponder.panHandlers}
+        onPressHandle={toggleSheet}
       >
-        <CopyToastProvider
-          bottomOffset={detailBottomOffset + 16}
-          notice={preview ? null : bookmark.notice}
+        <View
+          {...(snapIndex === 2 ? panResponder.panHandlers : {})}
+          onResponderStart={handleCollapsedBodyTouchStart}
+          onResponderEnd={handleCollapsedBodyTouchEnd}
+          style={[
+            styles.detailArea,
+            {
+              height: Math.max(
+                0,
+                sheetHeight - snapOffsets[snapIndex] - COLLAPSED_HANDLE_HEIGHT,
+              ),
+            },
+          ]}
         >
-          <PlaceDetailContent
-            // Keep the detail content mounted across snap changes so its
-            // scroll position and header do not jump during expansion.
-            key={selectedPlace.id}
-            analyticsScreenName="map"
-            activeTab={detailTab}
-            onTabChange={setDetailTab}
-            placeInfo={placeInfo}
-            placeBlogs={placeBlogs}
-            initialScrollOffset={
-              preview ? detailScrollOffset.current : undefined
-            }
-            onScrollOffsetChange={
-              preview
-                ? undefined
-                : offset => {
-                    detailScrollOffset.current = offset;
-                    setIsDetailAtTop(offset <= 0);
-                  }
-            }
-            onTopPull={
-              Platform.OS === 'ios' && !preview && snapIndex !== 2
-                ? distance => followDetailTopPull(snapIndex, distance)
-                : undefined
-            }
-            onTopPullRelease={
-              Platform.OS === 'ios' && !preview && snapIndex !== 2
-                ? (distance, velocityY) =>
-                    releaseDetailTopPull(snapIndex, distance, velocityY)
-                : undefined
-            }
-            contentPanHandlers={
-              Platform.OS === 'android' && !preview && snapIndex !== 2
-                ? detailPullDownResponder.panHandlers
-                : undefined
-            }
-            onBack={backToPlaceList}
-            place={selectedPlace}
-            viewContext={selectedPlaceViewContext ?? undefined}
-            reels={selectedPlaceReels}
-            reelsError={reelsError}
-            isReelsLoading={isReelsLoading}
-            onRetryReels={loadSelectedPlaceReels}
-            onOpenReel={onOpenReel}
-            hideBack
-            showTitle={false}
-            showMetadata={snapIndex !== 2}
-            actionsUnderTitle={snapIndex === 2}
-            titleInHeader
-            onInteractivePressIn={ignoreCollapsedBodyTapOnPressIn}
-            onPressFolder={
-              onEditPlaceFolders
-                ? () => onEditPlaceFolders(selectedPlace)
-                : undefined
-            }
-            onPressDelete={
-              canOpenDetailMore
-                ? () => {
-                    // 비회원 시드 장소는 저장 상태가 없어 지우고 바로 돌아갑니다.
-                    if (onDeleteGuestPlaces) {
-                      onDeleteGuestPlaces([selectedPlace.id]);
-                      backToPlaceList();
-                      return;
+          <CopyToastProvider
+            bottomOffset={detailBottomOffset + 16}
+            notice={preview ? null : bookmark.notice}
+          >
+            <PlaceDetailContent
+              // Keep the detail content mounted across snap changes so its
+              // scroll position and header do not jump during expansion.
+              key={selectedPlace.id}
+              analyticsScreenName="map"
+              activeTab={detailTab}
+              onTabChange={setDetailTab}
+              placeInfo={placeInfo}
+              placeBlogs={placeBlogs}
+              initialScrollOffset={
+                preview ? detailScrollOffset.current : undefined
+              }
+              onScrollOffsetChange={
+                preview
+                  ? undefined
+                  : offset => {
+                      detailScrollOffset.current = offset;
+                      setIsDetailAtTop(offset <= 0);
                     }
-                    bookmark.toggle().catch(() => undefined);
-                  }
-                : undefined
-            }
-            isBookmarked={onDeleteGuestPlaces ? true : bookmark.isBookmarked}
-            isInFolder={getPlaceFoldersLabel?.(selectedPlace) === '폴더 수정'}
-            isDeleting={bookmark.isPending}
-            headerTopInset={0}
-            compactHeader
-            scrollEnabled={
-              snapIndex !== 2 &&
-              !(snapIndex === 0 && !preview && isDetailTopLocked)
-            }
-            scrollViewRef={preview ? undefined : detailScrollRef}
-            contentBottomPadding={
-              // 상세 시트는 화면 끝까지 내려오므로 하단 안전 영역만큼 띄웁니다.
-              snapIndex === 0
-                ? Math.max(DETAIL_PAGE_BOTTOM_PADDING, detailBottomOffset + 12)
-                : detailBottomOffset + DETAIL_ACTION_BOTTOM_PADDING
-            }
-          />
-        </CopyToastProvider>
-      </View>
+              }
+              onTopPull={
+                Platform.OS === 'ios' && !preview && snapIndex !== 2
+                  ? distance => followDetailTopPull(snapIndex, distance)
+                  : undefined
+              }
+              onTopPullRelease={
+                Platform.OS === 'ios' && !preview && snapIndex !== 2
+                  ? (distance, velocityY) =>
+                      releaseDetailTopPull(snapIndex, distance, velocityY)
+                  : undefined
+              }
+              contentPanHandlers={
+                Platform.OS === 'android' && !preview && snapIndex !== 2
+                  ? detailPullDownResponder.panHandlers
+                  : undefined
+              }
+              onBack={backToPlaceList}
+              place={selectedPlace}
+              viewContext={selectedPlaceViewContext ?? undefined}
+              reels={selectedPlaceReels}
+              reelsError={reelsError}
+              isReelsLoading={isReelsLoading}
+              onRetryReels={loadSelectedPlaceReels}
+              onOpenReel={onOpenReel}
+              hideBack
+              showTitle={false}
+              showMetadata={snapIndex !== 2}
+              actionsUnderTitle={snapIndex === 2}
+              titleInHeader
+              onInteractivePressIn={ignoreCollapsedBodyTapOnPressIn}
+              onPressFolder={
+                isGuest ? undefined : () => setFolderSelectPlace(selectedPlace)
+              }
+              onPressDelete={
+                canOpenDetailMore
+                  ? () => {
+                      // 비회원 시드 장소는 저장 상태가 없어 지우고 바로 돌아갑니다.
+                      if (onDeleteGuestPlaces) {
+                        onDeleteGuestPlaces([selectedPlace.id]);
+                        backToPlaceList();
+                        return;
+                      }
+                      bookmark.toggle().catch(() => undefined);
+                    }
+                  : undefined
+              }
+              isBookmarked={onDeleteGuestPlaces ? true : bookmark.isBookmarked}
+              isInFolder={getPlaceFolderIds(selectedPlace).length > 0}
+              isDeleting={bookmark.isPending}
+              headerTopInset={0}
+              compactHeader
+              scrollEnabled={
+                snapIndex !== 2 &&
+                !(snapIndex === 0 && !preview && isDetailTopLocked)
+              }
+              scrollViewRef={preview ? undefined : detailScrollRef}
+              contentBottomPadding={
+                // 상세 시트는 화면 끝까지 내려오므로 하단 안전 영역만큼 띄웁니다.
+                snapIndex === 0
+                  ? Math.max(
+                      DETAIL_PAGE_BOTTOM_PADDING,
+                      detailBottomOffset + 12,
+                    )
+                  : detailBottomOffset + DETAIL_ACTION_BOTTOM_PADDING
+              }
+            />
+          </CopyToastProvider>
+        </View>
+      </BottomSheetFrame>
     ) : null;
-  const renderListContent = (
-    snapIndex: number,
-    preview = false,
-    forceBackFolder = false,
-  ) => {
+  // 목록 쪽 장(A·B·C)입니다. 미리보기는 한 단계 내린 높이(backSnapIndex)에 두고,
+  // forceBackFolder면 열린 폴더 밑에 깔린 폴더 목록을 그립니다.
+  const renderListPage = (preview = false, forceBackFolder = false) => {
+    const snapIndex = preview ? backSnapIndex : listSnapIndex;
     // 일반 상태 복귀는 미리보기를 쓰고, 폴더 복귀는 유지 중인 목록 화면을 씁니다.
     const isPageBackPreview =
       preview && !selectedPlace && snapIndex !== 0 && !hasFolderDetail;
+    // 열린 폴더(C) 뒤로 스와이프하면 밑에 돌아갈 폴더 목록(B)을 그립니다.
     const showsBackFolder =
-      (forceBackFolder || isPageBackPreview) && backFolderHeader !== undefined;
+      (forceBackFolder || isPageBackPreview) && hasFolderDetail;
+    const page: ListPage = showsBackFolder
+      ? 'folders'
+      : openedFolder
+      ? 'folder-detail'
+      : sheetView === 'folders'
+      ? 'folders'
+      : 'places';
+    // 세 목록(장소 탭·폴더 탭·열린 폴더)이 같이 쓰는 시트 목록 틀입니다. 시트 상태를 채워 건넵니다.
+    const listControl: BottomSheetListControl = {
+      scrollEnabled: snapIndex !== 2,
+      bottomPadding: BOTTOM_TAB_CLEARANCE + listSnapOffsets[snapIndex],
+      onRowPressIn: ignoreCollapsedBodyTapOnPressIn,
+      scrollMemoryProps: {
+        listRef: preview ? undefined : resultsListRef,
+        contentOffset: preview
+          ? { x: 0, y: resultsScrollOffsetRef.current }
+          : undefined,
+        onScrollBeginDrag: event => {
+          isResultsUserScrollingRef.current = true;
+          restoringResultsScrollOffsetRef.current = null;
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+        },
+        onScroll: event => {
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+        },
+        onScrollEndDrag: event => {
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+          isResultsUserScrollingRef.current = false;
+        },
+        onMomentumScrollEnd: event => {
+          if (!preview) recordResultsScroll(event.nativeEvent.contentOffset.y);
+          isResultsUserScrollingRef.current = false;
+        },
+        onContentSizeChange: preview ? undefined : restoreResultsScroll,
+      },
+    };
+    const renderList: RenderBottomSheetList = props => (
+      <BottomSheetList {...props} control={listControl} />
+    );
+    const toggle =
+      sheetView && onChangeSheetView ? (
+        <BottomSheetViewToggle
+          view={sheetView}
+          onChangeView={onChangeSheetView}
+        />
+      ) : null;
     return (
-      <View
-        {...(snapIndex === 2 ? panResponder.panHandlers : {})}
-        onResponderStart={handleCollapsedBodyTouchStart}
-        onResponderEnd={handleCollapsedBodyTouchEnd}
-        style={styles.expansionTapArea}
+      <BottomSheetFrame
+        height={listHeight}
+        bottom={bottomTabOffset}
+        translateY={
+          preview
+            ? forceBackFolder
+              ? folderListOffset
+              : backOffset
+            : listTranslateY
+        }
+        handlePanHandlers={panResponder.panHandlers}
+        onPressHandle={toggleSheet}
       >
-        {showsBackFolder ? backFolderHeader : folderHeader}
-        {(showsBackFolder ? backFolderContent : folderContent) ?? (
-          <FlatList
-            ref={preview ? undefined : resultsListRef}
-            contentOffset={
-              preview ? { x: 0, y: resultsScrollOffsetRef.current } : undefined
-            }
-            data={isPageBackPreview ? backPlaces ?? places : places}
-            style={styles.resultsScroll}
-            contentContainerStyle={[
-              styles.results,
-              {
-                paddingBottom:
-                  BOTTOM_TAB_CLEARANCE + listSnapOffsets[snapIndex],
-              },
-            ]}
-            keyExtractor={place => place.id}
-            getItemLayout={(_, index) => ({
-              length: PLACE_LIST_ROW_HEIGHT,
-              offset: PLACE_LIST_ROW_HEIGHT * index,
-              index,
-            })}
-            contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ bottom: BOTTOM_TAB_CLEARANCE }}
-            showsVerticalScrollIndicator={false}
-            scrollEnabled={snapIndex !== 2}
-            onScrollBeginDrag={event => {
-              isResultsUserScrollingRef.current = true;
-              restoringResultsScrollOffsetRef.current = null;
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-            }}
-            onScroll={event => {
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-            }}
-            scrollEventThrottle={16}
-            onScrollEndDrag={event => {
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-              isResultsUserScrollingRef.current = false;
-            }}
-            onMomentumScrollEnd={event => {
-              if (!preview)
-                recordResultsScroll(event.nativeEvent.contentOffset.y);
-              isResultsUserScrollingRef.current = false;
-            }}
-            onContentSizeChange={preview ? undefined : restoreResultsScroll}
-            renderItem={({ item: place, index }) => (
-              <PlaceListRow
-                accessibilityRole="button"
-                accessibilityLabel={`${place.name} 상세 보기`}
-                address={place.fullAddress || place.address}
-                category={place.category}
-                image={place.image}
-                name={place.name}
-                onPress={() => selectPlace(place, index + 1)}
-                onPressIn={ignoreCollapsedBodyTapOnPressIn}
-              />
-            )}
-            ListEmptyComponent={
-              <View
-                style={[
-                  styles.emptyResult,
-                  emptyContent ? styles.customEmptyResult : null,
-                ]}
-              >
-                {emptyContent ? (
-                  emptyContent
-                ) : isVisibleAreaUpdating ? (
-                  <Text style={styles.emptyResultText}>
-                    현재 지도 영역을 확인하고 있어요.
-                  </Text>
-                ) : isSavedPlacesLoading ? (
-                  <Text style={styles.emptyResultText}>
-                    저장한 장소를 불러오고 있어요.
-                  </Text>
-                ) : savedPlacesLoadFailed ? (
-                  <Text style={styles.emptyResultText}>
-                    저장한 장소를 불러오지 못했어요.
-                  </Text>
-                ) : (
-                  <FadeInOnChange key={JSON.stringify(emptyState)}>
-                    <PlaceResultEmptyMessage emptyState={emptyState} />
-                  </FadeInOnChange>
-                )}
-              </View>
-            }
-          />
-        )}
-      </View>
+        <View
+          {...(snapIndex === 2 ? panResponder.panHandlers : {})}
+          onResponderStart={handleCollapsedBodyTouchStart}
+          onResponderEnd={handleCollapsedBodyTouchEnd}
+          style={styles.expansionTapArea}
+        >
+          {page === 'folder-detail' && openedFolder ? (
+            <FolderDetailSection
+              folder={openedFolder}
+              places={places}
+              onSelectPlace={selectPlace}
+              onDeleted={folderId => onOpenedFolderDeleted?.(folderId)}
+              renderList={renderList}
+              emptyState={emptyState}
+            />
+          ) : (
+            <>
+              {toggle}
+              {page === 'folders' ? (
+                <FolderListSection
+                  onOpenFolder={folderId => onOpenFolder?.(folderId)}
+                  renderList={renderList}
+                />
+              ) : (
+                <SavedPlaceList
+                  places={isPageBackPreview ? backPlaces ?? places : places}
+                  onSelectPlace={selectPlace}
+                  renderList={renderList}
+                  emptyState={emptyState}
+                />
+              )}
+            </>
+          )}
+        </View>
+      </BottomSheetFrame>
     );
   };
-  const listHeight = Math.max(
-    COLLAPSED_HANDLE_HEIGHT + COLLAPSED_CONTENT_VISIBLE_HEIGHT,
-    pageHeight - bottomTabOffset,
-  );
-  const listCollapsedOffset =
-    listHeight - COLLAPSED_HANDLE_HEIGHT - COLLAPSED_CONTENT_VISIBLE_HEIGHT;
-  const listMiddleOffset = Math.min(
-    listCollapsedOffset,
-    pageHeight * (1 - MIDDLE_VISIBLE_RATIO),
-  );
   const listSnapIndex = selectedPlace
     ? detailEntrySnapIndex.current
     : activeSnapIndex;
-  const listSnapOffsets = [
-    Math.min(listMiddleOffset, listTopOffset),
-    listMiddleOffset,
-    listCollapsedOffset,
-  ];
   const listOffset = listSnapOffsets[listSnapIndex];
   const backOffset = selectedPlace
     ? snapOffsets[backSnapIndex]
     : listSnapOffsets[backSnapIndex];
   const folderListOffset = listSnapOffsets[backSnapIndex];
-  const hasFolderDetail =
-    backFolderHeader !== undefined && backFolderContent !== undefined;
+  const hasFolderDetail = openedFolder !== null;
   const hasStateBack =
     swipeCollapsesDetail ||
     (!selectedPlace &&
@@ -1303,80 +1213,35 @@ export function PlaceResultSheet({
     listTranslateY.stopAnimation();
     listTranslateY.setValue(listOffset);
   }, [listOffset, listTranslateY, selectedPlace]);
-  const renderListSheet = (preview = false, forceBackFolder = false) => (
-    <Animated.View
-      style={[
-        styles.sheet,
-        {
-          height: listHeight,
-          bottom: bottomTabOffset,
-          transform: [
-            {
-              translateY: preview
-                ? forceBackFolder
-                  ? folderListOffset
-                  : backOffset
-                : listTranslateY,
-            },
-          ],
-        },
-      ]}
-    >
-      <View {...panResponder.panHandlers}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="검색 결과 펼치기"
-          onPress={toggleSheet}
-          style={styles.handleArea}
-        >
-          <View style={styles.pill} />
-        </Pressable>
-      </View>
-      {renderListContent(
-        preview ? backSnapIndex : listSnapIndex,
-        preview,
-        forceBackFolder,
-      )}
-    </Animated.View>
-  );
-  const renderDetailSheet = (snapIndex = activeSnapIndex, preview = false) =>
-    selectedPlace ? (
-      <Animated.View
-        style={[
-          styles.sheet,
-          styles.detailSheet,
-          {
-            height: sheetHeight,
-            transform: [
-              { translateY: preview ? snapOffsets[snapIndex] : translateY },
-            ],
-          },
-        ]}
-      >
-        <View {...panResponder.panHandlers}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="검색 결과 펼치기"
-            onPress={toggleSheet}
-            style={styles.handleArea}
-          >
-            <View style={styles.pill} />
-          </Pressable>
-        </View>
-        {renderDetailContent(snapIndex, preview)}
-      </Animated.View>
-    ) : null;
+  // renderMap·renderPage에 넘기는 장 하나의 정보입니다. 장소가 있으면 상세 시트, 없으면 목록 시트의 높이·바닥을 씁니다.
+  const toPageState = (
+    place: Place | null,
+    {
+      visibleHeight,
+      ...rest
+    }: Pick<
+      MapPageState,
+      'isBackPreview' | 'clearsSearch' | 'isExpanded' | 'translateY'
+    > & { visibleHeight: number },
+  ): MapPageState => ({
+    ...rest,
+    isDetail: place !== null,
+    place,
+    sheetHeight: place ? detailLayout.height : listLayout.height,
+    sheetBottomOffset: place ? 0 : bottomTabOffset,
+    sheetVisibleHeight: visibleHeight,
+  });
+  // 끌고 있는 시트의 지금 보이는 높이입니다.
+  const liveVisibleHeight = sheetHeight - currentOffset.current;
   return (
     <View style={styles.page}>
-      {renderMap?.({
-        isDetail: selectedPlace !== null,
-        isExpanded,
-        place: selectedPlace,
-        sheetHeight,
-        sheetBottomOffset: selectedPlace ? 0 : bottomTabOffset,
-        sheetVisibleHeight: sheetHeight - currentOffset.current,
-        translateY,
-      })}
+      {renderMap?.(
+        toPageState(selectedPlace, {
+          isExpanded,
+          visibleHeight: liveVisibleHeight,
+          translateY,
+        }),
+      )}
       <SwipeBackStack
         transparent={!!renderMap}
         gestureRegion={{ top: backGestureTop, bottom: backGestureBottom }}
@@ -1413,20 +1278,16 @@ export function PlaceResultSheet({
                   key: 'state-back',
                   content: renderPage(
                     selectedPlace
-                      ? renderDetailSheet(backSnapIndex, true)
-                      : renderListSheet(true),
-                    {
+                      ? renderDetailPage(backSnapIndex, true)
+                      : renderListPage(true),
+                    toPageState(selectedPlace, {
                       isBackPreview: true,
                       clearsSearch: !selectedPlace && activeSnapIndex !== 0,
-                      isDetail: selectedPlace !== null,
                       isExpanded: backSnapIndex === 0,
-                      place: selectedPlace,
-                      sheetHeight: selectedPlace ? sheetHeight : listHeight,
-                      sheetBottomOffset: selectedPlace ? 0 : bottomTabOffset,
-                      sheetVisibleHeight:
+                      visibleHeight:
                         (selectedPlace ? sheetHeight : listHeight) - backOffset,
                       translateY: backOffset,
-                    },
+                    }),
                   ),
                 },
               ]
@@ -1434,37 +1295,32 @@ export function PlaceResultSheet({
           {
             key: 'list',
             content: renderPage(
-              renderListSheet(hasFolderDetail, hasFolderDetail),
-              {
+              renderListPage(hasFolderDetail, hasFolderDetail),
+              toPageState(null, {
                 isBackPreview: hasFolderDetail,
-                isDetail: false,
                 isExpanded:
                   (hasFolderDetail ? backSnapIndex : listSnapIndex) === 0,
-                place: null,
-                sheetHeight: listHeight,
-                sheetBottomOffset: bottomTabOffset,
-                sheetVisibleHeight: hasFolderDetail
+                visibleHeight: hasFolderDetail
                   ? listHeight - folderListOffset
                   : selectedPlace
                   ? listHeight - listOffset
-                  : sheetHeight - currentOffset.current,
+                  : liveVisibleHeight,
                 translateY: hasFolderDetail ? folderListOffset : listTranslateY,
-              },
+              }),
             ),
           },
           ...(hasFolderDetail
             ? [
                 {
                   key: 'folder-detail',
-                  content: renderPage(renderListSheet(), {
-                    isDetail: false,
-                    isExpanded: listSnapIndex === 0,
-                    place: null,
-                    sheetHeight: listHeight,
-                    sheetBottomOffset: bottomTabOffset,
-                    sheetVisibleHeight: sheetHeight - currentOffset.current,
-                    translateY: listTranslateY,
-                  }),
+                  content: renderPage(
+                    renderListPage(),
+                    toPageState(null, {
+                      isExpanded: listSnapIndex === 0,
+                      visibleHeight: liveVisibleHeight,
+                      translateY: listTranslateY,
+                    }),
+                  ),
                 },
               ]
             : []),
@@ -1472,125 +1328,38 @@ export function PlaceResultSheet({
             ? [
                 {
                   key: 'detail',
-                  content: renderPage(renderDetailSheet(), {
-                    isDetail: true,
-                    isExpanded,
-                    place: selectedPlace,
-                    sheetHeight,
-                    sheetBottomOffset: 0,
-                    sheetVisibleHeight: sheetHeight - currentOffset.current,
-                    translateY,
-                  }),
+                  content: renderPage(
+                    renderDetailPage(),
+                    toPageState(selectedPlace, {
+                      isExpanded,
+                      visibleHeight: liveVisibleHeight,
+                      translateY,
+                    }),
+                  ),
                 },
               ]
             : []),
         ]}
       />
+      {isGuest ? null : (
+        <FolderSelectSection
+          visible={folderSelectPlace !== null}
+          place={folderSelectPlace}
+          screenName="map"
+          onClose={() => setFolderSelectPlace(null)}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  detailSheet: { bottom: 0 },
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 8,
-  },
   detailArea: {
     minHeight: 0,
     overflow: 'hidden',
   },
   expansionTapArea: {
     flex: 1,
-  },
-  pill: {
-    alignSelf: 'center',
-    width: 97,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#1a1a2e',
-    opacity: 0.15,
-    marginBottom: 7,
-  },
-  handleArea: {
-    paddingTop: 14,
-    paddingHorizontal: 14,
-    paddingBottom: 2,
-    minHeight: COLLAPSED_HANDLE_HEIGHT,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#1a1a2e',
-  },
-  results: {
-    flexGrow: 1,
-    paddingHorizontal: 13,
-  },
-  resultsScroll: {
-    flex: 1,
-    minHeight: 0,
-  },
-  emptyResult: {
-    paddingTop: 34,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  emptyMessage: {
-    alignItems: 'center',
-  },
-  // 화면이 넘긴 빈 상태(예: 빈 폴더)는 위 헤더에 붙여 보여줍니다.
-  customEmptyResult: {
-    paddingTop: 12,
-  },
-  emptyIllustration: {
-    width: 132,
-    height: 96,
-    borderRadius: 18,
-    transform: [{ translateX: -8 }],
-    marginBottom: 12,
-  },
-  // 빈 상자 일러스트(96)는 위 투명 여백 약 16을 빼면 그림 높이가 약 80입니다.
-  // 여백 없는 일러스트도 그림 높이 80에 원본 비율로 맞추고, 위에 16을 두어 그림과 제목 위치를 같게 합니다.
-  searchEmptyIllustration: {
-    width: 75,
-    height: 80,
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  areaEmptyIllustration: {
-    width: 92,
-    height: 80,
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  categoryEmptyIllustration: {
-    width: 95,
-    height: 80,
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  emptyResultTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1a1a2e',
-    textAlign: 'center',
-  },
-  emptyResultText: {
-    marginTop: 6,
-    fontSize: 14,
-    color: '#8e8e93',
-    textAlign: 'center',
   },
 });
