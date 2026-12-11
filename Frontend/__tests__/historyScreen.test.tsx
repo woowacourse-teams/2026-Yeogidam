@@ -440,7 +440,7 @@ test('이미 열었던 히스토리에 보관함의 실패 항목으로 들어�
   });
 
   expect(historyStackRenders.length).toBeGreaterThan(0);
-  expect(historyStackRenders.map(render => render.activeKey)).not.toContain('list');
+  expect(historyStackRenders.map(entry => entry.activeKey)).not.toContain('list');
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
