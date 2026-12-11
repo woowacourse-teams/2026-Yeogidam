@@ -306,7 +306,7 @@ test('onOpenReel이 없으면 성공한 항목은 눌리지 않는다', async ()
   jest.mocked(getHistoryReels).mockResolvedValue({reels: page([4]), nextCursor: null});
   const renderer = await render();
 
-  const item = renderer.root.find(
+  const [item] = renderer.root.findAll(
     node => node.props.reel?.id === '4' && typeof node.props.onLayout === 'function',
     {deep: false},
   );

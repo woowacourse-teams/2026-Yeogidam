@@ -32,8 +32,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 계획
 - [x] 0. 앱에서 열리지 않는 성공 상세(`HistorySuccessDetail`)와 그 상태(`selectedSuccess`)·스타일·`placeThumbnail` 삭제
 - [x] 1. 표시 컴포넌트 분리: `HistoryItem`을 `components/HistoryItem.tsx`로 옮김(코드 그대로), `HistoryHeader`(헤더 2곳 → 컴포넌트 1개, props `backLabel`·`onPressBack`). 카드와 Screen·실패 상세가 함께 쓰는 대체 썸네일 상수와 제목 함수(`getHistoryTitle`·`hasResolvedHistoryTitle`)는 `pages/history/historyReel.ts`로. 커밋 1개
-- [ ] 2. 실패 상세를 `components/HistoryFailureDetailSection.tsx`로 옮기며 역할에 맞게 이름 변경. `useHistoryReelDetail`은 이제 실패 상세만 써서 같은 파일로 함께 옮김
-- [ ] 3. `HistoryListSection` 분리: 목록 ScrollView, 카드 노출 분석 ref·effect, 날짜 묶기, 스크롤 복원, 바닥 더 보기 요청. 빈 화면 안내는 `HistoryEmptyState` 표시 컴포넌트로. 재시도 뒤 맨 위·상세에서 돌아올 때 원래 자리로 가는 스크롤 신호를 Screen이 어떻게 알릴지는 이 단계에서 정함. Section에서 `useScreenAnalytics('history')`를 부르지 않음(렌더 수 테스트가 이 호출 수로 Screen 렌더를 세므로, 같은 이름으로 부르면 렌더가 늘지 않아도 수가 두 배가 됨)
+- [x] 2. 실패 상세를 `components/HistoryFailureDetailSection.tsx`로 옮기며 역할에 맞게 이름 변경. `useHistoryReelDetail`과 실패 문구 함수는 이제 실패 상세만 써서 같은 파일로 함께 옮김. 아래 다시 시도·제보 버튼 영역은 `components/HistoryFailureActionsSection.tsx`로 나눔
+- [ ] 3. `HistoryListSection` 분리: 목록 ScrollView, 카드 노출 분석 ref·effect, 날짜 묶기, 스크롤 복원, 바닥 더 보기 요청, 방금 보낸 공유(`pendingShare`) 상태와 그 구독 effect. 빈 화면 안내는 `HistoryEmptyState` 표시 컴포넌트로. 재시도 뒤 맨 위·상세에서 돌아올 때 원래 자리로 가는 스크롤 신호를 Screen이 어떻게 알릴지는 이 단계에서 정함. Section에서 `useScreenAnalytics('history')`를 부르지 않음(렌더 수 테스트가 이 호출 수로 Screen 렌더를 세므로, 같은 이름으로 부르면 렌더가 늘지 않아도 수가 두 배가 됨)
 - [ ] 4. Screen 정리: 남은 상태마다 쓰는 곳과 남은 이유를 주석으로, 두 영역 이상이 같이 쓰는 상태에 🤝. 코드는 바꾸지 않음
 - [ ] 5. 테스트(`--runInBand`)·report·실기기 확인 후 PR (`refactor/#756`으로). 실기기 확인은 1·2·3단계 커밋 전(1단계는 목록·실패 상세 두 화면의 헤더를 바꿈)
 
@@ -67,3 +67,8 @@ Screen의 ref | useRef[(<] | src/pages/history/HistoryScreen.tsx
 - 2026-12-10 · 1단계에서 옮긴 상수·함수 이름(`thumbnail`, `getHistoryTitle`, `hasResolvedHistoryTitle`)은 바꾸지 않음 · 이름 정리는 기준 3
 - 2026-12-10 · 0단계 뒤 남은 것: 분석 이벤트 타입 `HistoryDetailResult`의 `'success'` 값(`src/analytics/placeExtractionEvents.ts`)은 이제 보내는 곳이 없음 · 분석 이벤트 정의라 이번 범위(`src/pages/history/`) 밖. 별도로 정리
 - 2026-12-10 · 핵심 지표에서 "원본 릴스 버튼"을 뺌 · 성공 상세를 지운 뒤 원본 릴스 버튼은 실패 상세에만 남아, 이 지표는 기준 1 효과가 아니라 0단계 삭제 효과(2 → 1)만 보여 줌. 게시물 상세(`ReelDetailScreen`)의 "원본 게시물 보기"(확인창 뒤 이동)와 실패 상세의 "원본 릴스로 이동"(바로 이동)은 화면마다 의미가 달라(사용자 확인) 기준 3의 공통 컴포넌트 후보로도 보지 않음
+- 2026-12-10 · 실패 상세 아래의 다시 시도·제보 버튼 영역을 `HistoryFailureActionsSection`으로 나눔(사용자 결정) · 재시도 중(`retrying`)·제보함(`reported`) 상태, 공유가 바뀌면 제보 상태를 다시 맞추는 effect, 제보 API 직접 호출과 실패 시 되돌리기, 두 확인창이 모두 이 영역만 씀(규칙 2, 3). `HistoryFailureActionsSection`이 받는 props(공유, 비회원 여부, 다시 시도 가능 여부, `compactScale`, 콜백)는 모두 안에서 쓰임. 다만 실패 상세 쪽에서는 `onRetry`·`onRequireLogin`·`onReported` 3개가 이제 아래로 넘기기만 하는 props가 됨(실패 상세가 직접 쓰지 않음). 규칙 5는 "props 대부분이 지나가기만 할 때"라 실패 상세 전체로는 걸리지 않는다고 봤지만, 12/11 두부와 규칙 5를 볼 때 이 사례를 함께 봄. 실패 상세가 300줄 신호보다 작아 꼭 나눌 필요는 없었지만, 이 영역만의 로직이 뚜렷해 나중에 버튼만 고칠 때 볼 곳이 분명해짐. 실패 상세(Section) 안에 Section이 들어가는 구조가 됨
+- 2026-12-10 · `HistoryFailureActionsSection`은 분석 함수를 `useScreenAnalytics`로 직접 얻지 않고 실패 상세에서 `trackButton`·`trackModal` props로 받음 · 렌더 수 테스트가 `useScreenAnalytics('history_detail_failure')` 호출 수로 실패 상세 렌더를 세서, Section에서 같은 이름으로 부르면 렌더가 늘지 않아도 수가 두 배가 됨. 분석 이벤트 이름과 화면 이름은 그대로
+- 2026-12-10 · 방금 보낸 공유(`pendingShare`) 상태와 구독 effect는 3단계에서 `HistoryListSection`으로 옮김(사용자 동의) · 맨 앞에 끼우기, "불러오는 중" 문구를 숨길지, 빈 화면 스타일까지 읽는 곳이 모두 목록 영역이고 실패 상세·재시도는 쓰지 않음
+- 2026-12-10 · 남은 것: `HistoryScreen.tsx` 스타일의 `instagramIcon`은 기준 커밋부터 쓰는 곳이 없음 · 이번 범위의 변경이 아니라 그대로 둠. 기준 3 정리 때 지움
+- 2026-12-10 · 별도 버그 세션이 `fe-dev`에서 보관함→실패 상세 진입·복귀 때 목록이 비치는 문제를 고치며 `HistoryScreen.tsx`의 `initialFailureReel` 처리와 `handleDetailBack`을 바꿈 · 이 브랜치도 같은 파일을 크게 바꿔 두 브랜치가 만나면 충돌이 날 수 있음. 버그 수정 PR #777(`fix/#776` → `fe-dev`)을 먼저 머지하기로 함(사용자 결정, 12/11). 그 뒤 `fe-dev`가 `refactor/#756`에 들어오면 이 브랜치에서 충돌을 풀고, 실패 상세 진입·복귀 처리는 #777의 동작을 기준으로 맞춤. #777이 들어오기 전까지 이 브랜치에서는 목록이 잠깐 비치는 증상이 그대로 보임
