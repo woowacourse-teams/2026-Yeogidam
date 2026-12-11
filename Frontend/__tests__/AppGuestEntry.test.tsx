@@ -623,6 +623,43 @@ test('보관함과 히스토리의 성공 게시물은 같은 릴스 상세 화�
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('보관함에서 연 실패 상세는 앱의 뒤로 스와이프로 히스토리 목록 없이 보관함으로 돌아간다', async () => {
+  const failedReel: HistoryReel = {
+    id: '82',
+    instagram_url: 'https://www.instagram.com/reel/failed/',
+    instagram_title: null,
+    instagram_description: '실패한 공유',
+    instagram_author_username: 'yeogidam',
+    instagram_thumbnail_url: null,
+    processing_status: 'FAILED',
+    failure_reason: 'PLACE_NOT_MATCHED',
+    save_mode: null,
+    created_at: '2026-11-07T00:00:00Z',
+  };
+  const renderer = await renderGuestMain();
+
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedPlacesScreen).props.onOpenFailedReel(failedReel);
+  });
+  await ReactTestRenderer.act(async () => {
+    // 실패 상세가 열려 있으면 히스토리는 안쪽 뒤로가기가 있다고 알린다.
+    renderer.root.findByType(HistoryScreen).props.onNestedBackStateChange(true);
+  });
+
+  const stack = renderer.root.findByType(SwipeBackStack);
+  expect(renderer.root.findByType(HistoryScreen).props.initialFailureReel).toBe(failedReel);
+  expect(stack.props.activeKey).toBe('history');
+  expect(stack.props.backKey).toBe('saved');
+  expect(stack.props.enabled).toBe(true);
+
+  await ReactTestRenderer.act(async () => {
+    stack.props.onBack();
+  });
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('saved');
+  expect(renderer.root.findByType(HistoryScreen).props.initialFailureReel).toBeNull();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('비회원도 히스토리와 내 정보 화면을 열 수 있다', async () => {
   const renderer = await renderGuestMain();
 

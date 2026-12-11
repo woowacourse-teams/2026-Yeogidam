@@ -15,6 +15,18 @@ import {AppModal} from '../src/components/AppModal';
 import {getCurrentAppAlert} from '../src/lib/app-alert';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 
+// 히스토리 안쪽 스택이 렌더마다 받은 화면을 기록해, 커밋 사이에 잠깐 그려진 목록도 잡는다.
+const historyStackRenders: Array<{activeKey: string; backKey?: string | null}> = [];
+jest.mock('../src/components/navigation/SwipeBackStack', () => {
+  const actual = jest.requireActual('../src/components/navigation/SwipeBackStack');
+  return {
+    ...actual,
+    SwipeBackStack: (props: {activeKey: string; backKey?: string | null}) => {
+      historyStackRenders.push({activeKey: props.activeKey, backKey: props.backKey});
+      return actual.SwipeBackStack(props);
+    },
+  };
+});
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({top: 0, right: 0, bottom: 0, left: 0}),
@@ -410,6 +422,62 @@ test('보관함에서 선택한 실패 항목은 상세를 바로 열고 뒤로 
   const back = renderer.root.findByProps({accessibilityLabel: '보관함으로 돌아가기'});
   await ReactTestRenderer.act(async () => back.props.onPress());
   expect(onBack).toHaveBeenCalledTimes(1);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('이미 열었던 히스토리에 보관함의 실패 항목으로 들어와도 목록을 거치지 않고 상세를 그린다', async () => {
+  jest.mocked(getHistoryReels).mockResolvedValue({reels: page([7], 'FAILED'), nextCursor: null});
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<HistoryScreen onBack={jest.fn()} isActive={false} />);
+  });
+
+  historyStackRenders.length = 0;
+  await ReactTestRenderer.act(async () => {
+    renderer.update(
+      <HistoryScreen initialFailureReel={reel(7, 'FAILED')} onBack={jest.fn()} isActive />,
+    );
+  });
+
+  expect(historyStackRenders.length).toBeGreaterThan(0);
+  expect(historyStackRenders.map(entry => entry.activeKey)).not.toContain('list');
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('보관함에서 연 실패 상세는 밀어서 뒤로 갈 때 히스토리 목록을 드러내지 않는다', async () => {
+  jest.mocked(getHistoryReels).mockResolvedValue({reels: page([7], 'FAILED'), nextCursor: null});
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <HistoryScreen initialFailureReel={reel(7, 'FAILED')} onBack={jest.fn()} isActive />,
+    );
+  });
+
+  const last = historyStackRenders[historyStackRenders.length - 1];
+  expect(last.activeKey).toBe('detail');
+  expect(last.backKey ?? null).toBeNull();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('보관함에서 연 실패 상세를 앱이 닫으면 다음에 히스토리를 열 때 목록을 보인다', async () => {
+  jest.mocked(getHistoryReels).mockResolvedValue({reels: page([7], 'FAILED'), nextCursor: null});
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <HistoryScreen initialFailureReel={reel(7, 'FAILED')} onBack={jest.fn()} isActive />,
+    );
+  });
+
+  // 앱 쪽 스와이프로 보관함에 돌아가면 히스토리의 뒤로가기를 거치지 않고 진입 값만 지운다.
+  await ReactTestRenderer.act(async () => {
+    renderer.update(<HistoryScreen initialFailureReel={null} onBack={jest.fn()} isActive={false} />);
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer.update(<HistoryScreen initialFailureReel={null} onBack={jest.fn()} isActive />);
+  });
+
+  expect(historyStackRenders[historyStackRenders.length - 1].activeKey).toBe('list');
+  expect(renderer.root.findAllByProps({accessibilityLabel: '보관함으로 돌아가기'})).toHaveLength(0);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
