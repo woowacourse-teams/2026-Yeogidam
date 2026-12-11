@@ -670,12 +670,22 @@ export function HistoryScreen({
   const [selectedSuccess, setSelectedSuccess] = useState(false);
   const [selectedFailure, setSelectedFailure] = useState(!!initialFailureReel);
   const [selectedReel, setSelectedReel] = useState<HistoryReel | null>(initialFailureReel ?? null);
-  useEffect(() => {
-    if (!initialFailureReel) return;
-    setSelectedSuccess(false);
-    setSelectedReel(initialFailureReel);
-    setSelectedFailure(true);
-  }, [initialFailureReel]);
+  // 보관함에서 실패 항목으로 들어오면 effect를 기다리지 않고 이번 렌더에서 상세를 고른다.
+  // effect로 고르면 이미 열어 둔 히스토리는 목록을 한 번 그린 뒤 상세로 바뀐다.
+  const [failureEntry, setFailureEntry] = useState(initialFailureReel);
+  if (failureEntry !== initialFailureReel) {
+    setFailureEntry(initialFailureReel);
+    if (initialFailureReel) {
+      setSelectedSuccess(false);
+      setSelectedReel(initialFailureReel);
+      setSelectedFailure(true);
+    } else if (failureEntry) {
+      // 앱의 뒤로 스와이프로 보관함에 돌아가면 handleDetailBack을 거치지 않으므로 여기서 닫는다.
+      setSelectedSuccess(false);
+      setSelectedFailure(false);
+      setSelectedReel(null);
+    }
+  }
   // 같은 분석 버전이라 서버가 재시도를 받지 않은 항목. 잠시 처리 중으로 보여 준다.
   const [silentRetryIds, setSilentRetryIds] = useState<ReadonlySet<string>>(() => new Set());
   const silentRetryTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -1292,7 +1302,8 @@ export function HistoryScreen({
   return (
     <SwipeBackStack
       activeKey={detailContent ? 'detail' : 'list'}
-      backKey={detailContent ? 'list' : null}
+      // 보관함에서 연 실패 상세의 뒤는 히스토리 목록이 아니라 보관함이므로 앱의 스택이 스와이프를 받는다.
+      backKey={detailContent && !initialFailureReel ? 'list' : null}
       onBack={handleDetailBack}
       enabled={isActive}
       screens={[
