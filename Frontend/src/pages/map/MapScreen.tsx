@@ -57,6 +57,13 @@ import {
 import { MapSearchBar } from './components/MapSearchBar';
 import { createSearchKeywordStore } from './searchKeywordStore';
 import {
+  getBackPlaceList,
+  getCameraFitPointsJson,
+  getFolderScopedPlaces,
+  getPinColorByPlaceId,
+  getPlaceList,
+} from './mapPlaces';
+import {
   MapSheetStackSection,
   type MapPageState,
 } from './components/MapSheetStackSection';
@@ -96,18 +103,6 @@ type MapScreenProps = {
 
 const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
 const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
-
-// 장소가 지도에 보이는 범위 안에 있는지입니다. 좌표가 없으면 범위 밖으로 봅니다.
-function isInVisibleBounds(place: Place, bounds: MapVisibleBounds) {
-  return (
-    place.latitude !== undefined &&
-    place.longitude !== undefined &&
-    place.latitude >= bounds.southLatitude &&
-    place.latitude <= bounds.northLatitude &&
-    place.longitude >= bounds.westLongitude &&
-    place.longitude <= bounds.eastLongitude
-  );
-}
 
 export function MapScreen({
   onOpenReel,
@@ -356,40 +351,25 @@ export function MapScreen({
   );
   const isFolderListVisible =
     !isGuest && sheetView === 'folders' && !openedFolder;
-  const folderScopedPlaces = useMemo(() => {
-    if (openedFolder) {
-      return allPlacesWithCoordinates.filter(place =>
-        place.folderIds.includes(openedFolder.id),
-      );
-    }
-    // 폴더 목록에서는 어느 폴더에든 담긴 장소만 지도에 보여줍니다.
-    if (isFolderListVisible) {
-      return allPlacesWithCoordinates.filter(
-        place => place.folderIds.length > 0,
-      );
-    }
-    return allPlacesWithCoordinates;
-  }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
-  // 장소 탭에서는 모든 핀이 기본 색입니다. 폴더 목록에서는 장소를 가장 최근에 담은
-  // 폴더(folderIds의 마지막)의 색, 폴더를 열어 둔 동안에는 그 폴더의 색으로 핀을 그립니다.
-  const pinColorByPlaceId = useMemo(() => {
-    const colors = new Map<string, string>();
-    if (!openedFolder && !isFolderListVisible) return colors;
-
-    const folderColorById = new Map(
-      folders.map(folder => [folder.id, folder.color]),
-    );
-    for (const place of allPlacesWithCoordinates) {
-      const folderId = openedFolder
-        ? place.folderIds.includes(openedFolder.id)
-          ? openedFolder.id
-          : undefined
-        : place.folderIds[place.folderIds.length - 1];
-      const color = folderId && folderColorById.get(folderId);
-      if (color) colors.set(place.id, color);
-    }
-    return colors;
-  }, [allPlacesWithCoordinates, folders, isFolderListVisible, openedFolder]);
+  const folderScopedPlaces = useMemo(
+    () =>
+      getFolderScopedPlaces(
+        allPlacesWithCoordinates,
+        openedFolder,
+        isFolderListVisible,
+      ),
+    [allPlacesWithCoordinates, isFolderListVisible, openedFolder],
+  );
+  const pinColorByPlaceId = useMemo(
+    () =>
+      getPinColorByPlaceId(
+        allPlacesWithCoordinates,
+        folders,
+        openedFolder,
+        isFolderListVisible,
+      ),
+    [allPlacesWithCoordinates, folders, isFolderListVisible, openedFolder],
+  );
   const placesWithCoordinates = useMemo(
     () => filterPlacesByCategory(folderScopedPlaces, selectedCategory),
     [folderScopedPlaces, selectedCategory],
@@ -400,7 +380,7 @@ export function MapScreen({
     [searchMatches, selectedCategory],
   );
   // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 SavedPlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
-  const resultEmptyState = getPlaceResultEmptyState({
+  const placeListEmptyState = getPlaceResultEmptyState({
     isFolderOpen: openedFolder !== null,
     isSearching: hasActiveSearch,
     isAreaKnown: visibleBounds !== null,
@@ -412,34 +392,29 @@ export function MapScreen({
     savedPlaceCount: savedPlaces.length,
     categoryPlaceCount: placesWithCoordinates.length,
   });
-  const resultPlaces = useMemo(() => {
-    const candidatePlaces = searchedPlaces ?? placesWithCoordinates;
-    // 폴더 안에서는 지도 범위와 상관없이 폴더의 모든 장소를 보여줍니다.
-    // 스크린 리더 사용자는 지도를 움직일 수 없으므로 지도 범위로 거르지 않고 모든 장소를 보여줍니다.
-    if (openedFolder || screenReaderEnabled) return candidatePlaces;
-    if (!visibleBounds) return [];
-
-    return candidatePlaces.filter(place =>
-      isInVisibleBounds(place, visibleBounds),
-    );
-  }, [
-    openedFolder,
-    placesWithCoordinates,
-    screenReaderEnabled,
-    searchedPlaces,
-    visibleBounds,
-  ]);
+  const placeList = useMemo(
+    () =>
+      getPlaceList(searchedPlaces ?? placesWithCoordinates, {
+        isFolderOpen: openedFolder !== null,
+        screenReaderEnabled,
+        visibleBounds,
+      }),
+    [
+      openedFolder,
+      placesWithCoordinates,
+      screenReaderEnabled,
+      searchedPlaces,
+      visibleBounds,
+    ],
+  );
   const markerPlaces = searchedPlaces ?? placesWithCoordinates;
   const cameraFitPointsJson = useMemo(
     () =>
-      JSON.stringify(
-        (searchedPlaces ?? (openedFolder ? placesWithCoordinates : [])).map(
-          ({ latitude, longitude }) => ({
-            latitude,
-            longitude,
-          }),
-        ),
-      ),
+      getCameraFitPointsJson({
+        searchedPlaces,
+        places: placesWithCoordinates,
+        isFolderOpen: openedFolder !== null,
+      }),
     [openedFolder, placesWithCoordinates, searchedPlaces],
   );
 
@@ -819,18 +794,16 @@ export function MapScreen({
           }
           pageBackStateKey={`${hasActiveSearch}:${isSearchFocused}:${openedFolderId}`}
           onPageBack={handleSearchBack}
-          backPlaces={placesWithCoordinates.filter(
-            place =>
-              screenReaderEnabled ||
-              !visibleBounds ||
-              isInVisibleBounds(place, visibleBounds),
-          )}
+          backPlaces={getBackPlaceList(placesWithCoordinates, {
+            screenReaderEnabled,
+            visibleBounds,
+          })}
           renderMap={renderMap}
           renderPage={renderMapPage}
           topInset={topInset}
           bottomTabOffset={bottomNavigationOffset}
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
-          places={resultPlaces}
+          places={placeList}
           // 시트가 탭·열린 폴더를 보고 장소 목록·폴더 목록·열린 폴더 페이지를 고른다. 비회원은 토글 없이 장소 목록만.
           sheetView={isGuest ? undefined : sheetView}
           onChangeSheetView={handleChangeSheetView}
@@ -849,7 +822,7 @@ export function MapScreen({
             if (openedFolderId === folderId) handleCloseFolder();
           }}
           onOpenFolder={handleOpenFolder}
-          emptyState={resultEmptyState}
+          emptyState={placeListEmptyState}
           expandSignal={searchResultSignal}
           openPlace={openedMarker.place}
           openPlaceContext={openedMarker.viewContext}
