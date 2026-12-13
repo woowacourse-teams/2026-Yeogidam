@@ -2,7 +2,6 @@ package com.yeogidam.media.extraction.infrastructure.loadtest;
 
 import com.yeogidam.media.extraction.service.MediaExtractionPipeline;
 import com.yeogidam.media.instagram.domain.InstagramUrl;
-import com.yeogidam.media.share.dto.request.ShareRequest;
 import com.yeogidam.media.share.service.ShareService;
 import java.net.http.HttpClient;
 import java.util.Set;
@@ -51,8 +50,7 @@ public class LoadTestBeanPostProcessor implements BeanPostProcessor {
     private Object validateShare(MethodInvocation invocation) throws Throwable {
         if ("createShare".equals(invocation.getMethod().getName())) {
             Object[] arguments = invocation.getArguments();
-            ShareRequest request = (ShareRequest) arguments[1];
-            policy().validateShare((Long) arguments[0], new InstagramUrl(request.instagramUrl()));
+            policy().validateShare((Long) arguments[0], (InstagramUrl) arguments[1]);
         }
         return invocation.proceed();
     }

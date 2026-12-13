@@ -3,6 +3,7 @@ package com.yeogidam.media.instagram.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 import com.yeogidam.media.exception.MediaErrorCode;
 import com.yeogidam.media.exception.MediaException;
@@ -52,6 +53,33 @@ class InstagramUrlTest {
         // when & then
         assertThatCode(() -> new InstagramUrl(url))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void reels_경로는_reel_경로와_같은_게시물로_받는다() {
+        // given
+        String url = "https://www.instagram.com/reels/DcVaTEdRMyP/?igsh=abc";
+
+        // when
+        InstagramUrl instagramUrl = new InstagramUrl(url);
+
+        // then
+        assertAll(
+                () -> assertThat(instagramUrl).isEqualTo(new InstagramUrl("https://www.instagram.com/reel/DcVaTEdRMyP/")),
+                () -> assertThat(instagramUrl.isReel()).isTrue()
+        );
+    }
+
+    @Test
+    void reels_경로는_게시물_페이지를_열_수_있는_reel_주소로_보관한다() {
+        // given
+        String url = "https://instagram.com/reels/DcVaTEdRMyP";
+
+        // when
+        InstagramUrl instagramUrl = new InstagramUrl(url);
+
+        // then
+        assertThat(instagramUrl.getSharedUrl()).isEqualTo("https://www.instagram.com/reel/DcVaTEdRMyP/");
     }
 
     @Test

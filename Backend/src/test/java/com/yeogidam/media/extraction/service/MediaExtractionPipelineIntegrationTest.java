@@ -8,7 +8,7 @@ import com.yeogidam.media.extraction.config.ExtractionProperties;
 import com.yeogidam.media.extraction.domain.ExtractionFailureReason;
 import com.yeogidam.media.extraction.domain.PlaceSearchHint;
 import com.yeogidam.media.extraction.exception.ExtractionFailedException;
-import com.yeogidam.media.share.dto.request.ShareRequest;
+import com.yeogidam.media.instagram.domain.InstagramUrl;
 import com.yeogidam.media.share.service.ShareService;
 import com.yeogidam.place.domain.Address;
 import com.yeogidam.place.domain.Coordinate;
@@ -94,7 +94,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("Dub.+", place("200", "Dub.+"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         Long mediaId = mediaId();
         awaitStatus(mediaId, "SUCCEEDED");
 
@@ -121,7 +121,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then
@@ -135,12 +135,12 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
     void 다른_미디어에서_같은_카카오_장소를_찾으면_장소_행을_재사용한다() throws Exception {
         // given
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // when
         shareService.createShare(MEMBER_ID,
-                new ShareRequest("https://www.instagram.com/reel/pipeline-2026-two/"));
+                new InstagramUrl("https://www.instagram.com/reel/pipeline-2026-two/"));
         Long secondMediaId = jdbcTemplate.queryForObject(
                 "SELECT id FROM media WHERE media_shortcode = ?", Long.class, "pipeline-2026-two");
         awaitStatus(secondMediaId, "SUCCEEDED");
@@ -159,7 +159,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
                 ExtractionFailureReason.PROCESSING_FAILED, new IllegalStateException("Gemini 503")));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         Long mediaId = mediaId();
         awaitStatus(mediaId, "FAILED");
 
@@ -186,7 +186,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
                 extractionProperties.pipelineVersion() - 1, mediaId);
         placeSearchHintExtractor.failWith(null);
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId, "SUCCEEDED");
 
         // then: 가장 최근 공유 건을 보관함 장소와 연결한다.
@@ -202,12 +202,12 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
     void 성공한_미디어를_재공유하면_추출을_반복하지_않고_새_공유를_보관함에_연결한다() throws Exception {
         // given
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
         Long previousSharedMediaId = latestSharedMediaId();
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
         // then
         assertThat(placeSearchHintExtractor.requestCount()).isEqualTo(1);
@@ -226,10 +226,10 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
 
         try {
             // when
-            shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+            shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
             assertThat(placeSearchHintExtractor.awaitStarted()).isTrue();
             Long previousSharedMediaId = latestSharedMediaId();
-            shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+            shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
             // then: 추출을 기다리던 첫 공유 건에는 저장 연결이 아직 없다.
             assertThat(jdbcTemplate.queryForObject(
@@ -253,7 +253,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("두 번째 장소", place("200", "가".repeat(300)));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         Long mediaId = mediaId();
         awaitStatus(mediaId, "FAILED");
 
@@ -277,7 +277,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         placeSearchHintExtractor.respondToMediaWith(List.of());
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         Long mediaId = mediaId();
         awaitStatus(mediaId, "FAILED");
 
@@ -305,7 +305,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("Dub.+", place("200", "Dub.+"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(url));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(url));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then
@@ -326,7 +326,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
                 ExtractionFailureReason.PROCESSING_FAILED));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "FAILED");
 
         // then
@@ -344,11 +344,11 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         placeSearchHintExtractor.respondWith(List.of());
         placeSearchHintExtractor.respondToMediaWith(List.of(hint("올드빅")));
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
         // then
         assertAll(
@@ -363,7 +363,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
     void 이전_버전에서_장소를_못_찾은_게시물을_재공유하면_미디어_재분석으로_복구한다() throws Exception {
         // given
         placeSearchHintExtractor.respondWith(List.of());
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         Long mediaId = mediaId();
         awaitStatus(mediaId, "FAILED");
         jdbcTemplate.update("UPDATE media SET extraction_version = ? WHERE id = ?",
@@ -372,7 +372,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId, "SUCCEEDED");
 
         // then
@@ -386,7 +386,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
     @Test
     void 캡션_단서로_카카오에서_못_찾으면_첨부를_읽고_그래도_없으면_PLACE_NOT_MATCHED로_기록한다() throws Exception {
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         Long mediaId = mediaId();
         awaitStatus(mediaId, "FAILED");
 
@@ -406,7 +406,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("Dub.+", place("200", "Dub.+"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then
@@ -429,7 +429,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("Dub.+", place("200", "Dub.+"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(url));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(url));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then
@@ -451,7 +451,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then
@@ -471,7 +471,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticPlaceSearcher.add("올드빅", place("100", "올드빅"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "FAILED");
 
         // then
@@ -521,7 +521,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         overseasPlaceSearcher.add("토미타 규카츠", googlePlace("100", "토미타 규카츠", "JP"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then
@@ -542,7 +542,7 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
         domesticFallbackPlaceSearcher.add("누들스트릿", googlePlace("ChIJ-noodle", "누들 스트릿", "KR"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         awaitStatus(mediaId(), "SUCCEEDED");
 
         // then

@@ -104,6 +104,16 @@ public interface ShareApiDocs {
                                                     value = """
                                                             {"message": "인증 토큰이 유효하지 않습니다.", "errorCode": "AUTH401_001"}
                                                             """)
+                                    })),
+                    @ApiResponse(responseCode = "503", description = "인스타그램에서 /share/ 링크의 원래 게시물 주소를 확인하지 못했습니다.",
+                            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema = @Schema(implementation = ErrorResponse.class),
+                                    examples = {
+                                            @ExampleObject(name = "MEDIA503_002",
+                                                    description = "인스타그램이 응답하지 않거나 로그인 페이지로 보낼 때 돌려줍니다. 잠시 후 다시 요청할 수 있습니다.",
+                                                    value = """
+                                                            {"message": "공유 링크를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.", "errorCode": "MEDIA503_002"}
+                                                            """)
                                     }))
     })
     ResponseEntity<ShareResponse> createShare(Long memberId, @Valid ShareRequest request);

@@ -21,10 +21,12 @@ import com.yeogidam.media.instagram.domain.InstagramUrl;
 import com.yeogidam.media.instagram.domain.MediaMetadata;
 import com.yeogidam.support.E2eTestSupport;
 import com.yeogidam.support.LoginResult;
+import com.yeogidam.support.fake.FakeInstagramShareLinkResolver;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import java.math.BigDecimal;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -42,6 +44,7 @@ class ShareCreationE2eTest extends E2eTestSupport {
     private static final String PATH = "/api/v1/shares";
     private static final String REEL_URL = "https://www.instagram.com/reel/DtfsHfzzmdc/";
     private static final String CARESEL_URL = "https://www.instagram.com/p/Kpvneizvdyo/";
+    private static final String SHARE_LINK = "https://www.instagram.com/share/BAg-LHRSfV";
     private static final Long MEDIA_ID = 1L;
 
     @Autowired
@@ -49,6 +52,14 @@ class ShareCreationE2eTest extends E2eTestSupport {
 
     @Autowired
     private ExtractionProperties extractionProperties;
+
+    @Autowired
+    private FakeInstagramShareLinkResolver shareLinkResolver;
+
+    @BeforeEach
+    void resetShareLinkResolver() {
+        shareLinkResolver.reset();
+    }
 
     @TestConfiguration
     static class FakeMetadataServiceConfiguration {
@@ -66,6 +77,12 @@ class ShareCreationE2eTest extends E2eTestSupport {
                 public void analyze(Long mediaId, InstagramUrl instagramUrl, MediaMetadata metadata) {
                 }
             };
+        }
+
+        @Bean
+        @Primary
+        FakeInstagramShareLinkResolver fakeInstagramShareLinkResolver() {
+            return new FakeInstagramShareLinkResolver();
         }
     }
 
@@ -203,6 +220,78 @@ class ShareCreationE2eTest extends E2eTestSupport {
     }
 
     @Test
+    void 공유_링크로_공유하면_원래_게시물_주소로_장소_추출_요청을_접수한다() {
+        // given
+        LoginResult login = loginAsKakao("share-creation-user");
+        shareLinkResolver.respondWith(REEL_URL);
+
+        // when
+        JsonPath response = share(login, SHARE_LINK)
+                .then().statusCode(HttpStatus.ACCEPTED.value())
+                .extract().jsonPath();
+
+        // then
+        assertAll(
+                () -> assertThat(response.getString("extractionStatus")).isEqualTo(ExtractionStatus.EXTRACTING.name()),
+                () -> assertThat(countMediaRows()).isEqualTo(1),
+                () -> assertThat(countMedia(REEL_URL)).isEqualTo(1),
+                () -> assertThat(readSharedUrl(response.getLong("sharedMediaId"))).isEqualTo(REEL_URL)
+        );
+    }
+
+    @Test
+    void 이미_있는_미디어를_공유_링크로_공유하면_기존_미디어를_재사용한다() {
+        // given
+        LoginResult login = loginAsKakao("share-creation-user");
+        createMediaUnderAnalysis(REEL_URL);
+        shareLinkResolver.respondWith(REEL_URL);
+
+        // when
+        Response response = share(login, SHARE_LINK);
+
+        // then
+        response.then().statusCode(HttpStatus.ACCEPTED.value());
+        assertAll(
+                () -> assertThat(countMediaRows()).isEqualTo(1),
+                () -> assertThat(countSharedMedia(login.memberId(), REEL_URL)).isEqualTo(1)
+        );
+    }
+
+    @Test
+    void 공유_링크가_릴스나_게시물이_아니면_400_예외를_던진다() {
+        // given
+        LoginResult login = loginAsKakao("share-creation-user");
+        shareLinkResolver.failWith(MediaErrorCode.UNSUPPORTED_LINK);
+
+        // when & then
+        share(login, SHARE_LINK)
+                .then().statusCode(MediaErrorCode.UNSUPPORTED_LINK.getHttpStatus().value())
+                .body("errorCode", equalTo(MediaErrorCode.UNSUPPORTED_LINK.getCode()))
+                .body("message", equalTo(MediaErrorCode.UNSUPPORTED_LINK.getMessage()));
+        assertAll(
+                () -> assertThat(countMediaRows()).isZero(),
+                () -> assertThat(countSharedMediaRows()).isZero()
+        );
+    }
+
+    @Test
+    void 공유_링크를_확인하지_못하면_503_예외를_던진다() {
+        // given
+        LoginResult login = loginAsKakao("share-creation-user");
+        shareLinkResolver.failWith(MediaErrorCode.SHARE_LINK_UNRESOLVED);
+
+        // when & then
+        share(login, SHARE_LINK)
+                .then().statusCode(MediaErrorCode.SHARE_LINK_UNRESOLVED.getHttpStatus().value())
+                .body("errorCode", equalTo(MediaErrorCode.SHARE_LINK_UNRESOLVED.getCode()))
+                .body("message", equalTo(MediaErrorCode.SHARE_LINK_UNRESOLVED.getMessage()));
+        assertAll(
+                () -> assertThat(countMediaRows()).isZero(),
+                () -> assertThat(countSharedMediaRows()).isZero()
+        );
+    }
+
+    @Test
     void 지원하지_않는_링크로_공유하면_400_예외를_던진다() {
         // given
         LoginResult login = loginAsKakao("share-creation-user");
@@ -299,6 +388,14 @@ class ShareCreationE2eTest extends E2eTestSupport {
                 WHERE sm.member_id = ?
                   AND m.media_shortcode = ?
                 """, Integer.class, memberId, new InstagramUrl(instagramUrl).getMediaShortcode().value());
+    }
+
+    private String readSharedUrl(Long sharedMediaId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT shared_url
+                FROM shared_media
+                WHERE id = ?
+                """, String.class, sharedMediaId);
     }
 
     private int countMediaRows() {

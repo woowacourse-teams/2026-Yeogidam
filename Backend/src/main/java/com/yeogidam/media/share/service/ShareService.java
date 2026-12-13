@@ -18,7 +18,6 @@ import com.yeogidam.media.share.config.OnboardingProperties;
 import com.yeogidam.media.share.domain.ExtractionRetrySource;
 import com.yeogidam.media.share.domain.SharedInstagramMedia;
 import com.yeogidam.media.share.dto.request.OnboardingShareRequest;
-import com.yeogidam.media.share.dto.request.ShareRequest;
 import com.yeogidam.media.share.dto.response.ExtractionRetryResponse;
 import com.yeogidam.media.share.dto.response.OnboardingShareResponse;
 import com.yeogidam.media.share.dto.response.ShareHistoryPlaceResponses;
@@ -54,8 +53,7 @@ public class ShareService {
     private final SavedPlaceRegistrationService savedPlaceRegistrationService;
 
     @Transactional
-    public ShareResponse createShare(Long memberId, ShareRequest rawInstagramUrl) {
-        InstagramUrl instagramUrl = new InstagramUrl(rawInstagramUrl.instagramUrl());
+    public ShareResponse createShare(Long memberId, InstagramUrl instagramUrl) {
         Long mediaId = getOrCreateMediaId(instagramUrl.getMediaShortcode(), instagramUrl);
         Long sharedMediaId = createSharedMedia(memberId, mediaId, instagramUrl);
         ExtractionSnapshot snapshot = instagramMediaDao.findExtractionSnapshotForUpdate(mediaId);
