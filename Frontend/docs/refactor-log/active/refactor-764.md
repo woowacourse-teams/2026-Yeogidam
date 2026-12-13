@@ -89,7 +89,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ## 핵심 지표
 ```refactor-metrics
-폴더 컴포넌트(파일 수 = 분리 정도) | export function \w*Folder\w*\( | src/pages/map
+폴더 컴포넌트(파일 수 = 분리 정도) | export function \w*Folder\w*\( | src/pages/map/components
 바텀시트 props 수(전 PlaceResultSheet·BottomSheet) | (?<=type \w*Sheet(Stack\w*)?Props = \{[^}]*)\n  \w+\??: | src/pages/map/components
 MapScreen 상태 수 | useState[<(] | src/pages/map/MapScreen.tsx
 MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages/map/MapScreen.tsx
@@ -229,3 +229,4 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-13 · 10-3단계: 새 파일 `src/pages/map/mapPlaces.ts`에 순수 함수 `getFolderScopedPlaces`·`getPinColorByPlaceId`·`getPlaceList`·`getBackPlaceList`·`getCameraFitPointsJson`과 10-1의 `isInVisibleBounds`를 둔다. 처음엔 카메라 쪽을 JSON 변환(`toCameraFitPointsJson`)만 빼고 "검색 결과 → 연 폴더 → 맞추지 않음" 판단은 `MapScreen`에 남겼고, 뒤로 스와이프 미리보기 목록(`backPlaces`)은 JSX 안에 두었다가, 규칙이 함수에 들어가도록 고쳤다. `getBackPlaceList`는 범위를 모르면 모두 보여 줘 `getPlaceList`(빈 목록)와 다르다 · 이유는 기록에 없다(빈 목록 규칙은 #130, 미리보기는 #446부터). 차이는 함수 주석과 테스트로 드러낸다. `useMemo`·의존 값·상태는 `MapScreen`에 그대로 두어 다시 계산하는 때와 렌더 수가 같다. 폴더를 따로 만들지 않는다 · 다른 화면도 로직 파일을 화면 폴더 바로 아래에 둔다(`mapSearch.ts`·`placeDetailFormat.ts`·`shareStatusMessages.ts`). 테스트가 없던 핀 색 규칙(가장 최근에 담은 폴더 색)·폴더 거르기·목록 범위 규칙에 `mapPlaces.test.ts`를 붙였다. 핵심 지표 "폴더 컴포넌트" 8 → 9는 정규식(`export function \w*Folder\w*\(`)이 `getFolderScopedPlaces`에 걸린 것이라 컴포넌트 수가 늘어난 게 아니다
 - 2026-12-13 · 시트 목록 이름에서 "result"를 뺀다: `resultPlaces` → `placeList`, `resultEmptyState` → `placeListEmptyState`, 함수는 `getPlaceList`·`getBackPlaceList` · "result"는 시트의 옛 이름 "장소 결과 시트"(`PlaceResultSheet`)에서 남은 말이라 검색 결과처럼 읽힌다. 지도 코드가 이미 쓰는 "place list"(`SavedPlaceList`·`PlaceListRow`·`backToPlaceList`)에 맞추고, 뒤로 스와이프는 이미 쓰는 "back"(`backPlaces`·`backKey`·`isBackPreview`)에 맞춘다. 시트 prop(`places`·`backPlaces`·`emptyState`)은 그대로. 메모: `SavedPlaceList.tsx`의 `getPlaceResultEmptyState`·`PlaceResultEmptyState`에도 같은 "result"가 남아 있다(이름 정리 = 기준 3)
 - 2026-12-13 · 11단계: 같이 쓰는 상태 묶음마다 `// 🤝 무엇을 담는 상태인지. 누가 같이 쓰는지` 한 줄을 짧게 단다. 시트 상태 복사본·숫자 신호도 같이 쓰는 상태라 🤝로 통일한다(처음엔 `// 기준 2:`로 나눠 달았는데, AGENTS에서 둘은 같은 뜻이라 섞이면 헷갈렸다). 나중에 정리할 후보라는 내용은 이 파일(10단계 "하지 않는 것")에만 둔다. #765 때 탭·열린 폴더에 단 3줄 설명도 한 줄로 줄인다(이유는 결정 기록에 있다). `mapHeight`·`searchKeywordStore`에는 달지 않는다
+- 2026-12-13 · 핵심 지표 "폴더 컴포넌트"의 경로를 `src/pages/map` → `src/pages/map/components`로 좁힌다 · 10-3의 순수 함수 `getFolderScopedPlaces`(`mapPlaces.ts`)가 정규식에 걸려 8 → 9로 잘못 나왔다. 폴더 컴포넌트 8개는 모두 `components/`에 있어 기준 커밋(`409b82a8`) 값은 같다(8개)
