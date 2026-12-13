@@ -116,6 +116,7 @@ export function MapScreen({
   const isGuest = useIsGuest();
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
+  // 🤝 위치 권한이 있는지. 지도(내 위치 점) · 첫 위치 요청이 같이 씀
   const [locationGranted, setLocationGranted] = useState(false);
   const didRequestInitialCurrentLocation = useRef(false);
   useEffect(() => {
@@ -146,6 +147,7 @@ export function MapScreen({
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets();
   const [mapHeight, setMapHeight] = useState(0);
   const [searchKeywordStore] = useState(createSearchKeywordStore);
+  // 🤝 검색어가 있는지 · 검색창을 눌렀는지(isSearchFocused). 검색창 · 시트 · 뒤로가기가 같이 씀
   // 검색어 글자는 검색창만 구독하고, 이 화면은 검색어가 있는지만 알고 있습니다.
   const [hasActiveSearch, setHasActiveSearch] = useState(false);
   const setSearchKeyword = useCallback(
@@ -156,17 +158,19 @@ export function MapScreen({
     [searchKeywordStore],
   );
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  // 🤝 검색 결과 장소. 지도 핀 · 시트 목록이 같이 씀
   // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
+  // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  // 🤝 지도(핀: folderScopedPlaces로 폴더 장소만 · 핀 색) · 바텀시트(어느 페이지 A 장소 / B 폴더 목록 / C 열린 폴더를 그릴지)
-  // — 탭과 열린 폴더는 핀을 거르는 필터이면서 시트 페이지를 고르는 값이라, 지도와 시트의 공통 부모인 이 화면에 둔다.
-  //   값을 보고 페이지를 고르는 일은 시트가 한다. (#765 5단계 결정)
+  // 🤝 장소/폴더 탭 · 열린 폴더. 지도 핀 · 시트 페이지가 같이 씀
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
   const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
+  // 🤝 시트에 보내는 신호. 숫자가 오르면 시트가 펼쳐짐(검색 결과) · 상세에서 목록으로 돌아감
   const [searchResultSignal, setSearchResultSignal] = useState(0);
   const [backToPlaceListSignal, setBackToPlaceListSignal] = useState(0);
+  // 🤝 지도 카메라 위치·줌(아래 이동 요청 id도). 검색 · 폴더 · 카테고리 · 시트 목록이 바꾸고 지도가 따라감
   const [mapCenter, setMapCenter] = useState(
     isGuest
       ? ONBOARDING_MAP_CENTER
@@ -181,7 +185,9 @@ export function MapScreen({
   const [cameraFitRequestId, setCameraFitRequestId] = useState(0);
   // 같은 좌표로 다시 옮길 때도 지도가 움직이도록, 좌표와 별개로 이동 요청을 보낸다.
   const [cameraMoveRequestId, setCameraMoveRequestId] = useState(0);
+  // 🤝 장소 상세가 열려 있는지(시트 값을 따라 저장). 검색창 · 뒤로가기가 씀
   const [isPlaceDetailVisible, setIsPlaceDetailVisible] = useState(false);
+  // 🤝 지도에서 누른 핀의 장소. 시트가 받아 그 장소 상세를 엶
   const [openedMarker, setOpenedMarker] = useState<{
     place: Place | null;
     viewContext: SavedPlaceViewContext | null;
@@ -200,6 +206,7 @@ export function MapScreen({
     },
     [onPlaceDetailVisibleChange],
   );
+  // 🤝 시트를 끝까지 펼쳤는지(시트 값을 따라 저장). 검색창 · 뒤로가기가 씀
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const detailCameraRef = useRef<MapCamera | null>(null);
   // 목록에서 연 상세는 열리기 전 카메라 대신 이 카메라의 하단 여백을 씁니다.
@@ -208,8 +215,10 @@ export function MapScreen({
     camera: MapCamera;
   } | null>(null);
   if (!isPlaceDetailVisible) detailCameraRef.current = null;
+  // 🤝 시트에 보내는 신호. 숫자가 오르면 시트가 중간으로 내려감 · 지도를 끌면 접힘
   const [collapseSignal, setCollapseSignal] = useState(0);
   const [mapPanCollapseSignal, setMapPanCollapseSignal] = useState(0);
+  // 🤝 내 위치로 가 달라는 요청. 내 위치 버튼이 올리면 지도가 이동
   const [currentLocationRequestId, setCurrentLocationRequestId] = useState(0);
 
   useEffect(() => {
@@ -224,10 +233,13 @@ export function MapScreen({
     didRequestInitialCurrentLocation.current = true;
     setCurrentLocationRequestId(requestId => requestId + 1);
   }, [isGuest, locationGranted]);
+  // 🤝 지도 위 안내 문구. 지도 오류 · 내 위치 · 장소 불러오기가 쓰고 안내가 보여 줌
   const [mapMessage, setMapMessage] = useState<string | null>(null);
+  // 🤝 저장한 장소 목록(불러오는 중 · 실패 포함). 지도 핀 · 시트 목록이 같이 씀
   const [savedPlaces, setSavedPlaces] = useState<Place[]>([]);
   const [isSavedPlacesLoading, setIsSavedPlacesLoading] = useState(true);
   const [savedPlacesLoadFailed, setSavedPlacesLoadFailed] = useState(false);
+  // 🤝 저장 장소를 다시 읽으라는 신호. 공유가 끝나거나 시트에서 북마크를 바꾸면 오름
   const [savedPlacesRefreshSignal, setSavedPlacesRefreshSignal] = useState(0);
   const completedReelIdsRef = useRef<Set<string> | null>(null);
 
@@ -270,6 +282,7 @@ export function MapScreen({
     BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset);
 
   const screenReaderEnabled = useScreenReaderEnabled();
+  // 🤝 지도에 지금 보이는 범위. 지도가 알려 주고 시트 목록이 그 안의 장소만 보여 줌
   const [visibleBounds, setVisibleBounds] = useState<MapVisibleBounds | null>(
     null,
   );
