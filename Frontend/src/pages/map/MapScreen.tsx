@@ -758,38 +758,36 @@ export function MapScreen({
           onPress={handleCurrentLocation}
         />
         <View pointerEvents="box-none" style={styles.searchOverlay}>
-          <View>
-            <MapSearchBar
-              keywordStore={searchKeywordStore}
-              clearsSearch={page.clearsSearch}
-              onChangeText={handleSearchKeywordChange}
-              onFocus={() => setIsSearchFocused(true)}
-              onBlur={() => setIsSearchFocused(false)}
-              onSubmit={handleSearch}
-              topInset={topInset}
-              onPressBack={
-                (!page.clearsSearch && hasActiveSearch) ||
-                (!page.isBackPreview && isSearchFocused) ||
-                page.isExpanded ||
-                page.isDetail ||
-                openedFolderId !== null
-                  ? handleSearchBack
-                  : undefined
-              }
-            />
-            <CategoryFilterChips
-              categories={PLACE_CATEGORIES}
-              selectedCategory={activeCategory}
-              onSelectCategory={handleSelectCategory}
-              style={{
-                marginTop:
-                  topInset +
-                  SEARCH_BAR_TOP_GAP +
-                  SEARCH_BAR_HEIGHT +
-                  CATEGORY_CHIPS_TOP_GAP,
-              }}
-            />
-          </View>
+          <MapSearchBar
+            keywordStore={searchKeywordStore}
+            clearsSearch={page.clearsSearch}
+            onChangeText={handleSearchKeywordChange}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
+            onSubmit={handleSearch}
+            topInset={topInset}
+            onPressBack={
+              (!page.clearsSearch && hasActiveSearch) ||
+              (!page.isBackPreview && isSearchFocused) ||
+              page.isExpanded ||
+              page.isDetail ||
+              openedFolderId !== null
+                ? handleSearchBack
+                : undefined
+            }
+          />
+          <CategoryFilterChips
+            categories={PLACE_CATEGORIES}
+            selectedCategory={activeCategory}
+            onSelectCategory={handleSelectCategory}
+            style={{
+              marginTop:
+                topInset +
+                SEARCH_BAR_TOP_GAP +
+                SEARCH_BAR_HEIGHT +
+                CATEGORY_CHIPS_TOP_GAP,
+            }}
+          />
         </View>
         {mapMessage ? (
           <MapMessage
