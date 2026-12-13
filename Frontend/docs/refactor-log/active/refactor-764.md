@@ -151,6 +151,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 
 - **"새 폴더 만들기" 행 2곳 + 행 틀 공통화**: `FolderListSection`(56 점선 상자, 목록 행 크기)와 `FolderSelectSection`(체크박스 크기 점선 상자)이 같은 모양을 따로 그리고 스타일(`createThumb`, `createText`)도 따로 있다. 폴더 행(`FolderListRow`)과는 행 틀(가로 배치·간격 14·여백 24/10)만 같고 안의 내용은 모두 달라, 지금은 `FolderListSection` 안에 둔다. 묶는다면 `variant`로 두 모양을 한 컴포넌트에 넣기보다 행 틀만 빼는 쪽을 먼저 본다
 - **`FolderSelectSection` 위치**: 장소 상세(`PlaceDetailScreen`)도 쓰므로 `components/`로 옮길지
+  - 누가 그릴지도 같이 본다. 여는 폴더 버튼은 `PlaceDetailContent` 안에 있는데, 지도에서는 시트(`MapSheetStackSection`)가 페이지와 상관없이 늘 그린다(회원이면 목록 페이지에서도 들어 있고 `visible`로만 숨김). `PlaceDetailContent`로 내리면 뒤로 스와이프 미리보기로 상세가 두 벌 그려질 때 시트도 두 개가 되고, 장소 상세 화면·보관함에서 여는 상세까지 바뀌어 포도와 정한다. 그 전에 시트에서 `isGuest || !selectedPlace ? null : …`로 장소 상세일 때만 넣는 방법도 있지만 #768에서는 그대로 둔다
 - **폴더 목록 아래 여백을 장소 목록 규칙에 맞추기**: 6-2에서 `BottomSheetList`를 세 목록이 같이 쓰지만, 폴더 목록(`FolderListSection`)만 아래 여백을 320으로 고정해 준다(`bottomPadding`). 장소 목록은 하단 탭 92 + 시트가 화면 아래로 가려진 높이라, 중간 높이에선 대개 더 크고 펼친 상태에선 더 작다. 맞추면 화면이 바뀌어(끝까지 끌어올릴 수 있는 위치) 이번엔 하지 않았다. 맞추기로 하면 `FolderListSection`의 `bottomPadding={BOTTOM_PADDING}` 한 줄과 상수를 지우면 된다
 - **파일마다 복사한 스타일**: #766에서 파일을 나누며 복사한 공통 스타일(지도·장소 상세 lint 경고 128 → 138)
 - **어색한 이름**: #766에서 `FolderSegmentHeader`만 바꿨고, 나머지 폴더 컴포넌트 이름은 기준 3에서 함께 정한다
