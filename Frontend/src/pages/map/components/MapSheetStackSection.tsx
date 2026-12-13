@@ -102,7 +102,6 @@ type MapSheetStackSectionProps = {
   openedFolder?: FolderListItem | null;
   onOpenedFolderDeleted?: (folderId: string) => void;
   onOpenFolder?: (folderId: string) => void;
-  translateY?: Animated.Value;
   topInset?: number;
   bottomTabOffset?: number;
   /** 장소 상세에는 바텀 네비게이션이 없어 하단 안전 영역만큼만 띄웁니다. */
@@ -123,8 +122,6 @@ type MapSheetStackSectionProps = {
   /** 북마크가 바뀐 장소 상세를 벗어날 때 호출합니다. */
   onSavedPlacesChanged?: () => void;
   guestReelsByPlace?: Record<string, PlaceReel[]>;
-  /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
-  onDeleteGuestPlaces?: (placeIds: string[]) => void;
 };
 
 export const COLLAPSED_SHEET_HEIGHT = 84;
@@ -194,7 +191,6 @@ export function MapSheetStackSection({
   openedFolder = null,
   onOpenedFolderDeleted,
   onOpenFolder,
-  translateY: sharedTranslateY,
   topInset = 0,
   bottomTabOffset = 0,
   detailBottomOffset = 0,
@@ -212,10 +208,9 @@ export function MapSheetStackSection({
   onGuestExpandInteraction,
   onSavedPlacesChanged,
   guestReelsByPlace,
-  onDeleteGuestPlaces,
 }: MapSheetStackSectionProps) {
-  const canOpenDetailMore =
-    guestReelsByPlace === undefined || onDeleteGuestPlaces !== undefined;
+  // 비회원(시드 게시물을 받음)은 장소를 지울 수 없어 지우기 버튼을 두지 않습니다.
+  const canOpenDetailMore = guestReelsByPlace === undefined;
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
@@ -262,17 +257,11 @@ export function MapSheetStackSection({
     () => [topOffset, middleOffset, collapsedOffset],
     [collapsedOffset, middleOffset, topOffset],
   );
-  const internalTranslateY = useRef(new Animated.Value(middleOffset)).current;
   // Retained scenes must never share a vertical animation node. Opening a
   // marker expands the detail, while the list underneath stays at its entry snap.
-  const listTranslateY = sharedTranslateY ?? internalTranslateY;
+  const listTranslateY = useRef(new Animated.Value(middleOffset)).current;
   const detailTranslateY = useRef(new Animated.Value(middleOffset)).current;
   const translateY = selectedPlace ? detailTranslateY : listTranslateY;
-  const didInitializeSharedTranslateY = useRef(false);
-  if (sharedTranslateY && !didInitializeSharedTranslateY.current) {
-    sharedTranslateY.setValue(middleOffset);
-    didInitializeSharedTranslateY.current = true;
-  }
   const currentOffset = useRef(middleOffset);
   const dragStartOffset = useRef(middleOffset);
   const collapsedBodyTouchStart = useRef<{ x: number; y: number } | null>(null);
@@ -1052,17 +1041,11 @@ export function MapSheetStackSection({
               onPressDelete={
                 canOpenDetailMore
                   ? () => {
-                      // 비회원 시드 장소는 저장 상태가 없어 지우고 바로 돌아갑니다.
-                      if (onDeleteGuestPlaces) {
-                        onDeleteGuestPlaces([selectedPlace.id]);
-                        backToPlaceList();
-                        return;
-                      }
                       bookmark.toggle().catch(() => undefined);
                     }
                   : undefined
               }
-              isBookmarked={onDeleteGuestPlaces ? true : bookmark.isBookmarked}
+              isBookmarked={bookmark.isBookmarked}
               isInFolder={getPlaceFolderIds(selectedPlace).length > 0}
               isDeleting={bookmark.isPending}
               headerTopInset={0}

@@ -17,6 +17,8 @@ import {
   type MapPageState,
 } from '../src/pages/map/components/MapSheetStackSection';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
+import * as placeBookmark from '../src/pages/place-detail/usePlaceBookmark';
+import * as infoApi from '../src/entities/info/api';
 
 jest.mock('posthog-react-native', () => ({ usePostHog: () => null }));
 jest.mock('../src/components/SearchBar', () => ({
@@ -304,11 +306,13 @@ test('중간 높이에서 펼친 상세의 첫 뒤로가기는 기존 <와 동�
 
 test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카테고리 칩 아래에서 멈춘다', async () => {
   const create = jest.spyOn(PanResponder, 'create');
-  const translateY = new Animated.Value(336);
-  const setValue = jest.spyOn(translateY, 'setValue');
-  const renderer = await render({ translateY });
+  // 시트가 자기 위치 값을 만들므로, 모든 Animated.Value의 setValue를 엿봅니다.
+  const setValue = jest.spyOn(Animated.Value.prototype, 'setValue');
+  const renderer = await render();
   const handlers = create.mock.calls[0][0];
-  jest.spyOn(translateY, 'stopAnimation').mockImplementation(() => undefined);
+  jest
+    .spyOn(Animated.Value.prototype, 'stopAnimation')
+    .mockImplementation(() => undefined);
   const event = {} as GestureResponderEvent;
   const pan = { dy: -300, dx: 0, vy: -1 } as PanResponderGestureState;
   await act(async () => handlers.onPanResponderGrant?.(event, pan));
@@ -373,12 +377,27 @@ test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이
 
 test('장소 상세의 북마크 해제 버튼은 안내 창 없이 바로 해제한다', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  const onDeleteGuestPlaces = jest.fn();
-  const renderer = await render({ onDeleteGuestPlaces });
+  const toggle = jest.fn(() => Promise.resolve());
+  jest.spyOn(placeBookmark, 'usePlaceBookmark').mockReturnValue({
+    isBookmarked: true,
+    isPending: false,
+    toggle,
+    notice: null,
+  });
+  jest.spyOn(infoApi, 'getPlaceReels').mockResolvedValue([]);
+  // 회원: 시드 게시물을 넘기지 않습니다.
+  const renderer = await render({ guestReelsByPlace: undefined });
   await openDetail(renderer);
   const detail = renderer.root.findAllByType(PlaceDetailContent)[0];
   expect(detail.props.onPressDelete).toBeDefined();
   await act(async () => detail.props.onPressDelete());
   expect(alert).not.toHaveBeenCalled();
-  expect(onDeleteGuestPlaces).toHaveBeenCalledWith([place.id]);
+  expect(toggle).toHaveBeenCalledTimes(1);
+});
+
+test('비회원 장소 상세에는 지우기 버튼이 없다', async () => {
+  const renderer = await render();
+  await openDetail(renderer);
+  const detail = renderer.root.findAllByType(PlaceDetailContent)[0];
+  expect(detail.props.onPressDelete).toBeUndefined();
 });

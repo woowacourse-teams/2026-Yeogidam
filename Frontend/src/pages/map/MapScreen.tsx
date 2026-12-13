@@ -7,13 +7,10 @@ import React, {
   useState,
 } from 'react';
 import {
-  Animated,
   BackHandler,
   Keyboard,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import {
@@ -48,7 +45,6 @@ import {
   getBottomNavigationBarOffset,
 } from '../../components/BottomNavigationBar';
 import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
-import { resolvePlaceCategoryCode } from '../../entities/place/category';
 import type { Place } from '../../entities/place/types';
 import type { PlaceReel } from '../../entities/info/types';
 import { ONBOARDING_MAP_CENTER } from '../../entities/onboarding/data';
@@ -61,15 +57,23 @@ import {
 import { MapSearchBar } from './components/MapSearchBar';
 import { createSearchKeywordStore } from './searchKeywordStore';
 import {
-  COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
-  COLLAPSED_SHEET_HEIGHT,
-  LIST_TOP_GAP,
+  getBackPlaceList,
+  getCameraFitPointsJson,
+  getFolderScopedPlaces,
+  getPinColorByPlaceId,
+  getPlaceList,
+} from './mapPlaces';
+import {
   MapSheetStackSection,
   type MapPageState,
 } from './components/MapSheetStackSection';
-import GoogleMapNativeComponent from '../../../spec/GoogleMapNativeComponent';
-import { GOOGLE_MAP_ZOOM_STYLES_JSON } from './googleMapStyles';
-import subwayStations from './subwayStations.json';
+import {
+  MapView,
+  type MapCamera,
+  type MapVisibleBounds,
+} from './components/MapView';
+import { CurrentLocationButton } from './components/CurrentLocationButton';
+import { MapMessage } from './components/MapMessage';
 
 import {
   checkLocationPermission,
@@ -93,24 +97,9 @@ type MapScreenProps = {
   /** 장소 상세가 열리면 바텀 네비게이션을 숨기도록 알립니다. */
   onPlaceDetailVisibleChange?: (isVisible: boolean) => void;
   isActive?: boolean;
-  /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
-  onDeleteGuestPlaces?: (placeIds: string[]) => void;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onAuthenticationRequired?: () => void;
 };
-
-type MapCamera = {
-  latitude: number;
-  longitude: number;
-  zoomLevel: number;
-  bottomInset: number;
-};
-
-// 국가철도공단 도시광역철도 역사정보(2026-06-30 기준)를 변환한 역 목록으로, Google 지도에 직접 그립니다.
-const SUBWAY_STATIONS_JSON = JSON.stringify(subwayStations);
-// 카카오 지도처럼 역 동그라미·역 이름·장소 이름(네이티브)이 모두 줌 13부터 나오게 맞춥니다.
-const SUBWAY_STATION_MIN_ZOOM = 13;
-const SUBWAY_STATION_NAME_MIN_ZOOM = 13;
 
 const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
 const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
@@ -120,7 +109,6 @@ export function MapScreen({
   onBackGestureRegionChange,
   onPlaceDetailVisibleChange,
   isActive = true,
-  onDeleteGuestPlaces,
   onNestedBackStateChange,
   onAuthenticationRequired,
 }: MapScreenProps) {
@@ -128,6 +116,7 @@ export function MapScreen({
   const isGuest = useIsGuest();
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
+  // 🤝 위치 권한이 있는지. 지도(내 위치 점) · 첫 위치 요청이 같이 씀
   const [locationGranted, setLocationGranted] = useState(false);
   const didRequestInitialCurrentLocation = useRef(false);
   useEffect(() => {
@@ -158,6 +147,7 @@ export function MapScreen({
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets();
   const [mapHeight, setMapHeight] = useState(0);
   const [searchKeywordStore] = useState(createSearchKeywordStore);
+  // 🤝 검색어가 있는지 · 검색창을 눌렀는지(isSearchFocused). 검색창 · 시트 · 뒤로가기가 같이 씀
   // 검색어 글자는 검색창만 구독하고, 이 화면은 검색어가 있는지만 알고 있습니다.
   const [hasActiveSearch, setHasActiveSearch] = useState(false);
   const setSearchKeyword = useCallback(
@@ -168,17 +158,19 @@ export function MapScreen({
     [searchKeywordStore],
   );
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  // 🤝 검색 결과 장소. 지도 핀 · 시트 목록이 같이 씀
   // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
+  // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  // 🤝 지도(핀: folderScopedPlaces로 폴더 장소만 · 핀 색) · 바텀시트(어느 페이지 A 장소 / B 폴더 목록 / C 열린 폴더를 그릴지)
-  // — 탭과 열린 폴더는 핀을 거르는 필터이면서 시트 페이지를 고르는 값이라, 지도와 시트의 공통 부모인 이 화면에 둔다.
-  //   값을 보고 페이지를 고르는 일은 시트가 한다. (#765 5단계 결정)
+  // 🤝 장소/폴더 탭 · 열린 폴더. 지도 핀 · 시트 페이지가 같이 씀
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
   const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
   const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
+  // 🤝 시트에 보내는 신호. 숫자가 오르면 시트가 펼쳐짐(검색 결과) · 상세에서 목록으로 돌아감
   const [searchResultSignal, setSearchResultSignal] = useState(0);
   const [backToPlaceListSignal, setBackToPlaceListSignal] = useState(0);
+  // 🤝 지도 카메라 위치·줌(아래 이동 요청 id도). 검색 · 폴더 · 카테고리 · 시트 목록이 바꾸고 지도가 따라감
   const [mapCenter, setMapCenter] = useState(
     isGuest
       ? ONBOARDING_MAP_CENTER
@@ -193,7 +185,9 @@ export function MapScreen({
   const [cameraFitRequestId, setCameraFitRequestId] = useState(0);
   // 같은 좌표로 다시 옮길 때도 지도가 움직이도록, 좌표와 별개로 이동 요청을 보낸다.
   const [cameraMoveRequestId, setCameraMoveRequestId] = useState(0);
+  // 🤝 장소 상세가 열려 있는지(시트 값을 따라 저장). 검색창 · 뒤로가기가 씀
   const [isPlaceDetailVisible, setIsPlaceDetailVisible] = useState(false);
+  // 🤝 지도에서 누른 핀의 장소. 시트가 받아 그 장소 상세를 엶
   const [openedMarker, setOpenedMarker] = useState<{
     place: Place | null;
     viewContext: SavedPlaceViewContext | null;
@@ -212,6 +206,7 @@ export function MapScreen({
     },
     [onPlaceDetailVisibleChange],
   );
+  // 🤝 시트를 끝까지 펼쳤는지(시트 값을 따라 저장). 검색창 · 뒤로가기가 씀
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const detailCameraRef = useRef<MapCamera | null>(null);
   // 목록에서 연 상세는 열리기 전 카메라 대신 이 카메라의 하단 여백을 씁니다.
@@ -220,9 +215,10 @@ export function MapScreen({
     camera: MapCamera;
   } | null>(null);
   if (!isPlaceDetailVisible) detailCameraRef.current = null;
+  // 🤝 시트에 보내는 신호. 숫자가 오르면 시트가 중간으로 내려감 · 지도를 끌면 접힘
   const [collapseSignal, setCollapseSignal] = useState(0);
   const [mapPanCollapseSignal, setMapPanCollapseSignal] = useState(0);
-  const sheetTranslateY = useRef(new Animated.Value(0)).current;
+  // 🤝 내 위치로 가 달라는 요청. 내 위치 버튼이 올리면 지도가 이동
   const [currentLocationRequestId, setCurrentLocationRequestId] = useState(0);
 
   useEffect(() => {
@@ -237,10 +233,13 @@ export function MapScreen({
     didRequestInitialCurrentLocation.current = true;
     setCurrentLocationRequestId(requestId => requestId + 1);
   }, [isGuest, locationGranted]);
+  // 🤝 지도 위 안내 문구. 지도 오류 · 내 위치 · 장소 불러오기가 쓰고 안내가 보여 줌
   const [mapMessage, setMapMessage] = useState<string | null>(null);
+  // 🤝 저장한 장소 목록(불러오는 중 · 실패 포함). 지도 핀 · 시트 목록이 같이 씀
   const [savedPlaces, setSavedPlaces] = useState<Place[]>([]);
   const [isSavedPlacesLoading, setIsSavedPlacesLoading] = useState(true);
   const [savedPlacesLoadFailed, setSavedPlacesLoadFailed] = useState(false);
+  // 🤝 저장 장소를 다시 읽으라는 신호. 공유가 끝나거나 시트에서 북마크를 바꾸면 오름
   const [savedPlacesRefreshSignal, setSavedPlacesRefreshSignal] = useState(0);
   const completedReelIdsRef = useRef<Set<string> | null>(null);
 
@@ -283,12 +282,10 @@ export function MapScreen({
     BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset);
 
   const screenReaderEnabled = useScreenReaderEnabled();
-  const [visibleBounds, setVisibleBounds] = useState<{
-    southLatitude: number;
-    northLatitude: number;
-    westLongitude: number;
-    eastLongitude: number;
-  } | null>(null);
+  // 🤝 지도에 지금 보이는 범위. 지도가 알려 주고 시트 목록이 그 안의 장소만 보여 줌
+  const [visibleBounds, setVisibleBounds] = useState<MapVisibleBounds | null>(
+    null,
+  );
   useEffect(() => {
     if (isGuest) {
       setSavedPlaces([]);
@@ -367,97 +364,70 @@ export function MapScreen({
   );
   const isFolderListVisible =
     !isGuest && sheetView === 'folders' && !openedFolder;
-  const folderScopedPlaces = useMemo(() => {
-    if (openedFolder) {
-      return allPlacesWithCoordinates.filter(place =>
-        place.folderIds.includes(openedFolder.id),
-      );
-    }
-    // 폴더 목록에서는 어느 폴더에든 담긴 장소만 지도에 보여줍니다.
-    if (isFolderListVisible) {
-      return allPlacesWithCoordinates.filter(
-        place => place.folderIds.length > 0,
-      );
-    }
-    return allPlacesWithCoordinates;
-  }, [allPlacesWithCoordinates, isFolderListVisible, openedFolder]);
-  // 장소 탭에서는 모든 핀이 기본 색입니다. 폴더 목록에서는 장소를 가장 최근에 담은
-  // 폴더(folderIds의 마지막)의 색, 폴더를 열어 둔 동안에는 그 폴더의 색으로 핀을 그립니다.
-  const pinColorByPlaceId = useMemo(() => {
-    const colors = new Map<string, string>();
-    if (!openedFolder && !isFolderListVisible) return colors;
-
-    const folderColorById = new Map(
-      folders.map(folder => [folder.id, folder.color]),
-    );
-    for (const place of allPlacesWithCoordinates) {
-      const folderId = openedFolder
-        ? place.folderIds.includes(openedFolder.id)
-          ? openedFolder.id
-          : undefined
-        : place.folderIds[place.folderIds.length - 1];
-      const color = folderId && folderColorById.get(folderId);
-      if (color) colors.set(place.id, color);
-    }
-    return colors;
-  }, [allPlacesWithCoordinates, folders, isFolderListVisible, openedFolder]);
-  const activeCategory = selectedCategory;
+  const folderScopedPlaces = useMemo(
+    () =>
+      getFolderScopedPlaces(
+        allPlacesWithCoordinates,
+        openedFolder,
+        isFolderListVisible,
+      ),
+    [allPlacesWithCoordinates, isFolderListVisible, openedFolder],
+  );
+  const pinColorByPlaceId = useMemo(
+    () =>
+      getPinColorByPlaceId(
+        allPlacesWithCoordinates,
+        folders,
+        openedFolder,
+        isFolderListVisible,
+      ),
+    [allPlacesWithCoordinates, folders, isFolderListVisible, openedFolder],
+  );
   const placesWithCoordinates = useMemo(
-    () => filterPlacesByCategory(folderScopedPlaces, activeCategory),
-    [folderScopedPlaces, activeCategory],
+    () => filterPlacesByCategory(folderScopedPlaces, selectedCategory),
+    [folderScopedPlaces, selectedCategory],
   );
   const searchedPlaces = useMemo(
     () =>
-      searchMatches && filterPlacesByCategory(searchMatches, activeCategory),
-    [searchMatches, activeCategory],
+      searchMatches && filterPlacesByCategory(searchMatches, selectedCategory),
+    [searchMatches, selectedCategory],
   );
   // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 SavedPlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
-  const resultEmptyState = getPlaceResultEmptyState({
+  const placeListEmptyState = getPlaceResultEmptyState({
     isFolderOpen: openedFolder !== null,
     isSearching: hasActiveSearch,
     isAreaKnown: visibleBounds !== null,
     isLoading: isSavedPlacesLoading,
     loadFailed: savedPlacesLoadFailed,
-    category: activeCategory === ALL_CATEGORY ? null : activeCategory,
+    category: selectedCategory === ALL_CATEGORY ? null : selectedCategory,
     searchMatchCount: searchMatches?.length ?? null,
     searchedPlaceCount: searchedPlaces?.length ?? null,
     savedPlaceCount: savedPlaces.length,
     categoryPlaceCount: placesWithCoordinates.length,
   });
-  const resultPlaces = useMemo(() => {
-    const candidatePlaces = searchedPlaces ?? placesWithCoordinates;
-    // 폴더 안에서는 지도 범위와 상관없이 폴더의 모든 장소를 보여줍니다.
-    // 스크린 리더 사용자는 지도를 움직일 수 없으므로 지도 범위로 거르지 않고 모든 장소를 보여줍니다.
-    if (openedFolder || screenReaderEnabled) return candidatePlaces;
-    if (!visibleBounds) return [];
-
-    return candidatePlaces.filter(
-      place =>
-        place.latitude !== undefined &&
-        place.longitude !== undefined &&
-        place.latitude >= visibleBounds.southLatitude &&
-        place.latitude <= visibleBounds.northLatitude &&
-        place.longitude >= visibleBounds.westLongitude &&
-        place.longitude <= visibleBounds.eastLongitude,
-    );
-  }, [
-    openedFolder,
-    placesWithCoordinates,
-    screenReaderEnabled,
-    searchedPlaces,
-    visibleBounds,
-  ]);
+  const placeList = useMemo(
+    () =>
+      getPlaceList(searchedPlaces ?? placesWithCoordinates, {
+        isFolderOpen: openedFolder !== null,
+        screenReaderEnabled,
+        visibleBounds,
+      }),
+    [
+      openedFolder,
+      placesWithCoordinates,
+      screenReaderEnabled,
+      searchedPlaces,
+      visibleBounds,
+    ],
+  );
   const markerPlaces = searchedPlaces ?? placesWithCoordinates;
   const cameraFitPointsJson = useMemo(
     () =>
-      JSON.stringify(
-        (searchedPlaces ?? (openedFolder ? placesWithCoordinates : [])).map(
-          ({ latitude, longitude }) => ({
-            latitude,
-            longitude,
-          }),
-        ),
-      ),
+      getCameraFitPointsJson({
+        searchedPlaces,
+        places: placesWithCoordinates,
+        isFolderOpen: openedFolder !== null,
+      }),
     [openedFolder, placesWithCoordinates, searchedPlaces],
   );
 
@@ -488,7 +458,7 @@ export function MapScreen({
         ) {
           return;
         }
-        const visiblePlaces = filterPlacesByCategory(places, activeCategory);
+        const visiblePlaces = filterPlacesByCategory(places, selectedCategory);
         trackUi(posthog, UI_EVENTS.mapSearchSubmitted, {
           result_count: visiblePlaces.length,
           has_result: visiblePlaces.length > 0,
@@ -690,248 +660,132 @@ export function MapScreen({
         ...(markerCamera ?? lastMapCameraRef.current),
       };
     }
-    const pageCamera = { ...mapCenter, zoomLevel: mapZoomLevel };
     const cameraBottomInset =
       page.isDetail && detailCameraRef.current
         ? detailCameraRef.current.bottomInset
         : page.isExpanded
         ? 0
         : page.sheetVisibleHeight;
-    const isCurrentPage = isActive;
-    const savedPlacesJson = JSON.stringify(
-      (page.clearsSearch ? placesWithCoordinates : markerPlaces).map(
-        ({ id, name, latitude, longitude, category, categoryCode }) => ({
-          id,
-          name,
-          selected: id === page.place?.id,
-          latitude,
-          longitude,
-          color: pinColorByPlaceId.get(id),
-          // 핀 안에 넣을 카테고리 아이콘을 네이티브가 범주 코드로 고릅니다.
-          category: resolvePlaceCategoryCode({ category, categoryCode }),
-        }),
-      ),
-    );
     return (
-      <View
-        // 지도 위 마커와 이동은 스크린 리더로 쓸 수 없어 숨기고, 같은 장소를 아래 목록으로 찾게 합니다.
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.mapViewport, { bottom: bottomNavigationOffset }]}
-      >
-        {mapHeight > 0 ? (
-          <GoogleMapNativeComponent
-            style={styles.map}
-            latitude={pageCamera.latitude}
-            longitude={pageCamera.longitude}
-            zoomLevel={pageCamera.zoomLevel}
-            cameraMoveRequestId={cameraMoveRequestId}
-            cameraFitPointsJson={cameraFitPointsJson}
-            cameraFitRequestId={cameraFitRequestId}
-            cameraBottomInset={cameraBottomInset}
-            // Google 로고는 시트를 내린 높이 위에 고정해, 시트를 움직여도 지도가 다시 맞춰지지 않게 합니다.
-            logoBottomInset={COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT}
-            savedPlacesJson={savedPlacesJson}
-            zoomMapStylesJson={GOOGLE_MAP_ZOOM_STYLES_JSON}
-            subwayStationsJson={SUBWAY_STATIONS_JSON}
-            subwayStationMinZoom={SUBWAY_STATION_MIN_ZOOM}
-            subwayStationNameMinZoom={SUBWAY_STATION_NAME_MIN_ZOOM}
-            showsCurrentLocation={locationGranted}
-            currentLocationRequestId={currentLocationRequestId}
-            onMapReady={event => {
-              console.log('지도 준비:', event.nativeEvent.ready);
-            }}
-            onMapError={event => {
-              if (!isCurrentPage) return;
-              setMapMessage(event.nativeEvent.message);
-            }}
-            onMarkerPressed={event => {
-              const place = markerPlaces.find(
-                candidate => candidate.id === event.nativeEvent.id,
-              );
-              if (!place) return;
+      <MapView
+        bottom={bottomNavigationOffset}
+        latitude={mapCenter.latitude}
+        longitude={mapCenter.longitude}
+        zoomLevel={mapZoomLevel}
+        cameraMoveRequestId={cameraMoveRequestId}
+        cameraFitPointsJson={cameraFitPointsJson}
+        cameraFitRequestId={cameraFitRequestId}
+        cameraBottomInset={cameraBottomInset}
+        places={page.clearsSearch ? placesWithCoordinates : markerPlaces}
+        selectedPlaceId={page.place?.id}
+        pinColorByPlaceId={pinColorByPlaceId}
+        showsCurrentLocation={locationGranted}
+        currentLocationRequestId={currentLocationRequestId}
+        onMapError={message => {
+          if (!isActive) return;
+          setMapMessage(message);
+        }}
+        onPressMarker={(placeId, camera) => {
+          const place = markerPlaces.find(
+            candidate => candidate.id === placeId,
+          );
+          if (!place) return;
 
-              const viewContext = place.savedPlaceId
-                ? {
-                    placeId: place.id,
-                    savedPlaceId: place.savedPlaceId,
-                    placeViewId: uuidv4(),
-                    source: 'map_marker' as const,
-                  }
-                : null;
-              if (viewContext) {
-                captureSavedPlaceSelected(posthog, viewContext);
+          const viewContext = place.savedPlaceId
+            ? {
+                placeId: place.id,
+                savedPlaceId: place.savedPlaceId,
+                placeViewId: uuidv4(),
+                source: 'map_marker' as const,
               }
+            : null;
+          if (viewContext) {
+            captureSavedPlaceSelected(posthog, viewContext);
+          }
 
-              listPlaceCameraRef.current = null;
-              const camera: MapCamera = {
-                latitude: event.nativeEvent.latitude,
-                longitude: event.nativeEvent.longitude,
-                zoomLevel: event.nativeEvent.zoomLevel,
-                bottomInset: event.nativeEvent.cameraBottomInset,
-              };
-              setOpenedMarker(current => ({
-                place,
-                viewContext,
-                camera,
-                signal: current.signal + 1,
-              }));
-            }}
-            onMapPanStarted={() => {
-              if (!isCurrentPage) return;
-              // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
-              Keyboard.dismiss();
-              setMapPanCollapseSignal(signal => signal + 1);
-            }}
-            onCameraChanged={event => {
-              if (!isCurrentPage) return;
-              const {
-                latitude,
-                longitude,
-                zoomLevel,
-                southLatitude,
-                northLatitude,
-                westLongitude,
-                eastLongitude,
-              } = event.nativeEvent;
-
-              // Native sends an inverted range while a camera gesture is
-              // active. Clear the old area immediately; the final, valid
-              // range arrives once the gesture stops.
-              if (
-                southLatitude > northLatitude ||
-                westLongitude > eastLongitude
-              ) {
-                setVisibleBounds(null);
-                return;
-              }
-              lastMapCameraRef.current = {
-                latitude,
-                longitude,
-                zoomLevel,
-                bottomInset: cameraBottomInset,
-              };
-              setVisibleBounds({
-                southLatitude,
-                northLatitude,
-                westLongitude,
-                eastLongitude,
-              });
-            }}
-          />
-        ) : null}
-      </View>
+          listPlaceCameraRef.current = null;
+          setOpenedMarker(current => ({
+            place,
+            viewContext,
+            camera,
+            signal: current.signal + 1,
+          }));
+        }}
+        onPanStart={() => {
+          if (!isActive) return;
+          // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
+          Keyboard.dismiss();
+          setMapPanCollapseSignal(signal => signal + 1);
+        }}
+        onCameraChange={(camera, bounds) => {
+          if (!isActive) return;
+          // 제스처 중에는 범위를 모르므로 이전 범위를 바로 지웁니다.
+          if (!bounds) {
+            setVisibleBounds(null);
+            return;
+          }
+          lastMapCameraRef.current = {
+            ...camera,
+            bottomInset: cameraBottomInset,
+          };
+          setVisibleBounds(bounds);
+        }}
+      />
     );
   };
 
   const renderMapPage = (sheet: React.ReactNode, page: MapPageState) => {
-    // 목록·상세 시트는 카테고리 칩 아래에서 멈추므로, 현재 위치 버튼도 그 위치에서
-    // 사라지도록 페이드 시작점을 맞춥니다.
-    const locationFadeStart =
-      topInset +
-      SEARCH_BAR_TOP_GAP +
-      SEARCH_BAR_HEIGHT +
-      CATEGORY_CHIPS_TOP_GAP +
-      CATEGORY_CHIPS_HEIGHT +
-      LIST_TOP_GAP;
-    const locationButtonOpacity =
-      typeof page.translateY === 'number'
-        ? Math.min(
-            1,
-            Math.max(
-              0,
-              (page.translateY - locationFadeStart) / COLLAPSED_SHEET_HEIGHT,
-            ),
-          )
-        : page.translateY.interpolate({
-            inputRange: [
-              locationFadeStart,
-              locationFadeStart + COLLAPSED_SHEET_HEIGHT,
-            ],
-            outputRange: [0, 1],
-            extrapolate: 'clamp',
-          });
     return (
       <View style={styles.mapStage} pointerEvents="box-none">
         {sheet}
-        {mapHeight > 0 ? (
-          <Animated.View
-            pointerEvents={page.isExpanded ? 'none' : 'auto'}
-            style={[
-              styles.currentLocationButtonContainer,
-              {
-                bottom: page.sheetBottomOffset + page.sheetHeight + 16,
-                opacity: locationButtonOpacity,
-                transform: [{ translateY: page.translateY }],
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="내 위치로 이동"
-              hitSlop={8}
-              onPress={handleCurrentLocation}
-              style={({ pressed }) => [
-                styles.currentLocationButton,
-                pressed && styles.currentLocationButtonPressed,
-              ]}
-            >
-              <View style={styles.currentLocationIcon}>
-                <View style={styles.currentLocationVerticalLine} />
-                <View style={styles.currentLocationHorizontalLine} />
-                <View style={styles.currentLocationRing}>
-                  <View style={styles.currentLocationDot} />
-                </View>
-              </View>
-            </Pressable>
-          </Animated.View>
-        ) : null}
+        <CurrentLocationButton
+          translateY={page.translateY}
+          bottom={page.sheetBottomOffset + page.sheetHeight + 16}
+          topInset={topInset}
+          disabled={page.isExpanded}
+          onPress={handleCurrentLocation}
+        />
         <View pointerEvents="box-none" style={styles.searchOverlay}>
-          <View>
-            <MapSearchBar
-              keywordStore={searchKeywordStore}
-              clearsSearch={page.clearsSearch}
-              onChangeText={handleSearchKeywordChange}
-              onFocus={() => setIsSearchFocused(true)}
-              onBlur={() => setIsSearchFocused(false)}
-              onSubmit={handleSearch}
-              topInset={topInset}
-              onPressBack={
-                (!page.clearsSearch && hasActiveSearch) ||
-                (!page.isBackPreview && isSearchFocused) ||
-                page.isExpanded ||
-                page.isDetail ||
-                openedFolderId !== null
-                  ? handleSearchBack
-                  : undefined
-              }
-            />
-            <CategoryFilterChips
-              categories={PLACE_CATEGORIES}
-              selectedCategory={activeCategory}
-              onSelectCategory={handleSelectCategory}
-              style={{
-                marginTop:
-                  topInset +
-                  SEARCH_BAR_TOP_GAP +
-                  SEARCH_BAR_HEIGHT +
-                  CATEGORY_CHIPS_TOP_GAP,
-              }}
-            />
-          </View>
+          <MapSearchBar
+            keywordStore={searchKeywordStore}
+            clearsSearch={page.clearsSearch}
+            onChangeText={handleSearchKeywordChange}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
+            onSubmit={handleSearch}
+            topInset={topInset}
+            onPressBack={
+              (!page.clearsSearch && hasActiveSearch) ||
+              (!page.isBackPreview && isSearchFocused) ||
+              page.isExpanded ||
+              page.isDetail ||
+              openedFolderId !== null
+                ? handleSearchBack
+                : undefined
+            }
+          />
+          <CategoryFilterChips
+            categories={PLACE_CATEGORIES}
+            selectedCategory={selectedCategory}
+            onSelectCategory={handleSelectCategory}
+            style={{
+              marginTop:
+                topInset +
+                SEARCH_BAR_TOP_GAP +
+                SEARCH_BAR_HEIGHT +
+                CATEGORY_CHIPS_TOP_GAP,
+            }}
+          />
         </View>
         {mapMessage ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="안내 닫기"
-            onPress={() => {
+          <MapMessage
+            message={mapMessage}
+            top={topInset + 72}
+            onClose={() => {
               analytics.button('close_message');
               setMapMessage(null);
             }}
-            style={[styles.mapMessage, { top: topInset + 72 }]}
-          >
-            <Text style={styles.mapMessageText}>{mapMessage}</Text>
-          </Pressable>
+          />
         ) : null}
       </View>
     );
@@ -953,22 +807,16 @@ export function MapScreen({
           }
           pageBackStateKey={`${hasActiveSearch}:${isSearchFocused}:${openedFolderId}`}
           onPageBack={handleSearchBack}
-          backPlaces={placesWithCoordinates.filter(
-            place =>
-              screenReaderEnabled ||
-              !visibleBounds ||
-              (place.latitude! >= visibleBounds.southLatitude &&
-                place.latitude! <= visibleBounds.northLatitude &&
-                place.longitude! >= visibleBounds.westLongitude &&
-                place.longitude! <= visibleBounds.eastLongitude),
-          )}
+          backPlaces={getBackPlaceList(placesWithCoordinates, {
+            screenReaderEnabled,
+            visibleBounds,
+          })}
           renderMap={renderMap}
           renderPage={renderMapPage}
-          translateY={sheetTranslateY}
           topInset={topInset}
           bottomTabOffset={bottomNavigationOffset}
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
-          places={resultPlaces}
+          places={placeList}
           // 시트가 탭·열린 폴더를 보고 장소 목록·폴더 목록·열린 폴더 페이지를 고른다. 비회원은 토글 없이 장소 목록만.
           sheetView={isGuest ? undefined : sheetView}
           onChangeSheetView={handleChangeSheetView}
@@ -987,7 +835,7 @@ export function MapScreen({
             if (openedFolderId === folderId) handleCloseFolder();
           }}
           onOpenFolder={handleOpenFolder}
-          emptyState={resultEmptyState}
+          emptyState={placeListEmptyState}
           expandSignal={searchResultSignal}
           openPlace={openedMarker.place}
           openPlaceContext={openedMarker.viewContext}
@@ -1003,7 +851,6 @@ export function MapScreen({
           onSavedPlacesChanged={() =>
             setSavedPlacesRefreshSignal(signal => signal + 1)
           }
-          onDeleteGuestPlaces={onDeleteGuestPlaces}
           onExpandedChange={expanded => {
             setIsSheetExpanded(expanded);
             if (isGuest && expanded) {
@@ -1021,16 +868,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fafafa',
   },
-  inactiveContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
   mapStage: {
-    flex: 1,
-  },
-  map: {
     flex: 1,
   },
   searchOverlay: {
@@ -1041,88 +879,5 @@ const styles = StyleSheet.create({
     left: 0,
     zIndex: 20,
     elevation: 20,
-  },
-  mapViewport: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  currentLocationButtonContainer: {
-    position: 'absolute',
-    right: 18,
-    width: 44,
-    height: 44,
-    zIndex: 10,
-    elevation: 10,
-  },
-  currentLocationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    shadowColor: '#000000',
-    shadowOpacity: 0.14,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
-    elevation: 10,
-  },
-  currentLocationButtonPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.96 }],
-  },
-  currentLocationIcon: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  currentLocationVerticalLine: {
-    position: 'absolute',
-    width: 2,
-    height: 24,
-    borderRadius: 1,
-    backgroundColor: '#202124',
-  },
-  currentLocationHorizontalLine: {
-    position: 'absolute',
-    width: 24,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: '#202124',
-  },
-  currentLocationRing: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#202124',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-  },
-  currentLocationDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#202124',
-  },
-  mapMessage: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: 'rgba(32, 33, 36, 0.9)',
-  },
-  mapMessageText: {
-    color: '#ffffff',
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
   },
 });
