@@ -122,8 +122,6 @@ type MapSheetStackSectionProps = {
   /** 북마크가 바뀐 장소 상세를 벗어날 때 호출합니다. */
   onSavedPlacesChanged?: () => void;
   guestReelsByPlace?: Record<string, PlaceReel[]>;
-  /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
-  onDeleteGuestPlaces?: (placeIds: string[]) => void;
 };
 
 export const COLLAPSED_SHEET_HEIGHT = 84;
@@ -210,10 +208,9 @@ export function MapSheetStackSection({
   onGuestExpandInteraction,
   onSavedPlacesChanged,
   guestReelsByPlace,
-  onDeleteGuestPlaces,
 }: MapSheetStackSectionProps) {
-  const canOpenDetailMore =
-    guestReelsByPlace === undefined || onDeleteGuestPlaces !== undefined;
+  // 비회원(시드 게시물을 받음)은 장소를 지울 수 없어 지우기 버튼을 두지 않습니다.
+  const canOpenDetailMore = guestReelsByPlace === undefined;
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
@@ -1044,17 +1041,11 @@ export function MapSheetStackSection({
               onPressDelete={
                 canOpenDetailMore
                   ? () => {
-                      // 비회원 시드 장소는 저장 상태가 없어 지우고 바로 돌아갑니다.
-                      if (onDeleteGuestPlaces) {
-                        onDeleteGuestPlaces([selectedPlace.id]);
-                        backToPlaceList();
-                        return;
-                      }
                       bookmark.toggle().catch(() => undefined);
                     }
                   : undefined
               }
-              isBookmarked={onDeleteGuestPlaces ? true : bookmark.isBookmarked}
+              isBookmarked={bookmark.isBookmarked}
               isInFolder={getPlaceFolderIds(selectedPlace).length > 0}
               isDeleting={bookmark.isPending}
               headerTopInset={0}
