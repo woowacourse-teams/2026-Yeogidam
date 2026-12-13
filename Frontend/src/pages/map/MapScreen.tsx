@@ -48,7 +48,6 @@ import {
   getBottomNavigationBarOffset,
 } from '../../components/BottomNavigationBar';
 import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
-import { resolvePlaceCategoryCode } from '../../entities/place/category';
 import type { Place } from '../../entities/place/types';
 import type { PlaceReel } from '../../entities/info/types';
 import { ONBOARDING_MAP_CENTER } from '../../entities/onboarding/data';
@@ -61,15 +60,12 @@ import {
 import { MapSearchBar } from './components/MapSearchBar';
 import { createSearchKeywordStore } from './searchKeywordStore';
 import {
-  COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT,
   COLLAPSED_SHEET_HEIGHT,
   LIST_TOP_GAP,
   MapSheetStackSection,
   type MapPageState,
 } from './components/MapSheetStackSection';
-import GoogleMapNativeComponent from '../../../spec/GoogleMapNativeComponent';
-import { GOOGLE_MAP_ZOOM_STYLES_JSON } from './googleMapStyles';
-import subwayStations from './subwayStations.json';
+import { MapView, type MapCamera } from './components/MapView';
 
 import {
   checkLocationPermission,
@@ -98,19 +94,6 @@ type MapScreenProps = {
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onAuthenticationRequired?: () => void;
 };
-
-type MapCamera = {
-  latitude: number;
-  longitude: number;
-  zoomLevel: number;
-  bottomInset: number;
-};
-
-// 국가철도공단 도시광역철도 역사정보(2026-06-30 기준)를 변환한 역 목록으로, Google 지도에 직접 그립니다.
-const SUBWAY_STATIONS_JSON = JSON.stringify(subwayStations);
-// 카카오 지도처럼 역 동그라미·역 이름·장소 이름(네이티브)이 모두 줌 13부터 나오게 맞춥니다.
-const SUBWAY_STATION_MIN_ZOOM = 13;
-const SUBWAY_STATION_NAME_MIN_ZOOM = 13;
 
 const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
 const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
@@ -690,7 +673,6 @@ export function MapScreen({
         ...(markerCamera ?? lastMapCameraRef.current),
       };
     }
-    const pageCamera = { ...mapCenter, zoomLevel: mapZoomLevel };
     const cameraBottomInset =
       page.isDetail && detailCameraRef.current
         ? detailCameraRef.current.bottomInset
@@ -698,129 +680,71 @@ export function MapScreen({
         ? 0
         : page.sheetVisibleHeight;
     const isCurrentPage = isActive;
-    const savedPlacesJson = JSON.stringify(
-      (page.clearsSearch ? placesWithCoordinates : markerPlaces).map(
-        ({ id, name, latitude, longitude, category, categoryCode }) => ({
-          id,
-          name,
-          selected: id === page.place?.id,
-          latitude,
-          longitude,
-          color: pinColorByPlaceId.get(id),
-          // 핀 안에 넣을 카테고리 아이콘을 네이티브가 범주 코드로 고릅니다.
-          category: resolvePlaceCategoryCode({ category, categoryCode }),
-        }),
-      ),
-    );
     return (
-      <View
-        // 지도 위 마커와 이동은 스크린 리더로 쓸 수 없어 숨기고, 같은 장소를 아래 목록으로 찾게 합니다.
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.mapViewport, { bottom: bottomNavigationOffset }]}
-      >
-        {mapHeight > 0 ? (
-          <GoogleMapNativeComponent
-            style={styles.map}
-            latitude={pageCamera.latitude}
-            longitude={pageCamera.longitude}
-            zoomLevel={pageCamera.zoomLevel}
-            cameraMoveRequestId={cameraMoveRequestId}
-            cameraFitPointsJson={cameraFitPointsJson}
-            cameraFitRequestId={cameraFitRequestId}
-            cameraBottomInset={cameraBottomInset}
-            // Google 로고는 시트를 내린 높이 위에 고정해, 시트를 움직여도 지도가 다시 맞춰지지 않게 합니다.
-            logoBottomInset={COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT}
-            savedPlacesJson={savedPlacesJson}
-            zoomMapStylesJson={GOOGLE_MAP_ZOOM_STYLES_JSON}
-            subwayStationsJson={SUBWAY_STATIONS_JSON}
-            subwayStationMinZoom={SUBWAY_STATION_MIN_ZOOM}
-            subwayStationNameMinZoom={SUBWAY_STATION_NAME_MIN_ZOOM}
-            showsCurrentLocation={locationGranted}
-            currentLocationRequestId={currentLocationRequestId}
-            onMapReady={event => {
-              console.log('지도 준비:', event.nativeEvent.ready);
-            }}
-            onMapError={event => {
-              if (!isCurrentPage) return;
-              setMapMessage(event.nativeEvent.message);
-            }}
-            onMarkerPressed={event => {
-              const place = markerPlaces.find(
-                candidate => candidate.id === event.nativeEvent.id,
-              );
-              if (!place) return;
+      <MapView
+        bottom={bottomNavigationOffset}
+        latitude={mapCenter.latitude}
+        longitude={mapCenter.longitude}
+        zoomLevel={mapZoomLevel}
+        cameraMoveRequestId={cameraMoveRequestId}
+        cameraFitPointsJson={cameraFitPointsJson}
+        cameraFitRequestId={cameraFitRequestId}
+        cameraBottomInset={cameraBottomInset}
+        places={page.clearsSearch ? placesWithCoordinates : markerPlaces}
+        selectedPlaceId={page.place?.id}
+        pinColorByPlaceId={pinColorByPlaceId}
+        showsCurrentLocation={locationGranted}
+        currentLocationRequestId={currentLocationRequestId}
+        onMapError={message => {
+          if (!isCurrentPage) return;
+          setMapMessage(message);
+        }}
+        onPressMarker={(placeId, camera) => {
+          const place = markerPlaces.find(
+            candidate => candidate.id === placeId,
+          );
+          if (!place) return;
 
-              const viewContext = place.savedPlaceId
-                ? {
-                    placeId: place.id,
-                    savedPlaceId: place.savedPlaceId,
-                    placeViewId: uuidv4(),
-                    source: 'map_marker' as const,
-                  }
-                : null;
-              if (viewContext) {
-                captureSavedPlaceSelected(posthog, viewContext);
+          const viewContext = place.savedPlaceId
+            ? {
+                placeId: place.id,
+                savedPlaceId: place.savedPlaceId,
+                placeViewId: uuidv4(),
+                source: 'map_marker' as const,
               }
+            : null;
+          if (viewContext) {
+            captureSavedPlaceSelected(posthog, viewContext);
+          }
 
-              listPlaceCameraRef.current = null;
-              const camera: MapCamera = {
-                latitude: event.nativeEvent.latitude,
-                longitude: event.nativeEvent.longitude,
-                zoomLevel: event.nativeEvent.zoomLevel,
-                bottomInset: event.nativeEvent.cameraBottomInset,
-              };
-              setOpenedMarker(current => ({
-                place,
-                viewContext,
-                camera,
-                signal: current.signal + 1,
-              }));
-            }}
-            onMapPanStarted={() => {
-              if (!isCurrentPage) return;
-              // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
-              Keyboard.dismiss();
-              setMapPanCollapseSignal(signal => signal + 1);
-            }}
-            onCameraChanged={event => {
-              if (!isCurrentPage) return;
-              const {
-                latitude,
-                longitude,
-                zoomLevel,
-                southLatitude,
-                northLatitude,
-                westLongitude,
-                eastLongitude,
-              } = event.nativeEvent;
-
-              // Native sends an inverted range while a camera gesture is
-              // active. Clear the old area immediately; the final, valid
-              // range arrives once the gesture stops.
-              if (
-                southLatitude > northLatitude ||
-                westLongitude > eastLongitude
-              ) {
-                setVisibleBounds(null);
-                return;
-              }
-              lastMapCameraRef.current = {
-                latitude,
-                longitude,
-                zoomLevel,
-                bottomInset: cameraBottomInset,
-              };
-              setVisibleBounds({
-                southLatitude,
-                northLatitude,
-                westLongitude,
-                eastLongitude,
-              });
-            }}
-          />
-        ) : null}
-      </View>
+          listPlaceCameraRef.current = null;
+          setOpenedMarker(current => ({
+            place,
+            viewContext,
+            camera,
+            signal: current.signal + 1,
+          }));
+        }}
+        onPanStart={() => {
+          if (!isCurrentPage) return;
+          // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
+          Keyboard.dismiss();
+          setMapPanCollapseSignal(signal => signal + 1);
+        }}
+        onCameraChange={(camera, bounds) => {
+          if (!isCurrentPage) return;
+          // 제스처 중에는 범위를 모르므로 이전 범위를 바로 지웁니다.
+          if (!bounds) {
+            setVisibleBounds(null);
+            return;
+          }
+          lastMapCameraRef.current = {
+            ...camera,
+            bottomInset: cameraBottomInset,
+          };
+          setVisibleBounds(bounds);
+        }}
+      />
     );
   };
 
@@ -1030,9 +954,6 @@ const styles = StyleSheet.create({
   mapStage: {
     flex: 1,
   },
-  map: {
-    flex: 1,
-  },
   searchOverlay: {
     position: 'absolute',
     top: 0,
@@ -1041,13 +962,6 @@ const styles = StyleSheet.create({
     left: 0,
     zIndex: 20,
     elevation: 20,
-  },
-  mapViewport: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
   currentLocationButtonContainer: {
     position: 'absolute',
