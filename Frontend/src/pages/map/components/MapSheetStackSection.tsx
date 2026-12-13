@@ -102,7 +102,6 @@ type MapSheetStackSectionProps = {
   openedFolder?: FolderListItem | null;
   onOpenedFolderDeleted?: (folderId: string) => void;
   onOpenFolder?: (folderId: string) => void;
-  translateY?: Animated.Value;
   topInset?: number;
   bottomTabOffset?: number;
   /** 장소 상세에는 바텀 네비게이션이 없어 하단 안전 영역만큼만 띄웁니다. */
@@ -194,7 +193,6 @@ export function MapSheetStackSection({
   openedFolder = null,
   onOpenedFolderDeleted,
   onOpenFolder,
-  translateY: sharedTranslateY,
   topInset = 0,
   bottomTabOffset = 0,
   detailBottomOffset = 0,
@@ -262,17 +260,11 @@ export function MapSheetStackSection({
     () => [topOffset, middleOffset, collapsedOffset],
     [collapsedOffset, middleOffset, topOffset],
   );
-  const internalTranslateY = useRef(new Animated.Value(middleOffset)).current;
   // Retained scenes must never share a vertical animation node. Opening a
   // marker expands the detail, while the list underneath stays at its entry snap.
-  const listTranslateY = sharedTranslateY ?? internalTranslateY;
+  const listTranslateY = useRef(new Animated.Value(middleOffset)).current;
   const detailTranslateY = useRef(new Animated.Value(middleOffset)).current;
   const translateY = selectedPlace ? detailTranslateY : listTranslateY;
-  const didInitializeSharedTranslateY = useRef(false);
-  if (sharedTranslateY && !didInitializeSharedTranslateY.current) {
-    sharedTranslateY.setValue(middleOffset);
-    didInitializeSharedTranslateY.current = true;
-  }
   const currentOffset = useRef(middleOffset);
   const dragStartOffset = useRef(middleOffset);
   const collapsedBodyTouchStart = useRef<{ x: number; y: number } | null>(null);

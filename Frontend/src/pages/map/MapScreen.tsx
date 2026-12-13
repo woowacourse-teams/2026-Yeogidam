@@ -7,7 +7,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  Animated,
   BackHandler,
   Keyboard,
   Platform,
@@ -61,7 +60,11 @@ import {
   MapSheetStackSection,
   type MapPageState,
 } from './components/MapSheetStackSection';
-import { MapView, type MapCamera } from './components/MapView';
+import {
+  MapView,
+  type MapCamera,
+  type MapVisibleBounds,
+} from './components/MapView';
 import { CurrentLocationButton } from './components/CurrentLocationButton';
 import { MapMessage } from './components/MapMessage';
 
@@ -87,8 +90,6 @@ type MapScreenProps = {
   /** 장소 상세가 열리면 바텀 네비게이션을 숨기도록 알립니다. */
   onPlaceDetailVisibleChange?: (isVisible: boolean) => void;
   isActive?: boolean;
-  /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
-  onDeleteGuestPlaces?: (placeIds: string[]) => void;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onAuthenticationRequired?: () => void;
 };
@@ -96,12 +97,23 @@ type MapScreenProps = {
 const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
 const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
 
+// 장소가 지도에 보이는 범위 안에 있는지입니다. 좌표가 없으면 범위 밖으로 봅니다.
+function isInVisibleBounds(place: Place, bounds: MapVisibleBounds) {
+  return (
+    place.latitude !== undefined &&
+    place.longitude !== undefined &&
+    place.latitude >= bounds.southLatitude &&
+    place.latitude <= bounds.northLatitude &&
+    place.longitude >= bounds.westLongitude &&
+    place.longitude <= bounds.eastLongitude
+  );
+}
+
 export function MapScreen({
   onOpenReel,
   onBackGestureRegionChange,
   onPlaceDetailVisibleChange,
   isActive = true,
-  onDeleteGuestPlaces,
   onNestedBackStateChange,
   onAuthenticationRequired,
 }: MapScreenProps) {
@@ -203,7 +215,6 @@ export function MapScreen({
   if (!isPlaceDetailVisible) detailCameraRef.current = null;
   const [collapseSignal, setCollapseSignal] = useState(0);
   const [mapPanCollapseSignal, setMapPanCollapseSignal] = useState(0);
-  const sheetTranslateY = useRef(new Animated.Value(0)).current;
   const [currentLocationRequestId, setCurrentLocationRequestId] = useState(0);
 
   useEffect(() => {
@@ -264,12 +275,9 @@ export function MapScreen({
     BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset);
 
   const screenReaderEnabled = useScreenReaderEnabled();
-  const [visibleBounds, setVisibleBounds] = useState<{
-    southLatitude: number;
-    northLatitude: number;
-    westLongitude: number;
-    eastLongitude: number;
-  } | null>(null);
+  const [visibleBounds, setVisibleBounds] = useState<MapVisibleBounds | null>(
+    null,
+  );
   useEffect(() => {
     if (isGuest) {
       setSavedPlaces([]);
@@ -382,15 +390,14 @@ export function MapScreen({
     }
     return colors;
   }, [allPlacesWithCoordinates, folders, isFolderListVisible, openedFolder]);
-  const activeCategory = selectedCategory;
   const placesWithCoordinates = useMemo(
-    () => filterPlacesByCategory(folderScopedPlaces, activeCategory),
-    [folderScopedPlaces, activeCategory],
+    () => filterPlacesByCategory(folderScopedPlaces, selectedCategory),
+    [folderScopedPlaces, selectedCategory],
   );
   const searchedPlaces = useMemo(
     () =>
-      searchMatches && filterPlacesByCategory(searchMatches, activeCategory),
-    [searchMatches, activeCategory],
+      searchMatches && filterPlacesByCategory(searchMatches, selectedCategory),
+    [searchMatches, selectedCategory],
   );
   // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 SavedPlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
   const resultEmptyState = getPlaceResultEmptyState({
@@ -399,7 +406,7 @@ export function MapScreen({
     isAreaKnown: visibleBounds !== null,
     isLoading: isSavedPlacesLoading,
     loadFailed: savedPlacesLoadFailed,
-    category: activeCategory === ALL_CATEGORY ? null : activeCategory,
+    category: selectedCategory === ALL_CATEGORY ? null : selectedCategory,
     searchMatchCount: searchMatches?.length ?? null,
     searchedPlaceCount: searchedPlaces?.length ?? null,
     savedPlaceCount: savedPlaces.length,
@@ -412,14 +419,8 @@ export function MapScreen({
     if (openedFolder || screenReaderEnabled) return candidatePlaces;
     if (!visibleBounds) return [];
 
-    return candidatePlaces.filter(
-      place =>
-        place.latitude !== undefined &&
-        place.longitude !== undefined &&
-        place.latitude >= visibleBounds.southLatitude &&
-        place.latitude <= visibleBounds.northLatitude &&
-        place.longitude >= visibleBounds.westLongitude &&
-        place.longitude <= visibleBounds.eastLongitude,
+    return candidatePlaces.filter(place =>
+      isInVisibleBounds(place, visibleBounds),
     );
   }, [
     openedFolder,
@@ -469,7 +470,7 @@ export function MapScreen({
         ) {
           return;
         }
-        const visiblePlaces = filterPlacesByCategory(places, activeCategory);
+        const visiblePlaces = filterPlacesByCategory(places, selectedCategory);
         trackUi(posthog, UI_EVENTS.mapSearchSubmitted, {
           result_count: visiblePlaces.length,
           has_result: visiblePlaces.length > 0,
@@ -677,7 +678,6 @@ export function MapScreen({
         : page.isExpanded
         ? 0
         : page.sheetVisibleHeight;
-    const isCurrentPage = isActive;
     return (
       <MapView
         bottom={bottomNavigationOffset}
@@ -694,7 +694,7 @@ export function MapScreen({
         showsCurrentLocation={locationGranted}
         currentLocationRequestId={currentLocationRequestId}
         onMapError={message => {
-          if (!isCurrentPage) return;
+          if (!isActive) return;
           setMapMessage(message);
         }}
         onPressMarker={(placeId, camera) => {
@@ -724,13 +724,13 @@ export function MapScreen({
           }));
         }}
         onPanStart={() => {
-          if (!isCurrentPage) return;
+          if (!isActive) return;
           // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
           Keyboard.dismiss();
           setMapPanCollapseSignal(signal => signal + 1);
         }}
         onCameraChange={(camera, bounds) => {
-          if (!isCurrentPage) return;
+          if (!isActive) return;
           // 제스처 중에는 범위를 모르므로 이전 범위를 바로 지웁니다.
           if (!bounds) {
             setVisibleBounds(null);
@@ -778,7 +778,7 @@ export function MapScreen({
           />
           <CategoryFilterChips
             categories={PLACE_CATEGORIES}
-            selectedCategory={activeCategory}
+            selectedCategory={selectedCategory}
             onSelectCategory={handleSelectCategory}
             style={{
               marginTop:
@@ -823,14 +823,10 @@ export function MapScreen({
             place =>
               screenReaderEnabled ||
               !visibleBounds ||
-              (place.latitude! >= visibleBounds.southLatitude &&
-                place.latitude! <= visibleBounds.northLatitude &&
-                place.longitude! >= visibleBounds.westLongitude &&
-                place.longitude! <= visibleBounds.eastLongitude),
+              isInVisibleBounds(place, visibleBounds),
           )}
           renderMap={renderMap}
           renderPage={renderMapPage}
-          translateY={sheetTranslateY}
           topInset={topInset}
           bottomTabOffset={bottomNavigationOffset}
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
@@ -869,7 +865,6 @@ export function MapScreen({
           onSavedPlacesChanged={() =>
             setSavedPlacesRefreshSignal(signal => signal + 1)
           }
-          onDeleteGuestPlaces={onDeleteGuestPlaces}
           onExpandedChange={expanded => {
             setIsSheetExpanded(expanded);
             if (isGuest && expanded) {
@@ -886,12 +881,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fafafa',
-  },
-  inactiveContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
   mapStage: {
     flex: 1,

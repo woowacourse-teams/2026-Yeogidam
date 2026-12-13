@@ -304,11 +304,13 @@ test('중간 높이에서 펼친 상세의 첫 뒤로가기는 기존 <와 동�
 
 test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카테고리 칩 아래에서 멈춘다', async () => {
   const create = jest.spyOn(PanResponder, 'create');
-  const translateY = new Animated.Value(336);
-  const setValue = jest.spyOn(translateY, 'setValue');
-  const renderer = await render({ translateY });
+  // 시트가 자기 위치 값을 만들므로, 모든 Animated.Value의 setValue를 엿봅니다.
+  const setValue = jest.spyOn(Animated.Value.prototype, 'setValue');
+  const renderer = await render();
   const handlers = create.mock.calls[0][0];
-  jest.spyOn(translateY, 'stopAnimation').mockImplementation(() => undefined);
+  jest
+    .spyOn(Animated.Value.prototype, 'stopAnimation')
+    .mockImplementation(() => undefined);
   const event = {} as GestureResponderEvent;
   const pan = { dy: -300, dx: 0, vy: -1 } as PanResponderGestureState;
   await act(async () => handlers.onPanResponderGrant?.(event, pan));
