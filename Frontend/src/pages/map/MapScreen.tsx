@@ -11,9 +11,7 @@ import {
   BackHandler,
   Keyboard,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import {
@@ -60,12 +58,12 @@ import {
 import { MapSearchBar } from './components/MapSearchBar';
 import { createSearchKeywordStore } from './searchKeywordStore';
 import {
-  COLLAPSED_SHEET_HEIGHT,
-  LIST_TOP_GAP,
   MapSheetStackSection,
   type MapPageState,
 } from './components/MapSheetStackSection';
 import { MapView, type MapCamera } from './components/MapView';
+import { CurrentLocationButton } from './components/CurrentLocationButton';
+import { MapMessage } from './components/MapMessage';
 
 import {
   checkLocationPermission,
@@ -749,67 +747,16 @@ export function MapScreen({
   };
 
   const renderMapPage = (sheet: React.ReactNode, page: MapPageState) => {
-    // 목록·상세 시트는 카테고리 칩 아래에서 멈추므로, 현재 위치 버튼도 그 위치에서
-    // 사라지도록 페이드 시작점을 맞춥니다.
-    const locationFadeStart =
-      topInset +
-      SEARCH_BAR_TOP_GAP +
-      SEARCH_BAR_HEIGHT +
-      CATEGORY_CHIPS_TOP_GAP +
-      CATEGORY_CHIPS_HEIGHT +
-      LIST_TOP_GAP;
-    const locationButtonOpacity =
-      typeof page.translateY === 'number'
-        ? Math.min(
-            1,
-            Math.max(
-              0,
-              (page.translateY - locationFadeStart) / COLLAPSED_SHEET_HEIGHT,
-            ),
-          )
-        : page.translateY.interpolate({
-            inputRange: [
-              locationFadeStart,
-              locationFadeStart + COLLAPSED_SHEET_HEIGHT,
-            ],
-            outputRange: [0, 1],
-            extrapolate: 'clamp',
-          });
     return (
       <View style={styles.mapStage} pointerEvents="box-none">
         {sheet}
-        {mapHeight > 0 ? (
-          <Animated.View
-            pointerEvents={page.isExpanded ? 'none' : 'auto'}
-            style={[
-              styles.currentLocationButtonContainer,
-              {
-                bottom: page.sheetBottomOffset + page.sheetHeight + 16,
-                opacity: locationButtonOpacity,
-                transform: [{ translateY: page.translateY }],
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="내 위치로 이동"
-              hitSlop={8}
-              onPress={handleCurrentLocation}
-              style={({ pressed }) => [
-                styles.currentLocationButton,
-                pressed && styles.currentLocationButtonPressed,
-              ]}
-            >
-              <View style={styles.currentLocationIcon}>
-                <View style={styles.currentLocationVerticalLine} />
-                <View style={styles.currentLocationHorizontalLine} />
-                <View style={styles.currentLocationRing}>
-                  <View style={styles.currentLocationDot} />
-                </View>
-              </View>
-            </Pressable>
-          </Animated.View>
-        ) : null}
+        <CurrentLocationButton
+          translateY={page.translateY}
+          bottom={page.sheetBottomOffset + page.sheetHeight + 16}
+          topInset={topInset}
+          disabled={page.isExpanded}
+          onPress={handleCurrentLocation}
+        />
         <View pointerEvents="box-none" style={styles.searchOverlay}>
           <View>
             <MapSearchBar
@@ -845,17 +792,14 @@ export function MapScreen({
           </View>
         </View>
         {mapMessage ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="안내 닫기"
-            onPress={() => {
+          <MapMessage
+            message={mapMessage}
+            top={topInset + 72}
+            onClose={() => {
               analytics.button('close_message');
               setMapMessage(null);
             }}
-            style={[styles.mapMessage, { top: topInset + 72 }]}
-          >
-            <Text style={styles.mapMessageText}>{mapMessage}</Text>
-          </Pressable>
+          />
         ) : null}
       </View>
     );
@@ -962,81 +906,5 @@ const styles = StyleSheet.create({
     left: 0,
     zIndex: 20,
     elevation: 20,
-  },
-  currentLocationButtonContainer: {
-    position: 'absolute',
-    right: 18,
-    width: 44,
-    height: 44,
-    zIndex: 10,
-    elevation: 10,
-  },
-  currentLocationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    shadowColor: '#000000',
-    shadowOpacity: 0.14,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
-    elevation: 10,
-  },
-  currentLocationButtonPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.96 }],
-  },
-  currentLocationIcon: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  currentLocationVerticalLine: {
-    position: 'absolute',
-    width: 2,
-    height: 24,
-    borderRadius: 1,
-    backgroundColor: '#202124',
-  },
-  currentLocationHorizontalLine: {
-    position: 'absolute',
-    width: 24,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: '#202124',
-  },
-  currentLocationRing: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#202124',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-  },
-  currentLocationDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#202124',
-  },
-  mapMessage: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: 'rgba(32, 33, 36, 0.9)',
-  },
-  mapMessageText: {
-    color: '#ffffff',
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
   },
 });
