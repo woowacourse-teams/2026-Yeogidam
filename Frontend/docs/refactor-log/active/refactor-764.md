@@ -1,9 +1,9 @@
 ---
-branch: refactor/#765
-base: fd50de53
+branch: refactor/#764
+base: 409b82a8
 started: 2026-12-08
 owner: boyeon
-log: written
+log:
 ---
 
 <!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
@@ -86,6 +86,7 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 
 시작 값(7a20c43f): 폴더 컴포넌트 6개(1파일) · 시트 props 43 · MapScreen 상태 30 · MapScreen 안 네이티브 지도 JSX 1
 #766 끝 값(fd50de53): 폴더 컴포넌트 8개(8파일) · 시트 props 43 · MapScreen 상태 28 · MapScreen 안 네이티브 지도 JSX 1
+#765 끝 값(409b82a8, #764 시작 값): 폴더 컴포넌트 8개(8파일) · 시트 props 36 · MapScreen 상태 27 · MapScreen 안 네이티브 지도 JSX 1 · `MapScreen.tsx` 1,128줄(wc)
 목표: 폴더 컴포넌트 8개(파일마다 하나, `FolderMenuSheet`는 `FolderMenuSection`에 합침, Section 4개: `FolderListSection`·`FolderDetailSection`·`FolderMenuSection`·`FolderSelectSection`) · 시트 props 줄어듦(안 쓰는 2개 + 폴더 칸 5개 → 페이지를 고를 값, 숫자는 #765에서 정함) · MapScreen 상태 27(`folderDialog`·`folderActionId`는 폴더 Section으로 → #766 끝 28, `folderAssignPlace`는 시트로 → #765 끝 27) · 네이티브 지도 JSX 0(`MapView`로)
 
 ## 바텀시트에 남은 책임 (#765 8단계 뒤, 세 층)
@@ -191,3 +192,4 @@ MapScreen 안의 네이티브 지도 JSX | <GoogleMapNativeComponent | src/pages
 - 2026-12-09 · 8-4단계: 시트 틀(움직이는 상자 + 손잡이)을 표시 컴포넌트 `BottomSheetFrame`으로 뺐다. 높이·`bottom`(목록은 하단 탭 높이, 상세는 0)·`translateY`·손잡이 끌기(`handlePanHandlers`)·손잡이 누르기만 받고, 끌기 상태는 `MapSheetStackSection`에 그대로 둔다. `COLLAPSED_HANDLE_HEIGHT`는 손잡이 높이라 틀 파일로 옮겨 시트가 가져다 쓴다. render 함수는 `renderListPage`·`renderDetailPage` 두 개가 됐고, 쓰지 않던 `styles.title`·`detailSheet`도 지웠다(`MapSheetStackSection.tsx` 1,422 → 1,350줄 wc, 틀 82줄). 핵심 지표 정규식을 `type \w*Sheet(Stack\w*)?Props = \{`로 좁혀 틀의 props(`BottomSheetFrameProps`)는 세지 않는다(시트 props 36 그대로). `mapPageSwipe` 테스트 하나가 시트 요소의 style을 직접 읽어 틀의 `translateY` prop을 읽게 고쳤다 · 두 틀 함수는 높이·아래 여백·위치만 달랐고 손잡이는 같았다(기준 1-4). 틀 스타일의 hex 색 3개(흰 바탕·그림자·손잡이)는 옮기기만 하고 토큰으로 바꾸지 않았다. 디자인 시스템대로 바꾸면 바탕이 `#ffffff` → `bg.screen`(`#FAFAFA`)처럼 화면이 바뀌어 동작을 지키는 이 단계와 섞지 않는다. 임시 테스트로 목록·펼침·접힘·상세·상세 높이 바꾸기(뒤로가기 미리보기 두 벌 포함)·목록 복귀·폴더 탭·열린 폴더·폴더 위 상세 13장면의 화면 트리(스타일은 합쳐서 비교)가 바꾸기 전과 같았고, 테스트 13묶음 77개 통과, 렌더 수 변화 없음
 - 2026-12-09 · 8-5단계: 시트 높이와 세 높이 단계를 세는 일반 함수 `getSheetLayout({ pageHeight, bottomGap, collapsedHeight, topLimit })`를 만들어 목록(`bottomGap` = 하단 탭 높이)·상세(0, 접힘 높이에 `detailBottomOffset`을 더함)로 두 번 부른다. 장마다 `renderMap`·`renderPage`에 넘기던 위치 정보 5벌은 `toPageState(place, …)`로 만든다(장소가 있으면 상세 시트, 없으면 목록 시트의 높이·바닥). 보이는 높이는 장마다 계산이 달라 지금 값을 그대로 넘긴다 · 같은 계산이 두 번(상세용 `collapsedHeight`~`snapOffsets`, 목록용 `listHeight`~`listSnapOffsets`) 있었고, 장 정보도 같은 값 4개(`isDetail`·`place`·`sheetHeight`·`sheetBottomOffset`)를 장마다 다시 썼다. 중간 높이는 `pageHeight`로 셀 때와 `sheetHeight + bottomTabOffset`(목록)·`sheetHeight`(상세)로 셀 때가 시트가 화면보다 클 때만 다른데, 그때는 접힌 위치가 0이라 중간 높이도 0으로 같다. 목록의 맨 위 높이는 전에는 상세가 열려 있으면 상세의 중간 높이와도 비교했는데 이제 목록 자기 값만 쓴다. `detailBottomOffset`이 하단 탭 높이보다 클 때만 다를 수 있다(지금 앱은 하단 안전 영역 < 하단 탭이라 같다). 임시 테스트로 화면 크기 5가지(800·667·568·300·200) × 14장면의 화면 트리와 장 정보가 바꾸기 전과 같았고, 테스트 13묶음 77개 통과, 렌더 수 변화 없음. 줄 수는 1,350 → 1,365줄(wc)로 함수와 설명 주석만큼 늘었다
 - 2026-12-09 · 8-4에서 옮기기만 한 시트 틀 색 3개를 토큰으로 바꾼다(따로 커밋): 바탕 `#ffffff` → `bg.screen`, 그림자 `#000000` → `text.primary`, 손잡이 `#1a1a2e` → `text.primary`(투명도 0.15 그대로). 그림자·손잡이는 `BACKLOG.md` "역할 토큰이 없어 대체한 값"에 적었다. 온보딩 데모(`PlacePreviewDemo`)는 이미 같은 토큰을 쓰고 있어 고칠 것이 없다(처음에 hex 그대로라고 잘못 적었다) · 바탕은 README가 시트를 `bg.screen`으로 정했고, 그림자·손잡이는 같은 값을 `text.primary`로 바꾼 앞선 사례(검색창·칩 그림자, 히스토리 홈 인디케이터 막대)를 따랐다. 화면 색이 바뀌는 일이라 동작을 지키는 리팩토링 커밋과 나눴다(사용자 결정). 바탕이 `#FAFAFA`로 아주 조금 회색이 되어 실기기에서 눈으로 본다
+- 2026-12-13 · #764를 시작한다. `refactor/#764`를 최신 `refactor/#768`(`409b82a8`, #765 스쿼시 머지 #775까지)에서 따고, 이 계획 파일을 `refactor-765.md` → `refactor-764.md`로 옮겨 `branch:`·`base:`를 바꾸고 `log:`를 비운다 · 12/09 결정(하위 이슈 브랜치마다 이름·`branch:`·`base:`를 바꾼다)대로. #765 기록 문서는 이미 썼다(`2026-12-09-map-sheet-pages.md`)
