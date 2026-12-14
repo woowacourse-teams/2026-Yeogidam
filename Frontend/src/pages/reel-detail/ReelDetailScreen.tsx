@@ -73,10 +73,14 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const collapsedTop = Math.round(windowHeight * COLLAPSED_RATIO);
   const expandedTop = Math.round(windowHeight * EXPANDED_RATIO);
 
+  // 🤝 캡션이 펼쳐졌는지(배치 상태). 접힌 캡션이 숨고, 펼친 캡션이 그려지며, 시트 끌기 제스처가 캡션 닫기로 받을지 정합니다.
   const [isCaptionOpen, setIsCaptionOpen] = useState(false);
+  // 🤝 시트가 펼쳐졌는지(배치 상태). 장소 영역의 제목 줄·스크롤, 접힌 캡션 숨김, 시트 끌기 제스처가 함께 씁니다.
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 🤝 화면 아래 토스트. 장소 영역의 북마크가 정하고, 화면 전체를 감싼 토스트가 띄웁니다.
   const [notice, setNotice] = useState<BookmarkNotice | null>(null);
 
+  // 🤝 작성자와 캡션 글. 접힌 캡션과 펼친 캡션이 함께 그립니다.
   const caption = normalizeReelCaption(reel.instagram_description);
   const author = reel.instagram_author_username
     ? `@${reel.instagram_author_username}`
@@ -85,6 +89,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const authorAccessibilityLabel = reel.instagram_author_username
     ? `작성자 ${reel.instagram_author_username}`
     : null;
+  // 🤝 캡션을 펼치고 접을 때 스크린 리더 포커스를 옮길 곳. 두 캡션 컴포넌트가 붙이고, toggleCaption이 씁니다.
   const collapsedCaptionRef = useRef<RNText>(null);
   const fullCaptionRef = useRef<RNText>(null);
 
@@ -95,13 +100,14 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
     }));
   }, []);
 
-  // 시트 위쪽 y 위치(접힘 collapsedTop ↔ 끌어올림 expandedTop). 오버레이 위치도 이 값에서 계산합니다.
+  // 🤝 시트 위쪽 y 위치(접힘 collapsedTop ↔ 끌어올림 expandedTop). 시트 위치와 접힌 캡션의 위치·투명도를 이 값에서 계산합니다.
   const sheetTop = useRef(new Animated.Value(collapsedTop)).current;
   const layoutRef = useRef({collapsedTop, expandedTop});
   layoutRef.current = {collapsedTop, expandedTop};
   const dragStartTopRef = useRef(collapsedTop);
   // 접히는 동안에도 페이드가 보이도록 애니메이션이 끝날 때까지 펼친 캡션을 유지합니다.
   const [isCaptionRendered, setIsCaptionRendered] = useState(false);
+  // 🤝 캡션 펼침 진행도. 펼친 캡션의 막 투명도와 접힌 캡션을 숨기는 투명도가 함께 씁니다.
   const captionProgress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -146,6 +152,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   analyticsRef.current = analytics;
   const isCaptionOpenRef = useRef(isCaptionOpen);
   isCaptionOpenRef.current = isCaptionOpen;
+  // 🤝 펼친 캡션의 스크롤 위치. 펼친 캡션이 쓰고, 시트 끌기 제스처가 맨 위인지 볼 때 읽습니다.
   const captionScrollYRef = useRef(0);
   // 이번 끌기가 캡션 닫기 제스처인지(시트 제스처와 구분).
   const isCaptionDismissDragRef = useRef(false);

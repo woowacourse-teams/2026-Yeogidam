@@ -35,7 +35,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 2. `ReelMediaSection`(배경·게시물 이미지·그늘, `postImageRatio` 상태)과 표시 컴포넌트 `ReelTopBar`(뒤로·원본 버튼. props는 `onPressBack`·`onPressOriginal`만, 원본 확인창 `openOriginal`은 Screen에 남김)
 - [x] 3. `ReelPlacesSection`(시트 손잡이·제목 줄, 장소 불러오기·구독·북마크, 상태 문구)과 그 안의 `ReelReportSection`(제보 상태 2개와 effect, 확인창, 제보 API). 시트 위치(`Animated.View`)와 펼침 상태, 토스트 `notice`는 Screen에 남김(`onNotice` 콜백). `ReelReportSection`은 장소를 다시 불러오는 동안에도 제보 상태가 남도록 늘 마운트하고, 보일지는 `visible` prop으로 안에서 정함
 - [x] 4. `ReelCollapsedCaptionSection`(작성자·접힌 캡션, 말줄임 `captionPreview` 상태)과 표시 컴포넌트 `ReelCaptionOverlay`(펼친 캡션·접기 버튼). 포커스 ref 2개와 `captionScrollYRef`는 Screen에 두고 props로 넘김
-- [ ] 5. Screen 정리: 두 영역 이상이 같이 쓰는 상태에 `// 🤝 무엇. 누가 쓰는지`. 코드는 바꾸지 않음
+- [x] 5. Screen 정리: 두 영역 이상이 같이 쓰는 상태에 `// 🤝 무엇. 누가 쓰는지`. 코드는 바꾸지 않음
 - [ ] 6. 테스트(`--runInBand`)·report·실기기 확인 후 PR (`refactor/#756`으로). 실기기 확인은 2·3·4단계 커밋 전
 
 ## 비교 기준
@@ -78,3 +78,4 @@ Screen의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/ReelD
 - 2026-12-14 · `useIsGuest`는 장소 Section으로 옮김 · 비회원 여부는 북마크 버튼과 제보 영역(장소 시트)만 씀
 - 2026-12-14 · `ReelPlacesSection`이 300줄 신호를 넘음(report의 300줄 이상 파일 14 → 15) · 불러오기·구독·북마크가 모두 장소 영역만의 로직이고 제보는 이미 나눴음. 기준 1 안에서는 더 나눌 경계가 없어, 불러오기·북마크를 훅으로 빼는 것은 기준 2 때 봄
 - 2026-12-14 · 4단계는 iOS 실기기에서 말줄임·캡션 펼치기·접기·아래로 당겨 닫기·시트와 함께 움직임·VoiceOver 포커스를 확인한 뒤 커밋함 · 접힌 캡션의 `Animated.View`(시트 윗선 위치·투명도·숨김)도 Section으로 옮기고, 위치와 투명도 값은 `sheetTop`·`captionProgress`에서 Screen이 계산해 넘김. 공유 날짜는 펼친 캡션만 써서 `formatSharedDate`와 함께 `ReelCaptionOverlay`로 옮김. 작성자·캡션 글은 두 캡션 컴포넌트가 함께 써서 Screen에서 만듦. 렌더 수는 3단계와 같음. Screen의 useState 5 → 4
+- 2026-12-14 · 두 컴포넌트 이상이 같이 쓰는 Screen 값 8곳(`isCaptionOpen`, `isSheetExpanded`, `notice`, 작성자·캡션 글, 포커스 ref 2개, `sheetTop`, `captionProgress`, `captionScrollYRef`)에 `// 🤝 무엇. 누가 쓰는지` 주석을 닮 · 히스토리(#785)·보관함(#773)과 형식을 맞춤. 펼친 캡션만 쓰는 `isCaptionRendered`는 Screen의 애니메이션 effect가 바꿔서 Screen에 남고 🤝가 아님. 주석만 바뀌어 실기기 확인은 하지 않음
