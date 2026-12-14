@@ -30,7 +30,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - `ReelDetailScreen`과 export 함수 4개의 이름·경로(`App.tsx`와 테스트가 import). 함수는 `reelDetailLayout.ts`로 옮기고 Screen에서 다시 export
 
 ## 계획
-- [ ] 0. 렌더 수 테스트 추가(`__tests__/reelDetailRenderCount.test.tsx`, 코드를 고치기 전)
+- [x] 0. 렌더 수 테스트 추가(`__tests__/reelDetailRenderCount.test.tsx`, 코드를 고치기 전)
 - [ ] 1. 공용 상수·순수 함수를 `reelDetailLayout.ts`로 옮김. Screen은 함수 4개를 다시 export. 코드 동작은 그대로
 - [ ] 2. `ReelMediaSection`(배경·게시물 이미지·그늘, `postImageRatio` 상태)과 표시 컴포넌트 `ReelTopBar`(뒤로·원본 버튼. props는 `onPressBack`·`onPressOriginal`만, 원본 확인창 `openOriginal`은 Screen에 남김)
 - [ ] 3. `ReelPlacesSection`(시트 손잡이·제목 줄, 장소 불러오기·구독·북마크, 상태 문구)과 그 안의 `ReelReportSection`(제보 상태 2개와 effect, 확인창, 제보 API). 시트 위치(`Animated.View`)와 펼침 상태, 토스트 `notice`는 Screen에 남김(`onNotice` 콜백). `ReelReportSection`은 장소를 다시 불러오는 동안에도 제보 상태가 남도록 늘 마운트하고, 보일지는 `visible` prop으로 안에서 정함
