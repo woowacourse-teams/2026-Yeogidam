@@ -1,31 +1,15 @@
 import { showAlert } from '../../lib/app-alert';
 import {SwipeBackStack} from '../../components/navigation/SwipeBackStack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  BackHandler,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import {BackHandler, Platform} from 'react-native';
 import {usePostHog} from 'posthog-react-native';
-import {Text} from '@design-system/Text';
-import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
 import {v4 as uuidv4} from 'uuid';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {
-  BOTTOM_NAVIGATION_BAR_HEIGHT,
-  getBottomNavigationBarOffset,
-} from '../../components/BottomNavigationBar';
 import {
   toExtractionFailureType,
   trackExtractionRequestFinished,
   trackExtractionRequestStarted,
-  trackHistoryContentViewed,
   trackHistoryViewed,
-  type HistoryVisibleState,
 } from '../../analytics/placeExtractionEvents';
 import {
   getHistoryReels,
@@ -43,16 +27,12 @@ import type {
   HistoryReelDetail,
 } from '../../entities/content/types';
 import {setLastSeenHistorySnapshot} from '../../lib/history-notification-storage';
-import {getSharedSaveState, setSharedSaveState, subscribeSharedSaveState} from '../../lib/reel-save-state';
+import {getSharedSaveState, setSharedSaveState} from '../../lib/reel-save-state';
 import {HistoryFailureDetailSection} from './components/HistoryFailureDetailSection';
-import {HistoryEmptyState} from './components/HistoryEmptyState';
-import {HistoryHeader} from './components/HistoryHeader';
-import {HistoryItem} from './components/HistoryItem';
-import {hasResolvedHistoryTitle} from './historyReel';
-
-// 앱이 직접 만든 임시 항목(보낸 직후의 manual-·share- 항목)이 서버 목록에 끝내 안 잡히면
-// 스켈레톤이 영원히 남지 않도록 이 시간이 지나면 숨깁니다.
-const PENDING_SHARE_MAX_AGE_MS = 60_000;
+import {
+  HistoryListSection,
+  type HistoryScrollOnReturn,
+} from './components/HistoryListSection';
 
 type HistoryScreenProps = {
   isActive?: boolean;
@@ -66,18 +46,6 @@ type HistoryScreenProps = {
   /** 성공한 공유와 처리 중인 공유를 누르면 게시물 상세·진행 화면을 엽니다. 없으면 눌리지 않습니다. */
   onOpenReel?: (reel: HistoryReel) => void;
 };
-
-function formatHistoryDate(createdAt: string) {
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) {
-    return createdAt;
-  }
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}.${month}.${day}`;
-}
 
 /** 처리 중 항목의 상태도 앱 공용 목록 폴링 하나로 갱신한다(단건 폴링 없음). */
 const LIST_POLL_INTERVAL_MS = 3000;
@@ -104,27 +72,12 @@ export function HistoryScreen({
 }: HistoryScreenProps) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('history');
-  const {bottom: bottomInset} = useSafeAreaInsets();
-  // 하단 네비게이션이 목록 위에 겹쳐 있으므로 마지막 카드가 가려지지 않게 그만큼 띄운다.
-  const listBottomPadding =
-    BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset) + 40;
-  const scrollViewRef = useRef<ScrollView>(null);
-  const scrollOffsetRef = useRef(0);
-  const viewportHeightRef = useRef(0);
-  const groupOffsetsRef = useRef(new Map<string, number>());
-  const cardLayoutsRef = useRef(new Map<string, {group: string; y: number; height: number}>());
-  const seenCardsRef = useRef(new Set<string>());
-  const visibleTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const cardStatesRef = useRef(new Map<string, HistoryVisibleState>());
   const historyViewedRef = useRef(false);
-  const shouldRestoreScrollRef = useRef(false);
   // 상태값은 다음 렌더까지 바뀌지 않으므로 같은 커서의 더 보기가 겹치지 않게 ref로 막는다.
   const loadingMoreRef = useRef(false);
   // 첫 페이지 다음까지 읽었으면 커서는 더 보기만 갱신한다.
   const hasLoadedMoreRef = useRef(false);
   const [reels, setReels] = useState<HistoryReel[]>(guestReels ?? []);
-  // 방금 저장을 요청해 아직 서버 목록에 없는 공유. 요청 직후부터 처리 중 스켈레톤으로 보여 줍니다.
-  const [pendingShare, setPendingShare] = useState<HistoryReel | null>(null);
   const [cursor, setCursor] = useState<HistoryCursor | null>(null);
   const [loading, setLoading] = useState(guestReels === undefined);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -132,6 +85,8 @@ export function HistoryScreen({
   const [error, setError] = useState(false);
   const [selectedFailure, setSelectedFailure] = useState(!!initialFailureReel);
   const [selectedReel, setSelectedReel] = useState<HistoryReel | null>(initialFailureReel ?? null);
+  // 상세를 닫고 목록으로 돌아올 때의 스크롤 위치. 상세 뒤로가기·재시도가 정하고 목록 영역이 읽는다.
+  const [scrollOnReturn, setScrollOnReturn] = useState<HistoryScrollOnReturn>('restore');
   useEffect(() => {
     if (!initialFailureReel) return;
     setSelectedReel(initialFailureReel);
@@ -152,7 +107,7 @@ export function HistoryScreen({
     if (initialFailureReel) {
       onBack();
     }
-    shouldRestoreScrollRef.current = true;
+    setScrollOnReturn('restore');
     setSelectedFailure(false);
     setSelectedReel(null);
   }, [initialFailureReel, onBack]);
@@ -189,109 +144,9 @@ export function HistoryScreen({
   const hasReelsRef = useRef(false);
   hasReelsRef.current = reels.length > 0;
 
-  useEffect(() => {
-    if (guestReels !== undefined) {
-      setPendingShare(null);
-      return undefined;
-    }
-    // 보관함에서 링크를 저장하거나 공유 확장으로 보낸 요청이 진행 중이면 목록 맨 앞에 끼워 넣습니다.
-    return subscribeSharedSaveState(state => {
-      const isTemporaryId =
-        state?.reel.id.startsWith('manual-') ||
-        state?.reel.id.startsWith('share-');
-      const createdAt = state ? Date.parse(state.reel.created_at) : NaN;
-      const isStale =
-        isTemporaryId &&
-        Number.isFinite(createdAt) &&
-        Date.now() - createdAt > PENDING_SHARE_MAX_AGE_MS;
-      if (
-        !state ||
-        isStale ||
-        (state.status !== 'PENDING' && state.status !== 'PROCESSING' &&
-          !(state.source === 'url_input' &&
-            !isTemporaryId &&
-            (state.status === 'COMPLETED' || state.status === 'FAILED')))
-      ) {
-        setPendingShare(null);
-        return;
-      }
-      setPendingShare({
-        id: state.reel.id,
-        instagram_url: state.url,
-        instagram_title: null,
-        instagram_description: null,
-        instagram_author_username: null,
-        instagram_thumbnail_url: state.reel.instagram_thumbnail_url,
-        processing_status: state.status,
-        failure_reason: null,
-        save_mode: null,
-        created_at: state.reel.created_at,
-      });
-    });
-  }, [guestReels]);
   const showErrorIfEmpty = useCallback(() => {
     if (!hasReelsRef.current) setError(true);
   }, []);
-
-  cardStatesRef.current = new Map(reels.map(reel => {
-    const processing = reel.processing_status === 'PENDING' || reel.processing_status === 'PROCESSING';
-    const state: HistoryVisibleState =
-      (processing && (!reel.instagram_thumbnail_url || !hasResolvedHistoryTitle(reel)))
-      ? 'loading' : reel.processing_status === 'COMPLETED' ? 'success'
-      : reel.processing_status === 'FAILED' ? 'failed' : 'processing';
-    return [reel.id, state];
-  }));
-
-  const evaluateVisibleCards = useCallback(() => {
-    if (!isActive || selectedFailure) return;
-    const top = scrollOffsetRef.current;
-    const bottom = top + viewportHeightRef.current;
-    for (const [contentId, layout] of cardLayoutsRef.current) {
-      const state = cardStatesRef.current.get(contentId);
-      const groupY = groupOffsetsRef.current.get(layout.group);
-      if (!state || groupY === undefined || viewportHeightRef.current === 0) continue;
-      const cardTop = groupY + layout.y;
-      const overlap = Math.max(0, Math.min(cardTop + layout.height, bottom) - Math.max(cardTop, top));
-      const key = `${contentId}.${state}`;
-      if (overlap >= layout.height / 2 && !seenCardsRef.current.has(key)) {
-        if (!visibleTimersRef.current.has(key)) {
-          const timer = setTimeout(() => {
-            visibleTimersRef.current.delete(key);
-            const latest = cardLayoutsRef.current.get(contentId);
-            const latestY = latest && groupOffsetsRef.current.get(latest.group);
-            if (!latest || latestY === undefined || cardStatesRef.current.get(contentId) !== state) return;
-            const visible = Math.max(0, Math.min(latestY + latest.y + latest.height,
-              scrollOffsetRef.current + viewportHeightRef.current) - Math.max(latestY + latest.y, scrollOffsetRef.current));
-            if (visible >= latest.height / 2 && !seenCardsRef.current.has(key)) {
-              seenCardsRef.current.add(key);
-              trackHistoryContentViewed(posthog, contentId, state);
-            }
-          }, 500);
-          visibleTimersRef.current.set(key, timer);
-        }
-      } else {
-        const timer = visibleTimersRef.current.get(key);
-        if (timer) clearTimeout(timer);
-        visibleTimersRef.current.delete(key);
-      }
-    }
-  }, [isActive, posthog, selectedFailure]);
-
-  useEffect(() => {
-    evaluateVisibleCards();
-  }, [evaluateVisibleCards, reels]);
-
-  useEffect(() => () => {
-    visibleTimersRef.current.forEach(clearTimeout);
-    visibleTimersRef.current.clear();
-  }, []);
-
-  useEffect(() => {
-    if (!isActive || selectedFailure) {
-      visibleTimersRef.current.forEach(clearTimeout);
-      visibleTimersRef.current.clear();
-    }
-  }, [isActive, selectedFailure]);
 
   const sharesSubscriptionRef = useRef<RecentSharesSubscription | null>(null);
 
@@ -419,8 +274,7 @@ export function HistoryScreen({
       // 불가능합니다.")으로 재시도를 받지 않는다. 사용자가 알 필요 없는 내부 사정이라 문구 없이
       // 목록으로 돌아가 잠시 처리 중으로 보여 준다. 다른 실패는 아래에서 그대로 안내한다.
       if (normalized.errorCode === RETRY_NOT_ELIGIBLE_ERROR_CODE) {
-        scrollOffsetRef.current = 0;
-        shouldRestoreScrollRef.current = false;
+        setScrollOnReturn('reset');
         setSelectedFailure(false);
         setSelectedReel(null);
         onInitialFailureExit?.();
@@ -462,8 +316,7 @@ export function HistoryScreen({
     }).catch(() => undefined);
 
     // 새 항목이 맨 위에 생기므로 실패 항목의 스크롤 위치로 되돌리지 않는다.
-    scrollOffsetRef.current = 0;
-    shouldRestoreScrollRef.current = false;
+    setScrollOnReturn('reset');
     setSelectedFailure(false);
     setSelectedReel(null);
     onInitialFailureExit?.();
@@ -509,46 +362,6 @@ export function HistoryScreen({
     load().catch(() => undefined);
   }, [load]);
 
-  useEffect(() => {
-    if (
-      selectedFailure ||
-      loading ||
-      !shouldRestoreScrollRef.current ||
-      scrollOffsetRef.current <= 0
-    ) {
-      return;
-    }
-
-    const restoreScroll = requestAnimationFrame(() => {
-      scrollViewRef.current?.scrollTo({
-        y: scrollOffsetRef.current,
-        animated: false,
-      });
-      shouldRestoreScrollRef.current = false;
-    });
-
-    return () => cancelAnimationFrame(restoreScroll);
-  }, [loading, reels.length, selectedFailure]);
-
-  // 재시도를 받지 않은 항목은 정해진 시간 동안 처리 중 카드로 그린다(눌러도 상세로 가지 않는다).
-  const displayedReels = silentRetryIds.size === 0
-    ? reels
-    : reels.map(item => (silentRetryIds.has(item.id)
-      ? {...item, processing_status: 'PROCESSING' as const, failure_reason: null}
-      : item));
-  // 서버 목록에 같은 공유가 오면 임시 항목은 빠지고 서버 쪽 항목으로 대체됩니다.
-  const displayReels =
-    pendingShare && !displayedReels.some(reel => reel.id === pendingShare.id)
-      ? [pendingShare, ...displayedReels]
-      : displayedReels;
-  const groupedReels = displayReels.reduce<Record<string, HistoryReel[]>>(
-    (groups, reel) => {
-      const date = formatHistoryDate(reel.created_at);
-      groups[date] = groups[date] ? [...groups[date], reel] : [reel];
-      return groups;
-    },
-    {},
-  );
   const selectedGuestDetail = guestReels === undefined
     ? undefined
     : guestDetails?.[selectedReel?.id ?? ''] ?? null;
@@ -574,134 +387,66 @@ export function HistoryScreen({
       />
   ) : null;
 
+  const loadMore = () => {
+    if (!cursor || loadingMoreRef.current) return;
+    analytics.gesture('load_more');
+    load(cursor).catch(() => undefined);
+  };
+
+  const getItemPress = (reel: HistoryReel) =>
+    reel.deleted_from_library
+      ? () => showAlert('보관함에서 삭제한 게시물이에요.')
+      : reel.processing_status === 'COMPLETED' && onOpenReel
+      ? () => {
+          analytics.button('open_item', {status: 'completed'});
+          onOpenReel(reel);
+        }
+      : reel.processing_status === 'FAILED'
+      ? () => {
+          analytics.button('open_item', {status: 'failed'});
+          setSelectedReel(reel);
+          setSelectedFailure(true);
+        }
+      : onOpenReel
+      ? () => {
+          // 처리 중·대기 중인 공유는 진행 화면으로 넘어간다.
+          analytics.button('open_item', {status: 'processing'});
+          onOpenReel(reel);
+        }
+      : undefined;
+
   const listContent = (
-    <View style={styles.container}>
-      <HistoryHeader
-        backLabel="이전 화면으로 돌아가기"
-        onPressBack={() => {
-          analytics.button('back');
-          onBack?.();
-        }}
-      />
-      <ScrollView
-        ref={scrollViewRef}
-        onLayout={event => {
-          viewportHeightRef.current = event.nativeEvent.layout.height;
-          evaluateVisibleCards();
-        }}
-        contentContainerStyle={[
-          styles.content,
-          {paddingBottom: listBottomPadding},
-          !loading && displayReels.length === 0 && styles.emptyContent,
-        ]}
-        onScroll={({nativeEvent}) => {
-          scrollOffsetRef.current = nativeEvent.contentOffset.y;
-          evaluateVisibleCards();
-          const reachedBottom =
-            nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >=
-            nativeEvent.contentSize.height - 80;
-          // 실패했으면 스크롤마다 다시 요청하지 않고 다시 불러오기 버튼을 기다린다.
-          if (
-            reachedBottom &&
-            cursor &&
-            !loadingMore &&
-            !loadingMoreRef.current &&
-            !loadMoreFailed
-          ) {
-            analytics.gesture('load_more');
-            load(cursor).catch(() => undefined);
-          }
-        }}
-        scrollEventThrottle={200}
-        showsVerticalScrollIndicator={false}
-      >
-        {loading && !pendingShare ? (
-          <Text variant="body2" color={colors.text.tertiary} style={styles.stateText}>히스토리를 불러오는 중이에요.</Text>
-        ) : error ? (
-          <View style={styles.stateBody}>
-            <Text variant="body2" color={colors.text.tertiary} style={styles.stateText}>히스토리를 불러오지 못했어요.</Text>
-            <Pressable
-              onPress={() => {
-                analytics.button('retry_load');
-                load();
-              }}
-              style={styles.retryButton}>
-              <Text variant="body1Strong">다시 시도</Text>
-            </Pressable>
-          </View>
-        ) : displayReels.length === 0 ? (
-          <HistoryEmptyState
-            isGuest={guestReels !== undefined}
-            onPressLogin={() => {
-              analytics.button('empty_login');
-              onRequireLogin?.();
-            }}
-          />
-        ) : (
-          Object.entries(groupedReels).map(([date, dateReels]) => (
-            <View key={date} style={styles.group} onLayout={event => {
-              groupOffsetsRef.current.set(date, event.nativeEvent.layout.y);
-              evaluateVisibleCards();
-            }}>
-              <Text variant="body1Strong" color={colors.text.secondary} style={styles.date}>{date}</Text>
-              {dateReels.map(reel => (
-                <HistoryItem
-                  key={reel.id}
-                  reel={reel}
-                  onLayout={event => {
-                    cardLayoutsRef.current.set(reel.id, {
-                      group: date,
-                      y: event.nativeEvent.layout.y,
-                      height: event.nativeEvent.layout.height,
-                    });
-                    evaluateVisibleCards();
-                  }}
-                  onPress={
-                    reel.deleted_from_library
-                      ? () => showAlert('보관함에서 삭제한 게시물이에요.')
-                      : reel.processing_status === 'COMPLETED' && onOpenReel
-                      ? () => {
-                          analytics.button('open_item', {status: 'completed'});
-                          onOpenReel(reel);
-                        }
-                      : reel.processing_status === 'FAILED'
-                      ? () => {
-                          analytics.button('open_item', {status: 'failed'});
-                          setSelectedReel(reel);
-                          setSelectedFailure(true);
-                        }
-                      : onOpenReel
-                      ? () => {
-                          // 처리 중·대기 중인 공유는 진행 화면으로 넘어간다.
-                          analytics.button('open_item', {status: 'processing'});
-                          onOpenReel(reel);
-                        }
-                      : undefined
-                  }
-                />
-              ))}
-            </View>
-          ))
-        )}
-        {loadingMore ? <Text variant="body2" color={colors.text.tertiary} style={styles.moreLoadingText}>이전 기록을 불러오는 중이에요.</Text> : null}
-        {loadMoreFailed && !loadingMore ? (
-          <View>
-            <Text variant="body2" color={colors.text.tertiary} style={styles.moreLoadingText}>이전 기록을 불러오지 못했어요.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                analytics.button('retry_load_more');
-                load(cursor).catch(() => undefined);
-              }}
-              style={styles.moreButton}
-            >
-              <Text variant="body1Strong">다시 불러오기</Text>
-            </Pressable>
-          </View>
-        ) : null}
-      </ScrollView>
-      <View style={styles.homeIndicator} />
-    </View>
+    <HistoryListSection
+      isActive={isActive}
+      detailOpen={selectedFailure}
+      scrollOnReturn={scrollOnReturn}
+      reels={reels}
+      silentRetryIds={silentRetryIds}
+      loading={loading}
+      error={error}
+      loadingMore={loadingMore}
+      loadMoreFailed={loadMoreFailed}
+      hasMore={Boolean(cursor)}
+      isGuest={guestReels !== undefined}
+      onPressBack={() => {
+        analytics.button('back');
+        onBack?.();
+      }}
+      getItemPress={getItemPress}
+      onReachBottom={loadMore}
+      onRetryLoad={() => {
+        analytics.button('retry_load');
+        load();
+      }}
+      onRetryLoadMore={() => {
+        analytics.button('retry_load_more');
+        load(cursor).catch(() => undefined);
+      }}
+      onPressLogin={() => {
+        analytics.button('empty_login');
+        onRequireLogin?.();
+      }}
+    />
   );
   return (
     <SwipeBackStack
@@ -717,53 +462,3 @@ export function HistoryScreen({
   );
 
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg.screen },
-  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
-  emptyContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 0,
-    paddingBottom: 112,
-    paddingHorizontal: 24,
-  },
-  instagramIcon: { width: 28, height: 27 },
-  group: { marginBottom: 16 },
-  stateBody: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 180,
-  },
-  stateText: { textAlign: 'center' },
-  retryButton: {
-    marginTop: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 18,
-    backgroundColor: colors.primary[300],
-  },
-  moreButton: {
-    alignItems: 'center',
-    marginTop: 18,
-    paddingVertical: 13,
-    borderRadius: 10,
-    backgroundColor: colors.bg.highlight,
-  },
-  moreLoadingText: {
-    paddingVertical: 18,
-    textAlign: 'center',
-  },
-  date: { marginBottom: 8 },
-  homeIndicator: {
-    position: 'absolute',
-    bottom: 8,
-    alignSelf: 'center',
-    width: 139,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.text.primary,
-    opacity: 0.2,
-  },
-});
