@@ -3,7 +3,7 @@ branch: refactor/#762
 base: 7a20c43f
 started: 2026-12-10
 owner: goodsmell
-log:
+log: written
 ---
 
 <!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
@@ -76,3 +76,4 @@ Screen의 ref | useRef[(<] | src/pages/history/HistoryScreen.tsx
 - 2026-12-11 · 목록에서 보내는 분석 이벤트 6가지(`back`, `open_item`, `load_more`, `retry_load`, `retry_load_more`, `empty_login`)는 Screen의 콜백 안에서 보냄(사용자 결정) · 카드 상태에 따라 게시물 상세·실패 상세로 보내는 것은 화면 사이를 잇는 일이라 Screen에 맞음. 카드가 눌리는지 여부도 Screen이 정해야 해서 `onPressItem` 대신 `getItemPress(reel)`로 누름 함수나 `undefined`를 돌려줌. `useScreenAnalytics('history')`는 Screen 한 곳에만 남음
 - 2026-12-11 · `HistoryListSection`이 300줄 신호를 넘음 · report의 300줄 이상 파일 14 → 15. 노출 분석 계산과 `pendingShare` 구독이 모두 목록 영역만의 로직이라 기준 1 안에서는 더 나눌 경계가 없음. 새 훅을 만들지 않기로 한 이번 사이클의 범위 밖이라, 노출 분석을 훅으로 빼는 것은 기준 2 때 다시 봄
 - 2026-12-14 · 두 영역 이상이 같이 쓰는 Screen 상태 5개(`reels`, `selectedFailure`, `selectedReel`, `scrollOnReturn`, `silentRetryIds`)에 `// 🤝 무엇. 누가 쓰는지` 주석을 닮 · 이 브랜치의 `AGENTS.md`는 아직 `// 기준 2` 주석이라고 쓰지만, 먼저 머지될 #758(#773)이 같은 자리를 🤝로 바꾸고 보관함 Screen도 🤝 형식을 씀. 두 화면의 주석을 맞추려고 🤝를 따름. 목록만 그리는 불러오기 상태 5개와 ref 3개는 🤝가 아니라 "불러오기 함수가 바꿔서 Screen에 남는다"는 주석 한 줄로 묶음
+- 2026-12-14 · 실패 상세의 비회원 분기와 `guestDetails` prop은 그대로 둠 · `App.tsx`는 비회원에게 빈 목록(`guestReels={[]}`)만 넘기고 `guestDetails`는 넘기지 않는다. 그래서 비회원은 실패 상세를 열 수 없고, 실패 상세의 비회원 분기(두 버튼이 로그인을 요청)와 `guestDetails` prop은 앱에서 닿지 않는다. 사용자 확인(비회원은 실패 상세를 볼 수 없음). 기준 1은 동작을 바꾸지 않으므로 그대로 옮겼고, 지울지는 기준 3에서 봄
