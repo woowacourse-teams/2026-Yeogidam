@@ -51,6 +51,28 @@ import {
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
 import {useIsGuest} from '../../lib/auth/session';
+import {
+  CAPTION_DISMISS_DISTANCE,
+  CAPTION_DISMISS_VELOCITY,
+  CAPTION_SCRIM_COLOR,
+  CAPTION_SIDE_PADDING,
+  COLLAPSED_CAPTION_LINES,
+  COLLAPSED_RATIO,
+  EXPANDED_RATIO,
+  FOLD_BAR_HEIGHT,
+  SHEET_RADIUS,
+  getCollapsedCaptionPreview,
+  shouldCaptureSheetDrag,
+  shouldDismissCaptionOnDragEnd,
+} from './reelDetailLayout';
+
+// App.tsx와 테스트가 이 파일에서 가져가므로 다시 내보냅니다.
+export {
+  getCollapsedCaptionPreview,
+  getReelBackGestureRegion,
+  shouldCaptureSheetDrag,
+  shouldDismissCaptionOnDragEnd,
+} from './reelDetailLayout';
 
 type ReelDetailScreenProps = {
   reel: HistoryReel;
@@ -60,11 +82,6 @@ type ReelDetailScreenProps = {
   onOpenPlace?: (place: Place) => void;
 };
 
-const COLLAPSED_RATIO = 600 / 844;
-const EXPANDED_RATIO = 250 / 844;
-const SHEET_RADIUS = 28;
-const COLLAPSED_CAPTION_LINES = 2;
-const CAPTION_SCRIM_COLOR = colors.overlay.dim;
 const CAPTION_SHADE_SOLID_START = 0.6;
 const CAPTION_TRANSITION_DURATION_MS = 200;
 const BACKDROP_BLUR_RADIUS = 24;
@@ -76,137 +93,10 @@ const TALL_POST_MIN_RATIO = 1.6;
 const POST_IMAGE_TOP_RATIO = 0.6;
 // 둘째 줄이 줄바꿈으로 끝나면 기본 말줄임이 붙지 않아 직접 붙입니다.
 const CAPTION_ELLIPSIS = '...';
-// 말줄임이 차지하는 폭보다 조금 넉넉하게 잡아 다음 줄로 밀리지 않게 합니다.
-const CAPTION_ELLIPSIS_WIDTH = 24;
-const CAPTION_SIDE_PADDING = 20;
-const FOLD_BAR_HEIGHT = 44;
 // 캡션을 펼친 뒤 애니메이션이 끝나고 펼친 캡션으로 스크린 리더 포커스를 옮길 때까지의 시간입니다.
 const CAPTION_OPEN_FOCUS_DELAY_MS = CAPTION_TRANSITION_DURATION_MS + 50;
 // '캡션 접힘' 안내를 다 읽은 뒤 접힌 캡션으로 포커스를 옮깁니다. 포커스를 먼저 옮기면 안내가 끊겨요.
 const CAPTION_CLOSE_FOCUS_DELAY_MS = 900;
-
-// 이전 버튼이 있는 위쪽 띠(상태 표시줄 + 상단 버튼). 스와이프 뒤로가기 구역에서 뺍니다.
-const TOP_BAR_CLEARANCE = 100;
-
-/**
- * 앱의 스와이프 뒤로가기는 화면 왼쪽 40px를 터치 시작부터 가로챕니다. 이전 버튼과 왼쪽 정렬된
- * 접힌 캡션·접기 버튼이 그 안에 걸려 눌리지 않을 수 있으므로, 그 위치만 구역에서 빼 줍니다.
- */
-export function getReelBackGestureRegion(windowHeight: number) {
-  const collapsedTop = Math.round(windowHeight * COLLAPSED_RATIO);
-  return {
-    top: TOP_BAR_CLEARANCE,
-    bottom: windowHeight - (collapsedTop - FOLD_BAR_HEIGHT - 16),
-  };
-}
-
-// 시트 윗부분(손잡이 + 제목 줄) 높이. 펼친 상태에서 이 안에서 시작한 아래로 끌기는 시트를 접습니다.
-const SHEET_DRAG_AREA_HEIGHT = 64;
-
-type SheetDragInput = {
-  dx: number;
-  dy: number;
-  /** 끌기를 시작한 화면 y 위치 */
-  startY: number;
-  /** 지금 시트 윗선의 y 위치 */
-  sheetTop: number;
-  isExpanded: boolean;
-  isCaptionOpen: boolean;
-  /** 펼친 캡션 스크롤 위치. 0 이하(맨 위)일 때만 아래로 끌어 캡션을 닫습니다. */
-  captionScrollY?: number;
-};
-
-// 펼친 캡션을 아래로 끌어 닫을 최소 거리/속도.
-const CAPTION_DISMISS_DISTANCE = 80;
-const CAPTION_DISMISS_VELOCITY = 0.3;
-const CAPTION_DISMISS_PULL = 60;
-
-/**
- * 세로 끌기를 시트 제스처로 받을지 정합니다.
- * - 접힌 상태: 위로 끌기를 화면 어디서든 받습니다. 캡션이 펼쳐져 있으면 캡션 스크롤과 겹치지 않게
- *   시트에서 시작한 끌기만 받습니다.
- * - 펼친 상태: 장소 목록 스크롤과 겹치지 않게, 시트 윗부분이나 이미지 영역에서 시작한
- *   아래로 끌기만 받습니다.
- */
-export function shouldCaptureSheetDrag({
-  dx,
-  dy,
-  startY,
-  sheetTop,
-  isExpanded,
-  isCaptionOpen,
-  captionScrollY,
-}: SheetDragInput) {
-  if (Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(dx) * 1.5) {
-    return false;
-  }
-  if (isCaptionOpen && !isExpanded && dy > 0) {
-    // 캡션 맨 위에서 아래로 끌면 캡션을 닫는 제스처로 받습니다.
-    return (
-      captionScrollY !== undefined && captionScrollY <= 0 && startY < sheetTop
-    );
-  }
-  if (isExpanded) {
-    return dy > 0 && startY < sheetTop + SHEET_DRAG_AREA_HEIGHT;
-  }
-  if (dy >= 0) {
-    return false;
-  }
-  return !isCaptionOpen || startY >= sheetTop;
-}
-
-/**
- * 펼친 캡션 스크롤을 놓았을 때 아래로 당겨 닫을지 정합니다. 캡션 스크롤이 네이티브 터치를 가져가면
- * 시트 제스처(PanResponder)가 취소되므로, 스크롤이 주는 끌기 종료 이벤트로 판단합니다.
- * - iOS: 맨 위에서 당기면 오프셋이 음수가 됩니다(바운스).
- * - Android: 오프셋이 0에 머물고, 아래로 끈 손가락 속도가 양수로 옵니다.
- */
-/**
- * 잘리는 캡션을 말줄임이 들어갈 만큼만 남깁니다. 접힌 줄 수 안에 다 들어가면 null입니다.
- */
-export function getCollapsedCaptionPreview(
-  lines: {text: string; width: number}[],
-  maxWidth: number,
-) {
-  if (lines.length <= COLLAPSED_CAPTION_LINES) {
-    return null;
-  }
-
-  const visibleLines = lines.slice(0, COLLAPSED_CAPTION_LINES);
-  const lastLine = visibleLines[visibleLines.length - 1];
-  // 이모지가 반쪽으로 잘리지 않도록 글자 단위로 나눕니다.
-  const lastCharacters = Array.from(lastLine.text.trimEnd());
-  const overflow = lastLine.width + CAPTION_ELLIPSIS_WIDTH - maxWidth;
-  const removeCount =
-    overflow > 0 && lastLine.width > 0
-      ? Math.ceil((lastCharacters.length * overflow) / lastLine.width)
-      : 0;
-
-  // 끝이 빈 줄이어도 말줄임이 마지막 글자에 바로 이어지도록 끝의 공백과 줄바꿈을 지웁니다.
-  return [
-    ...visibleLines.slice(0, -1).map(line => line.text),
-    lastCharacters
-      .slice(0, Math.max(0, lastCharacters.length - removeCount))
-      .join(''),
-  ]
-    .join('')
-    .trimEnd();
-}
-
-export function shouldDismissCaptionOnDragEnd({
-  offsetY,
-  velocityY,
-  platform,
-}: {
-  offsetY: number;
-  velocityY: number;
-  platform: string;
-}) {
-  if (platform === 'ios') {
-    return offsetY <= -CAPTION_DISMISS_PULL;
-  }
-  return offsetY <= 0 && velocityY >= CAPTION_DISMISS_VELOCITY;
-}
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);

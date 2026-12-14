@@ -31,7 +31,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ## 계획
 - [x] 0. 렌더 수 테스트 추가(`__tests__/reelDetailRenderCount.test.tsx`, 코드를 고치기 전)
-- [ ] 1. 공용 상수·순수 함수를 `reelDetailLayout.ts`로 옮김. Screen은 함수 4개를 다시 export. 코드 동작은 그대로
+- [x] 1. 공용 상수·순수 함수를 `reelDetailLayout.ts`로 옮김. Screen은 함수 4개를 다시 export. 코드 동작은 그대로
 - [ ] 2. `ReelMediaSection`(배경·게시물 이미지·그늘, `postImageRatio` 상태)과 표시 컴포넌트 `ReelTopBar`(뒤로·원본 버튼. props는 `onPressBack`·`onPressOriginal`만, 원본 확인창 `openOriginal`은 Screen에 남김)
 - [ ] 3. `ReelPlacesSection`(시트 손잡이·제목 줄, 장소 불러오기·구독·북마크, 상태 문구)과 그 안의 `ReelReportSection`(제보 상태 2개와 effect, 확인창, 제보 API). 시트 위치(`Animated.View`)와 펼침 상태, 토스트 `notice`는 Screen에 남김(`onNotice` 콜백). `ReelReportSection`은 장소를 다시 불러오는 동안에도 제보 상태가 남도록 늘 마운트하고, 보일지는 `visible` prop으로 안에서 정함
 - [ ] 4. `ReelCollapsedCaptionSection`(작성자·접힌 캡션, 말줄임 `captionPreview` 상태)과 표시 컴포넌트 `ReelCaptionOverlay`(펼친 캡션·접기 버튼). 포커스 ref 2개와 `captionScrollYRef`는 Screen에 두고 props로 넘김
@@ -72,3 +72,4 @@ Screen의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/ReelD
 - 2026-12-14 · 캡션 포커스 ref 2개와 `captionScrollYRef`는 Screen에 둠 · `toggleCaption`과 `panResponder`(한 번만 만들고 ref로 최신 값을 읽음)가 Screen에 있어 옮기면 새 로직이 됨. React 19라 함수 컴포넌트에 ref를 prop으로 넘길 수 있지만, 이름은 `collapsedCaptionRef`·`fullCaptionRef`로 드러냄
 - 2026-12-14 · `ReelMediaSection`(`postImageRatio`)과 `ReelCollapsedCaptionSection`(`captionPreview`)은 가진 상태가 자기 측정값 하나뿐인 경계 사례 · #785 `HistoryItem`과 반대로 Section으로 둠(사용자 결정). 화면의 한 영역(이미지·접힌 캡션)을 맡고 규칙 4(반복) 대상이 아니라서. 기준 2에서 "자기 UI 상태" 규칙 문장과 함께 봄
 - 2026-12-14 · 기준 커밋에서도 `savedBoxRenderCount` 테스트 1개 묶음이 실패함(옛 `saved-places` 경로 import) · 이 브랜치 변경과 무관. #773이 머지되면 사라짐
+- 2026-12-14 · 1단계에서는 두 컴포넌트 이상이 쓸 상수 8개(비율 2개, 시트 모서리, 접힌 캡션 줄 수, 막 색, 말줄임 폭, 캡션 좌우 여백, 접기 줄 높이)와 export 함수 4개, Screen 제스처가 쓰는 캡션 닫기 거리·속도만 `reelDetailLayout.ts`로 옮김 · 한 컴포넌트만 쓰는 상수(이미지 비율, 말줄임 글자, 포커스 지연)는 그 컴포넌트를 나누는 단계에서 함께 옮김. 함수 위에 잘못 붙어 있던 주석(`shouldDismissCaptionOnDragEnd` 설명이 `getCollapsedCaptionPreview` 위에 있음)은 기준 커밋 그대로 옮김
