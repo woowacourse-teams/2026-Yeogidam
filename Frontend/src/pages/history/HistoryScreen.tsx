@@ -72,27 +72,32 @@ export function HistoryScreen({
 }: HistoryScreenProps) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('history');
+  // 아래 ref 3개와 불러오기 상태(cursor, loading, loadingMore, loadMoreFailed, error)는 목록만 그리지만,
+  // 첫 페이지·더 보기·폴링·재시도 함수가 바꾸므로 그 함수들과 함께 Screen에 둔다. 불러오기 로직은 기준 2에서 다시 본다.
   const historyViewedRef = useRef(false);
   // 상태값은 다음 렌더까지 바뀌지 않으므로 같은 커서의 더 보기가 겹치지 않게 ref로 막는다.
   const loadingMoreRef = useRef(false);
   // 첫 페이지 다음까지 읽었으면 커서는 더 보기만 갱신한다.
   const hasLoadedMoreRef = useRef(false);
+  // 🤝 서버에서 받은 공유 목록. 목록 영역이 그리고, 실패 상세의 재시도(새 공유 끼우기)와 제보(제보함 표시)가 바꿉니다.
   const [reels, setReels] = useState<HistoryReel[]>(guestReels ?? []);
   const [cursor, setCursor] = useState<HistoryCursor | null>(null);
   const [loading, setLoading] = useState(guestReels === undefined);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [error, setError] = useState(false);
+  // 🤝 실패 상세가 열렸는지(배치 상태). 목록 영역은 열린 동안 카드 노출을 세지 않고, 실패 상세·안드로이드 뒤로 버튼·밀어서 닫기가 함께 씁니다.
   const [selectedFailure, setSelectedFailure] = useState(!!initialFailureReel);
+  // 🤝 열린 실패 상세의 공유. 목록 영역의 카드 누름이 정하고, 실패 상세가 그리며, 제보하면 제보함으로 바뀝니다.
   const [selectedReel, setSelectedReel] = useState<HistoryReel | null>(initialFailureReel ?? null);
-  // 상세를 닫고 목록으로 돌아올 때의 스크롤 위치. 상세 뒤로가기·재시도가 정하고 목록 영역이 읽는다.
+  // 🤝 상세를 닫고 목록으로 돌아올 때의 스크롤 위치. 상세 뒤로가기·재시도가 정하고 목록 영역이 읽습니다.
   const [scrollOnReturn, setScrollOnReturn] = useState<HistoryScrollOnReturn>('restore');
   useEffect(() => {
     if (!initialFailureReel) return;
     setSelectedReel(initialFailureReel);
     setSelectedFailure(true);
   }, [initialFailureReel]);
-  // 같은 분석 버전이라 서버가 재시도를 받지 않은 항목. 잠시 처리 중으로 보여 준다.
+  // 🤝 같은 분석 버전이라 서버가 재시도를 받지 않은 항목. 실패 상세의 재시도가 넣고, 목록 영역이 잠시 처리 중으로 그립니다.
   const [silentRetryIds, setSilentRetryIds] = useState<ReadonlySet<string>>(() => new Set());
   const silentRetryTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => {

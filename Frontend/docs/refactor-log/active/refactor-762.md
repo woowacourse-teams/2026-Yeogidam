@@ -34,7 +34,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 1. 표시 컴포넌트 분리: `HistoryItem`을 `components/HistoryItem.tsx`로 옮김(코드 그대로), `HistoryHeader`(헤더 2곳 → 컴포넌트 1개, props `backLabel`·`onPressBack`). 카드와 Screen·실패 상세가 함께 쓰는 대체 썸네일 상수와 제목 함수(`getHistoryTitle`·`hasResolvedHistoryTitle`)는 `pages/history/historyReel.ts`로. 커밋 1개
 - [x] 2. 실패 상세를 `components/HistoryFailureDetailSection.tsx`로 옮기며 역할에 맞게 이름 변경. `useHistoryReelDetail`과 실패 문구 함수는 이제 실패 상세만 써서 같은 파일로 함께 옮김. 아래 다시 시도·제보 버튼 영역은 `components/HistoryFailureActionsSection.tsx`로 나눔
 - [x] 3. `HistoryListSection` 분리: 목록 ScrollView, 카드 노출 분석 ref·effect, 날짜 묶기, 스크롤 복원, 바닥 감지, 방금 보낸 공유(`pendingShare`) 상태와 그 구독 effect. 빈 화면 안내는 `HistoryEmptyState` 표시 컴포넌트로. Section에서 `useScreenAnalytics('history')`를 부르지 않음(렌더 수 테스트가 이 호출 수로 Screen 렌더를 세므로)
-- [ ] 4. Screen 정리: 남은 상태마다 쓰는 곳과 남은 이유를 주석으로, 두 영역 이상이 같이 쓰는 상태에 🤝. 코드는 바꾸지 않음
+- [x] 4. Screen 정리: 남은 상태마다 쓰는 곳과 남은 이유를 주석으로, 두 영역 이상이 같이 쓰는 상태에 🤝. 코드는 바꾸지 않음
 - [ ] 5. 테스트(`--runInBand`)·report·실기기 확인 후 PR (`refactor/#756`으로). 실기기 확인은 1·2·3단계 커밋 전(1단계는 목록·실패 상세 두 화면의 헤더를 바꿈)
 
 ## 비교 기준
@@ -75,3 +75,4 @@ Screen의 ref | useRef[(<] | src/pages/history/HistoryScreen.tsx
 - 2026-12-11 · 상세에서 돌아올 때의 스크롤은 Screen이 `scrollOnReturn`(`'restore'` 또는 `'reset'`) 상태 하나로 알리고, 스크롤 위치 ref와 복원은 `HistoryListSection`이 모두 가짐(사용자 결정) · Screen이 스크롤 ref를 계속 갖고 넘기면 목록의 스크롤 처리와 노출 분석이 남의 ref를 읽고 써야 함. 상세 뒤로가기는 `'restore'`, 재시도(MEDIA400_016 포함)는 `'reset'`으로 정하고, 상세를 닫는 상태 변경과 같은 자리에서 바꿔 렌더가 따로 늘지 않음. Section은 상세가 닫히는 렌더의 effect에서 이 값을 읽어 전과 같은 ref 값을 맞춤. 기준 커밋의 재시도도 목록을 맨 위로 옮기지 않고 저장한 위치만 버렸음(`scrollTo`는 복원에만 있음). 이름을 `'top'`이 아니라 `'reset'`으로 한 이유. #777이 들어올 때 상세를 닫는 새 경로가 생기면 그 경로도 `setScrollOnReturn`을 정해야 함
 - 2026-12-11 · 목록에서 보내는 분석 이벤트 6가지(`back`, `open_item`, `load_more`, `retry_load`, `retry_load_more`, `empty_login`)는 Screen의 콜백 안에서 보냄(사용자 결정) · 카드 상태에 따라 게시물 상세·실패 상세로 보내는 것은 화면 사이를 잇는 일이라 Screen에 맞음. 카드가 눌리는지 여부도 Screen이 정해야 해서 `onPressItem` 대신 `getItemPress(reel)`로 누름 함수나 `undefined`를 돌려줌. `useScreenAnalytics('history')`는 Screen 한 곳에만 남음
 - 2026-12-11 · `HistoryListSection`이 300줄 신호를 넘음 · report의 300줄 이상 파일 14 → 15. 노출 분석 계산과 `pendingShare` 구독이 모두 목록 영역만의 로직이라 기준 1 안에서는 더 나눌 경계가 없음. 새 훅을 만들지 않기로 한 이번 사이클의 범위 밖이라, 노출 분석을 훅으로 빼는 것은 기준 2 때 다시 봄
+- 2026-12-14 · 두 영역 이상이 같이 쓰는 Screen 상태 5개(`reels`, `selectedFailure`, `selectedReel`, `scrollOnReturn`, `silentRetryIds`)에 `// 🤝 무엇. 누가 쓰는지` 주석을 닮 · 이 브랜치의 `AGENTS.md`는 아직 `// 기준 2` 주석이라고 쓰지만, 먼저 머지될 #758(#773)이 같은 자리를 🤝로 바꾸고 보관함 Screen도 🤝 형식을 씀. 두 화면의 주석을 맞추려고 🤝를 따름. 목록만 그리는 불러오기 상태 5개와 ref 3개는 🤝가 아니라 "불러오기 함수가 바꿔서 Screen에 남는다"는 주석 한 줄로 묶음
