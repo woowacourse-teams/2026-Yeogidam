@@ -9,9 +9,6 @@ import {
   Animated,
   Linking,
   PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
   StyleSheet,
   type Text as RNText,
   useWindowDimensions,
@@ -19,7 +16,6 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
 import {showAlert} from '../../lib/app-alert';
@@ -29,22 +25,18 @@ import type {Place} from '../../entities/place/types';
 import type {HistoryReel} from '../../entities/content/types';
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
+import {ReelCaptionOverlay} from './components/ReelCaptionOverlay';
+import {ReelCollapsedCaptionSection} from './components/ReelCollapsedCaptionSection';
 import {ReelMediaSection} from './components/ReelMediaSection';
 import {ReelPlacesSection} from './components/ReelPlacesSection';
 import {ReelTopBar} from './components/ReelTopBar';
 import {
   CAPTION_DISMISS_DISTANCE,
   CAPTION_DISMISS_VELOCITY,
-  CAPTION_SCRIM_COLOR,
-  CAPTION_SIDE_PADDING,
-  COLLAPSED_CAPTION_LINES,
   COLLAPSED_RATIO,
   EXPANDED_RATIO,
-  FOLD_BAR_HEIGHT,
   SHEET_RADIUS,
-  getCollapsedCaptionPreview,
   shouldCaptureSheetDrag,
-  shouldDismissCaptionOnDragEnd,
 } from './reelDetailLayout';
 
 // App.tsx와 테스트가 이 파일에서 가져가므로 다시 내보냅니다.
@@ -64,8 +56,6 @@ type ReelDetailScreenProps = {
 };
 
 const CAPTION_TRANSITION_DURATION_MS = 200;
-// 둘째 줄이 줄바꿈으로 끝나면 기본 말줄임이 붙지 않아 직접 붙입니다.
-const CAPTION_ELLIPSIS = '...';
 // 캡션을 펼친 뒤 애니메이션이 끝나고 펼친 캡션으로 스크린 리더 포커스를 옮길 때까지의 시간입니다.
 const CAPTION_OPEN_FOCUS_DELAY_MS = CAPTION_TRANSITION_DURATION_MS + 50;
 // '캡션 접힘' 안내를 다 읽은 뒤 접힌 캡션으로 포커스를 옮깁니다. 포커스를 먼저 옮기면 안내가 끊겨요.
@@ -73,16 +63,6 @@ const CAPTION_CLOSE_FOCUS_DELAY_MS = 900;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
-}
-
-function formatSharedDate(createdAt: string) {
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}.${month}.${day}`;
 }
 
 /** 공유한 게시물 하나의 상세. 원본 이미지 위에 캡션을, 아래 시트에 찾은 장소를 보여 줍니다. */
@@ -105,7 +85,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const authorAccessibilityLabel = reel.instagram_author_username
     ? `작성자 ${reel.instagram_author_username}`
     : null;
-  const sharedDate = formatSharedDate(reel.created_at);
   const collapsedCaptionRef = useRef<RNText>(null);
   const fullCaptionRef = useRef<RNText>(null);
 
@@ -124,7 +103,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   // 접히는 동안에도 페이드가 보이도록 애니메이션이 끝날 때까지 펼친 캡션을 유지합니다.
   const [isCaptionRendered, setIsCaptionRendered] = useState(false);
   const captionProgress = useRef(new Animated.Value(0)).current;
-  const [captionPreview, setCaptionPreview] = useState<string | null>(null);
 
   useEffect(() => {
     if (isCaptionOpen) {
@@ -304,137 +282,35 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
           windowWidth={windowWidth}
         />
 
-        <Animated.View
-          // 시트를 펼치거나 캡션을 펼쳐 접힌 캡션이 보이지 않을 때는 스크린 리더에서도 숨깁니다.
-          accessibilityElementsHidden={isSheetExpanded || isCaptionOpen}
-          importantForAccessibility={
-            isSheetExpanded || isCaptionOpen ? 'no-hide-descendants' : 'auto'
-          }
-          pointerEvents={isSheetExpanded || isCaptionOpen ? 'none' : 'box-none'}
-          style={[
-            styles.infoWrap,
-            {bottom: overlayBottom, opacity: infoOpacity},
-          ]}>
-          {author ? (
-            <Text
-              accessibilityLabel={authorAccessibilityLabel ?? undefined}
-              variant="caption1"
-              color={colors.text.inverse}
-              style={styles.author}>
-              {author}
-            </Text>
-          ) : null}
-          {caption ? (
-            // 접힌 캡션 글을 누르면 전체 캡션이 펼쳐집니다.
-            // 스크린 리더에서는 캡션 내용(텍스트)과 '캡션 전체 보기'(버튼)를 따로 읽도록, 바깥 버튼은 하나로 묶지 않습니다.
-            <Pressable accessible={false} onPress={() => toggleCaption(true)}>
-              {/* 전체 줄바꿈을 재기 위한 숨은 글자입니다. 화면 폭이 같아야 결과가 맞습니다. */}
-              <Text
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                onTextLayout={event =>
-                  setCaptionPreview(
-                    getCollapsedCaptionPreview(
-                      event.nativeEvent.lines,
-                      windowWidth - CAPTION_SIDE_PADDING * 2,
-                    ),
-                  )
-                }
-                variant="body1"
-                color={colors.text.inverse}
-                style={styles.captionMeasure}>
-                {caption}
-              </Text>
-              <Text
-                ref={collapsedCaptionRef}
-                accessibilityLabel={`캡션, ${captionPreview ?? caption}`}
-                numberOfLines={COLLAPSED_CAPTION_LINES}
-                color={colors.text.inverse}>
-                {captionPreview !== null
-                  ? `${captionPreview}${CAPTION_ELLIPSIS}`
-                  : caption}
-              </Text>
-              {/* 화면에는 보이지 않는 스크린 리더용 버튼입니다. 캡션 영역에 겹쳐 두어, 눌러도 캡션을 누른 것과 같습니다. */}
-              <Pressable
-                accessibilityLabel="캡션 전체 보기"
-                accessibilityRole="button"
-                onPress={() => toggleCaption(true)}
-                style={StyleSheet.absoluteFill}
-              />
-            </Pressable>
-          ) : null}
-        </Animated.View>
+        <ReelCollapsedCaptionSection
+          author={author}
+          authorAccessibilityLabel={authorAccessibilityLabel}
+          bottom={overlayBottom}
+          caption={caption}
+          collapsedCaptionRef={collapsedCaptionRef}
+          hidden={isSheetExpanded || isCaptionOpen}
+          onOpen={() => toggleCaption(true)}
+          opacity={infoOpacity}
+          windowWidth={windowWidth}
+        />
 
         {isCaptionOpen || isCaptionRendered ? (
-          <Animated.View
-            // 펼친 캡션이 떠 있는 동안 뒤쪽 요소로 포커스가 새지 않게 막습니다. 닫히는 중에는 숨깁니다.
-            accessibilityElementsHidden={!isCaptionOpen}
-            accessibilityViewIsModal={isCaptionOpen}
-            importantForAccessibility={isCaptionOpen ? 'auto' : 'no-hide-descendants'}
-            pointerEvents={isCaptionOpen ? 'auto' : 'none'}
-            style={[styles.scrim, {opacity: captionProgress}]}>
-            <ScrollView
-              contentContainerStyle={styles.captionContent}
-              onScroll={e => {
-                captionScrollYRef.current = e.nativeEvent.contentOffset.y;
-              }}
-              scrollEventThrottle={16}
-              onScrollEndDrag={e => {
-                const {contentOffset, velocity} = e.nativeEvent;
-                if (
-                  shouldDismissCaptionOnDragEnd({
-                    offsetY: contentOffset.y,
-                    velocityY: velocity?.y ?? 0,
-                    platform: Platform.OS,
-                  })
-                ) {
-                  toggleCaption(false);
-                }
-              }}
-              showsVerticalScrollIndicator={false}
-              style={[
-                styles.captionScroll,
-                {
-                  top: insets.top + 64,
-                  bottom: windowHeight - collapsedTop + FOLD_BAR_HEIGHT + 16,
-                },
-              ]}>
-              <Text
-                accessibilityLabel={[
-                  authorAccessibilityLabel,
-                  sharedDate ? `${sharedDate} 공유` : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                variant="caption1"
-                color={colors.text.inverse}
-                style={styles.captionMeta}>
-                {[author, sharedDate ? `${sharedDate} 공유` : null]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-              <Text ref={fullCaptionRef} color={colors.text.inverse}>
-                {caption}
-              </Text>
-            </ScrollView>
-            {/* 스크롤 영역 밖에 고정해 긴 캡션에서도 항상 보이고 바로 눌립니다. */}
-            <Pressable
-              accessibilityLabel="캡션 접기"
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => toggleCaption(false)}
-              style={[
-                styles.foldButton,
-                {bottom: windowHeight - collapsedTop + 8},
-              ]}>
-              <Text
-                variant="body2Strong"
-                color={colors.text.inverse}
-                style={styles.moreText}>
-                접기
-              </Text>
-            </Pressable>
-          </Animated.View>
+          <ReelCaptionOverlay
+            author={author}
+            authorAccessibilityLabel={authorAccessibilityLabel}
+            caption={caption}
+            collapsedTop={collapsedTop}
+            createdAt={reel.created_at}
+            fullCaptionRef={fullCaptionRef}
+            isOpen={isCaptionOpen}
+            onClose={() => toggleCaption(false)}
+            onScrollY={y => {
+              captionScrollYRef.current = y;
+            }}
+            progress={captionProgress}
+            topInset={insets.top}
+            windowHeight={windowHeight}
+          />
         ) : null}
 
         <ReelTopBar
@@ -489,51 +365,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.screen,
     overflow: 'hidden',
-  },
-  infoWrap: {
-    position: 'absolute',
-    left: CAPTION_SIDE_PADDING,
-    right: CAPTION_SIDE_PADDING,
-    gap: 6,
-    paddingBottom: 18,
-  },
-  author: {
-    opacity: 0.9,
-  },
-  captionMeasure: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    opacity: 0,
-  },
-  foldButton: {
-    position: 'absolute',
-    right: 20,
-    height: FOLD_BAR_HEIGHT,
-    justifyContent: 'center',
-    paddingLeft: 24,
-  },
-  moreText: {
-    opacity: 0.85,
-  },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: CAPTION_SCRIM_COLOR,
-  },
-  captionScroll: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-  },
-  captionContent: {
-    gap: 14,
-  },
-  captionMeta: {
-    opacity: 0.9,
   },
   sheet: {
     position: 'absolute',
