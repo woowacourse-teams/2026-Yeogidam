@@ -3,7 +3,6 @@ import {SwipeBackStack} from '../../components/navigation/SwipeBackStack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -46,6 +45,7 @@ import type {
 import {setLastSeenHistorySnapshot} from '../../lib/history-notification-storage';
 import {getSharedSaveState, setSharedSaveState, subscribeSharedSaveState} from '../../lib/reel-save-state';
 import {HistoryFailureDetailSection} from './components/HistoryFailureDetailSection';
+import {HistoryEmptyState} from './components/HistoryEmptyState';
 import {HistoryHeader} from './components/HistoryHeader';
 import {HistoryItem} from './components/HistoryItem';
 import {hasResolvedHistoryTitle} from './historyReel';
@@ -630,37 +630,13 @@ export function HistoryScreen({
             </Pressable>
           </View>
         ) : displayReels.length === 0 ? (
-          <View style={styles.emptyBody}>
-            <Image
-              source={require('../../assets/illustrations/dami-empty-box-small-cropped.png')}
-              style={styles.emptyCharacter}
-            />
-            <View style={styles.emptyText}>
-              <Text variant="title3" style={styles.emptyTitle}>아직 공유된 콘텐츠가 없어요</Text>
-              <Text variant="body2" color={colors.text.secondary} style={styles.emptyDescription}>
-                {guestReels !== undefined ? (
-                  <>로그인하고 공유한 콘텐츠의{'\n'}장소 추출 결과를 확인해보세요.</>
-                ) : (
-                  <>인스타그램 릴스를 공유하고 장소 추출 결과를{'\n'}확인해보세요.</>
-                )}
-              </Text>
-              {guestReels !== undefined ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="히스토리 로그인"
-                  onPress={() => {
-                    analytics.button('empty_login');
-                    onRequireLogin?.();
-                  }}
-                  style={({pressed}) => [
-                    styles.emptyLoginButton,
-                    pressed && styles.emptyLoginButtonPressed,
-                  ]}>
-                  <Text variant="body1Strong">로그인하기</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
+          <HistoryEmptyState
+            isGuest={guestReels !== undefined}
+            onPressLogin={() => {
+              analytics.button('empty_login');
+              onRequireLogin?.();
+            }}
+          />
         ) : (
           Object.entries(groupedReels).map(([date, dateReels]) => (
             <View key={date} style={styles.group} onLayout={event => {
@@ -753,31 +729,6 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
     paddingHorizontal: 24,
   },
-  emptyBody: { alignItems: 'center', width: '100%' },
-  emptyCharacter: {
-    width: 250,
-    height: 183,
-    transform: [{translateX: -16}],
-    marginBottom: 24,
-  },
-  emptyText: { alignItems: 'center', width: '100%' },
-  emptyTitle: {
-    textAlign: 'center',
-  },
-  emptyDescription: {
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  emptyLoginButton: {
-    width: '100%',
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: colors.primary[300],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  emptyLoginButtonPressed: { opacity: 0.82 },
   instagramIcon: { width: 28, height: 27 },
   group: { marginBottom: 16 },
   stateBody: {
