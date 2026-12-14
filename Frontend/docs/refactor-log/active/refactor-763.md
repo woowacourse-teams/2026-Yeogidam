@@ -33,7 +33,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 0. 렌더 수 테스트 추가(`__tests__/reelDetailRenderCount.test.tsx`, 코드를 고치기 전)
 - [x] 1. 공용 상수·순수 함수를 `reelDetailLayout.ts`로 옮김. Screen은 함수 4개를 다시 export. 코드 동작은 그대로
 - [x] 2. `ReelMediaSection`(배경·게시물 이미지·그늘, `postImageRatio` 상태)과 표시 컴포넌트 `ReelTopBar`(뒤로·원본 버튼. props는 `onPressBack`·`onPressOriginal`만, 원본 확인창 `openOriginal`은 Screen에 남김)
-- [ ] 3. `ReelPlacesSection`(시트 손잡이·제목 줄, 장소 불러오기·구독·북마크, 상태 문구)과 그 안의 `ReelReportSection`(제보 상태 2개와 effect, 확인창, 제보 API). 시트 위치(`Animated.View`)와 펼침 상태, 토스트 `notice`는 Screen에 남김(`onNotice` 콜백). `ReelReportSection`은 장소를 다시 불러오는 동안에도 제보 상태가 남도록 늘 마운트하고, 보일지는 `visible` prop으로 안에서 정함
+- [x] 3. `ReelPlacesSection`(시트 손잡이·제목 줄, 장소 불러오기·구독·북마크, 상태 문구)과 그 안의 `ReelReportSection`(제보 상태 2개와 effect, 확인창, 제보 API). 시트 위치(`Animated.View`)와 펼침 상태, 토스트 `notice`는 Screen에 남김(`onNotice` 콜백). `ReelReportSection`은 장소를 다시 불러오는 동안에도 제보 상태가 남도록 늘 마운트하고, 보일지는 `visible` prop으로 안에서 정함
 - [ ] 4. `ReelCollapsedCaptionSection`(작성자·접힌 캡션, 말줄임 `captionPreview` 상태)과 표시 컴포넌트 `ReelCaptionOverlay`(펼친 캡션·접기 버튼). 포커스 ref 2개와 `captionScrollYRef`는 Screen에 두고 props로 넘김
 - [ ] 5. Screen 정리: 두 영역 이상이 같이 쓰는 상태에 `// 🤝 무엇. 누가 쓰는지`. 코드는 바꾸지 않음
 - [ ] 6. 테스트(`--runInBand`)·report·실기기 확인 후 PR (`refactor/#756`으로). 실기기 확인은 2·3·4단계 커밋 전
@@ -74,3 +74,6 @@ Screen의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/ReelD
 - 2026-12-14 · 기준 커밋에서도 `savedBoxRenderCount` 테스트 1개 묶음이 실패함(옛 `saved-places` 경로 import) · 이 브랜치 변경과 무관. #773이 머지되면 사라짐
 - 2026-12-14 · 1단계에서는 두 컴포넌트 이상이 쓸 상수 8개(비율 2개, 시트 모서리, 접힌 캡션 줄 수, 막 색, 말줄임 폭, 캡션 좌우 여백, 접기 줄 높이)와 export 함수 4개, Screen 제스처가 쓰는 캡션 닫기 거리·속도만 `reelDetailLayout.ts`로 옮김 · 한 컴포넌트만 쓰는 상수(이미지 비율, 말줄임 글자, 포커스 지연)는 그 컴포넌트를 나누는 단계에서 함께 옮김. 함수 위에 잘못 붙어 있던 주석(`shouldDismissCaptionOnDragEnd` 설명이 `getCollapsedCaptionPreview` 위에 있음)은 기준 커밋 그대로 옮김
 - 2026-12-14 · 2단계는 iOS 실기기에서 이미지 배치·그늘·이전 버튼·원본 확인창을 확인한 뒤 커밋함 · 썸네일이 없을 때의 그라데이션 배경은 그대로 옮김. 사용자 확인으로 썸네일이 없는 게시물은 없어 앱에서 닿지 않는 분기. 기준 1은 동작을 바꾸지 않으므로 지울지는 기준 3에서 봄
+- 2026-12-14 · 3단계는 iOS 실기기에서 장소 불러오기·북마크와 토스트·장소 상세 다녀온 뒤 아이콘·제보·시트 펼치기·VoiceOver를 확인한 뒤 커밋함 · 렌더 수: 장소 불러오는 동안 Screen 렌더 4 → 1, 북마크 1번 중 2 → 1, 다른 화면의 북마크 변경 중 1 → 0. 커밋 수와 장소 행 렌더는 그대로(memo 없음). 핵심 지표: Screen의 useState 11 → 5, Screen의 API import 3 → 0
+- 2026-12-14 · `useIsGuest`는 장소 Section으로 옮김 · 비회원 여부는 북마크 버튼과 제보 영역(장소 시트)만 씀
+- 2026-12-14 · `ReelPlacesSection`이 300줄 신호를 넘음(report의 300줄 이상 파일 14 → 15) · 불러오기·구독·북마크가 모두 장소 영역만의 로직이고 제보는 이미 나눴음. 기준 1 안에서는 더 나눌 경계가 없어, 불러오기·북마크를 훅으로 빼는 것은 기준 2 때 봄

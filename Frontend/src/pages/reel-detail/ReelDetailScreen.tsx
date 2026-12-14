@@ -17,39 +17,20 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import {usePostHog} from 'posthog-react-native';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
-import {trackActionFinished, useScreenAnalytics} from '../../analytics/uiEvents';
-import {getHistoryReelDetail, reportHistoryReel} from '../../entities/content/history-api';
-import {saveMediaPlace} from '../../entities/content/saved-media-api';
-import {deleteSavedPlaces} from '../../entities/info/api';
+import {useScreenAnalytics} from '../../analytics/uiEvents';
 import {showAlert} from '../../lib/app-alert';
-import {
-  announce,
-  focusAccessibility,
-  useScreenReaderEnabled,
-} from '../../lib/accessibility';
-import {historyReelPlaceToPlace} from '../../entities/content/convert';
+import {announce, focusAccessibility} from '../../lib/accessibility';
 import {normalizeReelCaption} from '../../entities/content/title';
 import type {Place} from '../../entities/place/types';
-import type {
-  HistoryReel,
-  HistoryReelPlace,
-} from '../../entities/content/types';
-import {PlaceListRow} from '../../components/place/PlaceListRow';
-import {
-  PLACE_SAVED_MESSAGE,
-  PLACE_UNSAVED_MESSAGE,
-  subscribeSavedPlaceChanged,
-} from '../../lib/saved-place-events';
+import type {HistoryReel} from '../../entities/content/types';
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
-import {useIsGuest} from '../../lib/auth/session';
 import {ReelMediaSection} from './components/ReelMediaSection';
+import {ReelPlacesSection} from './components/ReelPlacesSection';
 import {ReelTopBar} from './components/ReelTopBar';
 import {
   CAPTION_DISMISS_DISTANCE,
@@ -104,35 +85,17 @@ function formatSharedDate(createdAt: string) {
   return `${date.getFullYear()}.${month}.${day}`;
 }
 
-type PlacesState =
-  | {status: 'loading'}
-  | {status: 'error'}
-  | {status: 'ready'; places: HistoryReelPlace[]};
-
 /** 공유한 게시물 하나의 상세. 원본 이미지 위에 캡션을, 아래 시트에 찾은 장소를 보여 줍니다. */
 export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDetailScreenProps) {
-  // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
-  const isGuest = useIsGuest();
   const analytics = useScreenAnalytics('reel_detail');
-  const posthog = usePostHog();
   const insets = useSafeAreaInsets();
   const {height: windowHeight, width: windowWidth} = useWindowDimensions();
   const collapsedTop = Math.round(windowHeight * COLLAPSED_RATIO);
   const expandedTop = Math.round(windowHeight * EXPANDED_RATIO);
 
-  const [placesState, setPlacesState] = useState<PlacesState>({
-    status: 'loading',
-  });
   const [isCaptionOpen, setIsCaptionOpen] = useState(false);
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
-  const [savingPlaceIds, setSavingPlaceIds] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<BookmarkNotice | null>(null);
-  const [isReported, setIsReported] = useState(reel.reported === true);
-  const [isReporting, setIsReporting] = useState(false);
-
-  useEffect(() => {
-    setIsReported(reel.reported === true);
-  }, [reel.id, reel.reported]);
 
   const caption = normalizeReelCaption(reel.instagram_description);
   const author = reel.instagram_author_username
@@ -143,128 +106,15 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
     ? `작성자 ${reel.instagram_author_username}`
     : null;
   const sharedDate = formatSharedDate(reel.created_at);
-  const screenReaderEnabled = useScreenReaderEnabled();
   const collapsedCaptionRef = useRef<RNText>(null);
   const fullCaptionRef = useRef<RNText>(null);
-  const [sheetHeaderHeight, setSheetHeaderHeight] = useState(0);
 
-  // 이 화면 위에 연 장소 상세에서 북마크를 바꾸면 돌아왔을 때 아이콘이 맞도록 반영합니다.
-  useEffect(
-    () =>
-      subscribeSavedPlaceChanged(({placeId, savedPlaceId}) => {
-        setPlacesState(current =>
-          current.status !== 'ready'
-            ? current
-            : {
-                ...current,
-                places: current.places.map(item =>
-                  item.place?.id === placeId ? {...item, savedPlaceId} : item,
-                ),
-              },
-        );
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    let isMounted = true;
-    setPlacesState({status: 'loading'});
-    getHistoryReelDetail(reel)
-      .then(detail => {
-        if (!isMounted) {
-          return;
-        }
-        setPlacesState({
-          status: 'ready',
-          places: detail.extraction?.extraction_places ?? [],
-        });
-      })
-      .catch(() => {
-        if (isMounted) {
-          setPlacesState({status: 'error'});
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [reel]);
-
-  const toggleSavedPlace = useCallback(async (item: HistoryReelPlace) => {
-    const placeId = item.place?.id;
-    if (!placeId || savingPlaceIds.has(placeId)) return;
-    setSavingPlaceIds(current => new Set(current).add(placeId));
-    const actionName = item.savedPlaceId ? 'reel_place_unbookmark' : 'reel_place_bookmark';
-    try {
-      let savedPlaceId: string | null;
-      if (item.savedPlaceId) {
-        await deleteSavedPlaces([item.savedPlaceId]);
-        savedPlaceId = null;
-      } else {
-        savedPlaceId = await saveMediaPlace(reel.id, placeId);
-      }
-      trackActionFinished(posthog, actionName, 'success');
-      setPlacesState(current => current.status !== 'ready' ? current : {
-        ...current,
-        places: current.places.map(place => place.place?.id === placeId
-          ? {...place, savedPlaceId}
-          : place),
-      });
-      const message = savedPlaceId ? PLACE_SAVED_MESSAGE : PLACE_UNSAVED_MESSAGE;
-      setNotice(current => ({
-        id: (current?.id ?? 0) + 1,
-        message,
-      }));
-      // 화면 아래 토스트는 스크린 리더가 읽지 않으므로 결과를 따로 안내합니다.
-      announce(message);
-    } catch (error) {
-      trackActionFinished(posthog, actionName, 'failure', {
-        failure_type: (error as {errorCode?: string}).errorCode ?? 'unknown',
-      });
-      showAlert('장소를 저장하지 못했어요.', (error as {message?: string}).message);
-    } finally {
-      setSavingPlaceIds(current => {
-        const next = new Set(current);
-        next.delete(placeId);
-        return next;
-      });
-    }
-  }, [posthog, reel.id, savingPlaceIds]);
-
-  const confirmReport = useCallback(() => {
-    if (isReported || isReporting) return;
-    analytics.button('report');
-    analytics.modal('report_confirm');
-    showAlert('제보할까요?', '', [
-      {
-        text: '취소',
-        style: 'cancel',
-        onPress: () => analytics.button('report_confirm_cancel'),
-      },
-      {
-        text: '확인',
-        onPress: () => {
-          analytics.button('report_confirm_ok');
-          setIsReporting(true);
-          reportHistoryReel(reel.id)
-            .then(() => {
-              // 히스토리 상세의 제보와 같은 이름으로 남기고 화면으로 구분합니다.
-              trackActionFinished(posthog, 'history_report', 'success', {
-                screen_name: 'reel_detail',
-              });
-              setIsReported(true);
-              onReported?.(reel.id);
-            })
-            .catch(() => {
-              trackActionFinished(posthog, 'history_report', 'failure', {
-                screen_name: 'reel_detail',
-              });
-              showAlert('제보하지 못했어요.', '잠시 후 다시 시도해주세요.');
-            })
-            .finally(() => setIsReporting(false));
-        },
-      },
-    ]);
-  }, [analytics, isReported, isReporting, onReported, posthog, reel.id]);
+  const showNotice = useCallback((message: string) => {
+    setNotice(current => ({
+      id: (current?.id ?? 0) + 1,
+      message,
+    }));
+  }, []);
 
   // 시트 위쪽 y 위치(접힘 collapsedTop ↔ 끌어올림 expandedTop). 오버레이 위치도 이 값에서 계산합니다.
   const sheetTop = useRef(new Animated.Value(collapsedTop)).current;
@@ -444,9 +294,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const sheetTranslateY = Animated.subtract(sheetTop, expandedTop);
   const sheetHeight = windowHeight - expandedTop;
 
-  const placesCount =
-    placesState.status === 'ready' ? placesState.places.length : 0;
-
   return (
     <CopyToastProvider bottomOffset={insets.bottom + 16} notice={notice}>
       <View style={styles.container} {...panResponder.panHandlers}>
@@ -608,150 +455,29 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
               transform: [{translateY: sheetTranslateY}],
             },
           ]}>
-          <Pressable
-            // 안쪽 개수 글자가 label에 덮여 읽히지 않으므로 개수를 label에 넣습니다.
-            accessibilityHint={
-              isSheetExpanded ? '두 번 탭하면 목록을 접어요' : '두 번 탭하면 목록을 펼쳐요'
+          <ReelPlacesSection
+            bottomInset={insets.bottom}
+            collapsedTop={collapsedTop}
+            isSheetExpanded={isSheetExpanded}
+            onNotice={showNotice}
+            onOpenPlace={
+              onOpenPlace
+                ? place => {
+                    analytics.button('open_place_detail');
+                    onOpenPlace(place);
+                  }
+                : undefined
             }
-            accessibilityLabel={
-              placesState.status === 'ready'
-                ? `찾은 장소 ${placesCount}곳`
-                : '찾은 장소'
-            }
-            accessibilityRole="button"
-            accessibilityState={{expanded: isSheetExpanded}}
-            onLayout={event => setSheetHeaderHeight(event.nativeEvent.layout.height)}
-            onPress={() => {
+            onReported={onReported}
+            onToggleSheet={() => {
               analytics.button(isSheetExpanded ? 'sheet_collapse' : 'sheet_expand');
               snapSheet(!isSheetExpanded);
             }}
-            style={styles.sheetDragArea}>
-            <View style={styles.handle} />
-            <View style={styles.sheetHeader}>
-              <Text variant="body1Strong">찾은 장소</Text>
-              {placesState.status === 'ready' ? (
-                <Text variant="body1Strong" color={colors.primary[600]}>
-                  {placesCount}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
-          <ScrollView
-            contentContainerStyle={[
-              styles.sheetContent,
-              {paddingBottom: insets.bottom + 24},
-            ]}
-            // 접힌 시트는 목록 아래쪽이 화면 밖에 있어 스크린 리더가 위의 몇 개에만 닿습니다.
-            // 스크린 리더가 켜져 있으면 목록 높이를 보이는 영역에 맞추고 스크롤을 켜, 다음 장소로 넘길 때 자동으로 스크롤되게 합니다.
-            scrollEnabled={isSheetExpanded || screenReaderEnabled}
-            showsVerticalScrollIndicator={false}
-            style={
-              screenReaderEnabled && !isSheetExpanded
-                ? {maxHeight: Math.max(0, windowHeight - collapsedTop - sheetHeaderHeight)}
-                : undefined
-            }>
-            {placesState.status === 'loading' ? (
-              <Text
-                variant="body2"
-                color={colors.text.tertiary}
-                style={styles.stateText}>장소를 불러오고 있어요.</Text>
-            ) : placesState.status === 'error' ? (
-              <Text
-                variant="body2"
-                color={colors.text.tertiary}
-                style={styles.stateText}>장소를 불러오지 못했어요.</Text>
-            ) : placesState.places.length === 0 ? (
-              <Text
-                variant="body2"
-                color={colors.text.tertiary}
-                style={styles.stateText}>
-                {reel.processing_status === 'COMPLETED'
-                  ? '찾은 장소가 없어요.'
-                  : reel.processing_status === 'FAILED'
-                    ? '장소를 찾지 못했어요.'
-                    : '장소를 찾고 있어요.'}
-              </Text>
-            ) : (
-              placesState.places.map(item => {
-                const place = item.place;
-                if (!place) {
-                  return null;
-                }
-                return (
-                  <PlaceListRow
-                    key={item.id}
-                    accessibilityLabel={`${place.name} 장소 상세 보기`}
-                    accessibilityRole="button"
-                    address={place.road_address ?? place.address ?? ''}
-                    category={place.category}
-                    disabled={!onOpenPlace}
-                    image={place.thumbnail_url ? {uri: place.thumbnail_url} : undefined}
-                    name={place.name}
-                    onPress={() => {
-                      const detailPlace = historyReelPlaceToPlace(item);
-                      if (detailPlace) {
-                        analytics.button('open_place_detail');
-                        onOpenPlace?.(detailPlace);
-                      }
-                    }}
-                    trailing={
-                      reel.processing_status === 'COMPLETED' && !isGuest ? (
-                        <Pressable
-                          accessibilityLabel={`${place.name} ${item.savedPlaceId ? '북마크 해제' : '북마크하기'}`}
-                          accessibilityRole="button"
-                          disabled={savingPlaceIds.has(place.id)}
-                          onPress={() => {
-                            analytics.button(
-                              item.savedPlaceId ? 'unbookmark_place' : 'bookmark_place',
-                            );
-                            toggleSavedPlace(item);
-                          }}
-                          style={styles.savePlaceButton}>
-                          <MaterialIcons
-                            color={item.savedPlaceId ? colors.primary[600] : colors.text.tertiary}
-                            name={item.savedPlaceId ? 'bookmark' : 'bookmark-border'}
-                            size={25}
-                          />
-                        </Pressable>
-                      ) : null
-                    }
-                  />
-                );
-              })
-            )}
-            {placesState.status === 'ready' && reel.processing_status === 'COMPLETED' && !isGuest ? (
-              <View style={styles.reportSection}>
-                {/* 안내 문구는 제보 버튼 label에 합쳐 한 번에 읽히게 하고, 따로는 읽지 않습니다. */}
-                <Text
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  variant="body2Strong"
-                  color={colors.text.placeholder}
-                  style={styles.reportHint}>
-                  장소가 빠졌거나 잘못 찾았나요?
-                </Text>
-                <Pressable
-                  accessibilityLabel={
-                    isReported ? '제보 완료' : '장소가 빠졌거나 잘못 찾았다면 제보하기'
-                  }
-                  accessibilityRole="button"
-                  disabled={isReported || isReporting}
-                  onPress={confirmReport}
-                  style={styles.reportButton}>
-                  <MaterialIcons
-                    color={isReported ? colors.text.placeholder : colors.primary[600]}
-                    name="outlined-flag"
-                    size={23}
-                  />
-                  <Text
-                    variant="headline"
-                    color={isReported ? colors.text.placeholder : colors.primary[600]}>
-                    {isReported ? '제보 완료' : '제보하기'}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </ScrollView>
+            reel={reel}
+            trackButton={analytics.button}
+            trackModal={analytics.modal}
+            windowHeight={windowHeight}
+          />
         </Animated.View>
       </View>
     </CopyToastProvider>
@@ -821,52 +547,5 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: -4},
     shadowRadius: 16,
     elevation: 12,
-  },
-  sheetDragArea: {
-    paddingTop: 10,
-    paddingHorizontal: 20,
-    paddingBottom: 6,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 12,
-    backgroundColor: colors.border.default,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sheetContent: {
-    paddingHorizontal: 20,
-  },
-  reportSection: {
-    alignItems: 'center',
-    paddingTop: 48,
-    paddingBottom: 52,
-  },
-  reportHint: {
-    textAlign: 'center',
-  },
-  reportButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 16,
-  },
-  stateText: {
-    paddingVertical: 24,
-    textAlign: 'center',
-  },
-  savePlaceButton: {
-    width: 36,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
