@@ -7,7 +7,6 @@ import React, {
 } from 'react';
 import {
   Animated,
-  Image,
   Linking,
   PanResponder,
   Platform,
@@ -18,7 +17,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -51,6 +49,8 @@ import {
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
 import {useIsGuest} from '../../lib/auth/session';
+import {ReelMediaSection} from './components/ReelMediaSection';
+import {ReelTopBar} from './components/ReelTopBar';
 import {
   CAPTION_DISMISS_DISTANCE,
   CAPTION_DISMISS_VELOCITY,
@@ -82,15 +82,7 @@ type ReelDetailScreenProps = {
   onOpenPlace?: (place: Place) => void;
 };
 
-const CAPTION_SHADE_SOLID_START = 0.6;
 const CAPTION_TRANSITION_DURATION_MS = 200;
-const BACKDROP_BLUR_RADIUS = 24;
-// 릴스(9:16)가 좌우 여백 없이 가로에 꽉 차는 높이입니다. 아래 일부는 시트 뒤로 들어갑니다.
-const REEL_HEIGHT_RATIO = 16 / 9;
-// 이보다 세로로 긴 사진만 릴스로 보고 가로에 꽉 채웁니다.
-const TALL_POST_MIN_RATIO = 1.6;
-// 짧은 사진 위아래로 남는 공간 중 위쪽이 차지하는 비율. 가운데(0.5)보다 살짝 아래에 둡니다.
-const POST_IMAGE_TOP_RATIO = 0.6;
 // 둘째 줄이 줄바꿈으로 끝나면 기본 말줄임이 붙지 않아 직접 붙입니다.
 const CAPTION_ELLIPSIS = '...';
 // 캡션을 펼친 뒤 애니메이션이 끝나고 펼친 캡션으로 스크린 리더 포커스를 옮길 때까지의 시간입니다.
@@ -155,11 +147,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const collapsedCaptionRef = useRef<RNText>(null);
   const fullCaptionRef = useRef<RNText>(null);
   const [sheetHeaderHeight, setSheetHeaderHeight] = useState(0);
-  const thumbnail = reel.local_thumbnail_source
-    ? reel.local_thumbnail_source
-    : reel.instagram_thumbnail_url
-      ? {uri: reel.instagram_thumbnail_url}
-      : null;
 
   // 이 화면 위에 연 장소 상세에서 북마크를 바꾸면 돌아왔을 때 아이콘이 맞도록 반영합니다.
   useEffect(
@@ -288,7 +275,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const [isCaptionRendered, setIsCaptionRendered] = useState(false);
   const captionProgress = useRef(new Animated.Value(0)).current;
   const [captionPreview, setCaptionPreview] = useState<string | null>(null);
-  const [postImageRatio, setPostImageRatio] = useState<number | null>(null);
 
   useEffect(() => {
     if (isCaptionOpen) {
@@ -458,67 +444,17 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const sheetTranslateY = Animated.subtract(sheetTop, expandedTop);
   const sheetHeight = windowHeight - expandedTop;
 
-  // 릴스는 가로에 꽉 채우고, 그보다 짧은 사진은 시트 위 남은 공간의 세로 가운데에 둡니다.
-  const isTallPost =
-    postImageRatio !== null && postImageRatio >= TALL_POST_MIN_RATIO;
-  const shortPostHeight =
-    postImageRatio === null
-      ? collapsedTop
-      : Math.min(collapsedTop, windowWidth * postImageRatio);
-  const postImageHeight = isTallPost
-    ? Math.max(collapsedTop, windowWidth * REEL_HEIGHT_RATIO)
-    : shortPostHeight;
-  const postImageTop = isTallPost
-    ? 0
-    : Math.round((collapsedTop - shortPostHeight) * POST_IMAGE_TOP_RATIO);
-
   const placesCount =
     placesState.status === 'ready' ? placesState.places.length : 0;
 
   return (
     <CopyToastProvider bottomOffset={insets.bottom + 16} notice={notice}>
       <View style={styles.container} {...panResponder.panHandlers}>
-        {thumbnail ? (
-          <>
-            {/* 게시물 비율과 관계없이 잘리지 않게 전체를 보여 주고, 남는 공간은 같은 사진을 흐려 채웁니다. */}
-            <Image
-              blurRadius={BACKDROP_BLUR_RADIUS}
-              source={thumbnail}
-              style={styles.backdrop}
-            />
-            <Image
-              onLoad={event => {
-                const {width, height} = event.nativeEvent.source;
-                setPostImageRatio(height / width);
-              }}
-              source={thumbnail}
-              style={[
-                styles.postImage,
-                {top: postImageTop, height: postImageHeight},
-              ]}
-            />
-          </>
-        ) : (
-          <LinearGradient
-            colors={[colors.primary[300], colors.primary[100]]}
-            end={{x: 1, y: 1}}
-            start={{x: 0, y: 0}}
-            style={styles.backdrop}
-          />
-        )}
-        <LinearGradient
-          // 접힌 캡션이 시작되는 높이부터 펼친 캡션의 배경과 같은 어둡기로 이어 글씨가 잘 보이게 하고,
-          // 시트의 둥근 모서리 뒤로 밝은 원본 이미지가 비치지 않도록 시트 윗선 아래까지 덮습니다.
-          colors={['transparent', CAPTION_SCRIM_COLOR, CAPTION_SCRIM_COLOR]}
-          locations={[0, CAPTION_SHADE_SOLID_START, 1]}
-          pointerEvents="none"
-          style={[
-            styles.shade,
-            {
-              top: windowHeight * 0.355,
-              height: windowHeight * 0.355 + SHEET_RADIUS,
-            },
-          ]}
+        <ReelMediaSection
+          collapsedTop={collapsedTop}
+          reel={reel}
+          windowHeight={windowHeight}
+          windowWidth={windowWidth}
         />
 
         <Animated.View
@@ -654,34 +590,14 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
           </Animated.View>
         ) : null}
 
-        <View style={[styles.topBar, {top: insets.top + 4}]}>
-          <Pressable
-            accessibilityLabel="이전 화면으로 돌아가기"
-            accessibilityRole="button"
-            onPress={() => {
-              analytics.button('back');
-              onBack();
-            }}
-            style={styles.backButton}>
-            <MaterialIcons color={colors.text.primary} name="chevron-left" size={28} />
-          </Pressable>
-          <View style={styles.topBarActions}>
-            {reel.instagram_url ? (
-              <Pressable
-                accessibilityLabel="원본 게시물 보기"
-                accessibilityRole="button"
-                onPress={openOriginal}
-                style={styles.originalButton}>
-                <Image
-                  source={require('../../assets/icons/instagram-logo.png')}
-                  style={styles.originalIcon}
-                />
-                <Text variant="label">원본</Text>
-                <MaterialIcons color={colors.text.primary} name="north-east" size={13} />
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
+        <ReelTopBar
+          onPressBack={() => {
+            analytics.button('back');
+            onBack();
+          }}
+          onPressOriginal={reel.instagram_url ? openOriginal : undefined}
+          top={insets.top + 4}
+        />
 
         <Animated.View
           style={[
@@ -848,28 +764,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.screen,
     overflow: 'hidden',
   },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  shade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-  },
-  postImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    resizeMode: 'contain',
-  },
   infoWrap: {
     position: 'absolute',
     left: CAPTION_SIDE_PADDING,
@@ -914,41 +808,6 @@ const styles = StyleSheet.create({
   },
   captionMeta: {
     opacity: 0.9,
-  },
-  topBar: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  topBarActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bg.screen,
-  },
-  originalButton: {
-    height: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: colors.bg.screen,
-  },
-  originalIcon: {
-    width: 16,
-    height: 16,
-    borderRadius: 4,
   },
   sheet: {
     position: 'absolute',
