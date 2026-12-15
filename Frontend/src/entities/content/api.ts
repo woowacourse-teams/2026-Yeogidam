@@ -104,20 +104,36 @@ export function detectContentType(url: string): ContentType {
   return normalizeInstagramContentUrl(url) ? 'instagram_reel' : 'unsupported';
 }
 
+const INSTAGRAM_POST_TYPES = ['reel', 'p'];
+
+/**
+ * 인스타그램 게시물 링크면 서버에 보낼 주소를, 아니면 null을 돌려줍니다.
+ * - `/reel/{코드}`, `/p/{코드}`: 경로 맨 앞만 보고 `https://www.instagram.com/{종류}/{코드}/`로 정리합니다.
+ * - `/reels/{코드}`, `/share/...`: 서버가 처리하므로 주소를 바꾸지 않고 그대로 보냅니다.
+ *   `/share/` 뒤의 값은 게시물 코드가 아니라 공유용 값이고, 실제 게시물 주소로 바꾸는 일은 서버가 합니다.
+ */
 export function normalizeInstagramContentUrl(url: string): string | null {
   try {
-    const parsedUrl = new URL(url.trim());
+    const trimmedUrl = url.trim();
+    const parsedUrl = new URL(trimmedUrl);
     const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
     if (hostname !== 'instagram.com') return null;
 
-    const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
-    const contentIndex = pathParts.findIndex(
-      part => part === 'reel' || part === 'p',
-    );
-    const shortcode = pathParts[contentIndex + 1];
-    if (contentIndex < 0 || !shortcode) return null;
+    const [first, second, third, ...rest] = parsedUrl.pathname
+      .split('/')
+      .filter(Boolean);
 
-    return `https://www.instagram.com/${pathParts[contentIndex]}/${shortcode}/`;
+    if (INSTAGRAM_POST_TYPES.includes(first) && second && !third) {
+      return `https://www.instagram.com/${first}/${second}/`;
+    }
+
+    const isReelsLink = first === 'reels' && Boolean(second) && !third;
+    const isShareLink =
+      first === 'share' &&
+      rest.length === 0 &&
+      ((second && !third) ||
+        (INSTAGRAM_POST_TYPES.includes(second) && Boolean(third)));
+    if (isReelsLink || isShareLink) return trimmedUrl;
   } catch {
     // The caller handles unsupported or malformed URLs uniformly.
   }

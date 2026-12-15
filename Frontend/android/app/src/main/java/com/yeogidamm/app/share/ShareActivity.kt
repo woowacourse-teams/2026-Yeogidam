@@ -380,9 +380,21 @@ private fun extractInstagramUrl(text: String): String? {
         if (host != "instagram.com") continue
 
         val parts = uri.pathSegments.filter { it.isNotBlank() }
-        val contentIndex = parts.indexOfFirst { it == "reel" || it == "p" }
-        if (contentIndex < 0 || contentIndex + 1 >= parts.size) continue
-        return "https://www.instagram.com/${parts[contentIndex]}/${parts[contentIndex + 1]}/"
+        // 게시물 종류는 경로 맨 앞만 본다. /share/reel/{값}의 값은 게시물 코드가 아니다.
+        if (parts.size == 2 && parts[0] in INSTAGRAM_POST_TYPES) {
+            return "https://www.instagram.com/${parts[0]}/${parts[1]}/"
+        }
+        // /reels, /share 링크는 서버가 처리하므로 받은 그대로 보낸다.
+        if (isInstagramPassThroughLink(parts)) return candidate
     }
     return null
+}
+
+private val INSTAGRAM_POST_TYPES = setOf("reel", "p")
+
+/** `/reels/{코드}`, `/share/{값}`, `/share/reel/{값}`, `/share/p/{값}` */
+private fun isInstagramPassThroughLink(parts: List<String>): Boolean = when (parts.firstOrNull()) {
+    "reels" -> parts.size == 2
+    "share" -> parts.size == 2 || (parts.size == 3 && parts[1] in INSTAGRAM_POST_TYPES)
+    else -> false
 }

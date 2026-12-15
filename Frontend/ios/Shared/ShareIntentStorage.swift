@@ -495,12 +495,26 @@ enum ShareIntentStorage {
       return false
     }
     let pathParts = url.path.split(separator: "/").map(String.init)
-    guard
-      let contentIndex = pathParts.firstIndex(where: { $0 == "reel" || $0 == "p" })
-    else {
+    return isInstagramPostPath(pathParts) || isInstagramPassThroughPath(pathParts)
+  }
+
+  private static let instagramPostTypes: Set<String> = ["reel", "p"]
+
+  /// 게시물 종류는 경로 맨 앞만 본다. `/share/reel/{값}`의 값은 게시물 코드가 아니다.
+  private static func isInstagramPostPath(_ pathParts: [String]) -> Bool {
+    pathParts.count == 2 && instagramPostTypes.contains(pathParts[0])
+  }
+
+  /// `/reels/{코드}`, `/share/{값}`, `/share/reel/{값}`, `/share/p/{값}`. 서버가 처리하므로 받은 그대로 보낸다.
+  private static func isInstagramPassThroughPath(_ pathParts: [String]) -> Bool {
+    switch pathParts.first {
+    case "reels":
+      return pathParts.count == 2
+    case "share":
+      return pathParts.count == 2 || (pathParts.count == 3 && instagramPostTypes.contains(pathParts[1]))
+    default:
       return false
     }
-    return pathParts.indices.contains(contentIndex + 1) && !pathParts[contentIndex + 1].isEmpty
   }
 
   private static func normalizeInstagramURL(_ value: String) -> String {
@@ -512,17 +526,17 @@ enum ShareIntentStorage {
       return value
     }
 
+    let pathParts = url.path.split(separator: "/").map(String.init)
+    // /reels, /share 링크는 받은 그대로 서버에 보낸다.
+    if isInstagramPassThroughPath(pathParts) {
+      return value
+    }
+
     var components = URLComponents()
     components.scheme = "https"
     components.host = "www.instagram.com"
-    let pathParts = url.path.split(separator: "/").map(String.init)
-    if
-      let contentIndex = pathParts.firstIndex(where: { $0 == "reel" || $0 == "p" }),
-      pathParts.indices.contains(contentIndex + 1)
-    {
-      let contentType = pathParts[contentIndex]
-      let shortcode = pathParts[contentIndex + 1]
-      components.path = "/\(contentType)/\(shortcode)/"
+    if isInstagramPostPath(pathParts) {
+      components.path = "/\(pathParts[0])/\(pathParts[1])/"
     } else {
       components.path = url.path.hasSuffix("/") ? url.path : "\(url.path)/"
     }

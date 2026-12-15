@@ -69,6 +69,37 @@ test('이미 추출이 끝난 공유는 재사용 완료로 돌려준다', async
   ).resolves.toEqual({reelId: '3', status: 'COMPLETED', reused: true});
 });
 
+test.each([
+  'https://www.instagram.com/reels/DC6XqabNbND/?igsh=1',
+  'https://www.instagram.com/share/reel/BAg-LHRSfV',
+  'https://www.instagram.com/share/p/BAg-LHRSfV/',
+  'https://www.instagram.com/share/BAg-LHRSfV?igsh=123',
+])('/reels·/share 링크(%s)는 주소를 바꾸지 않고 그대로 보낸다', async url => {
+  request.mockResolvedValue({sharedMediaId: 12, extractionStatus: 'EXTRACTING'});
+
+  await saveContent(url, 'url_input');
+
+  expect(request).toHaveBeenCalledWith('/api/v1/shares', {
+    method: 'POST',
+    body: {instagramUrl: url},
+  });
+});
+
+test.each([
+  'https://www.instagram.com/someone/reel/abc/',
+  'https://www.instagram.com/explore/p/abc/',
+  'https://www.instagram.com/reel/',
+  'https://www.instagram.com/reels/',
+  'https://www.instagram.com/someone/reels/',
+  'https://www.instagram.com/reel/abc/extra/',
+  'https://www.instagram.com/share/',
+  'https://www.instagram.com/share/stories/abc/',
+])('게시물 종류가 경로 맨 앞이 아닌 링크(%s)는 보내지 않는다', async url => {
+  await expect(saveContent(url, 'url_input'))
+    .rejects.toMatchObject({errorCode: 'REEL400_001'});
+  expect(request).not.toHaveBeenCalled();
+});
+
 test('지원하지 않는 URL은 추출 요청을 보내지 않는다', async () => {
   await expect(saveContent('https://example.com/reel/abc', 'url_input'))
     .rejects.toMatchObject({errorCode: 'REEL400_001'});
