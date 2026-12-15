@@ -228,7 +228,8 @@ struct ShareIntentPayload: Codable {
 
 enum ShareIntentStorageError: LocalizedError {
   case appGroupUnavailable
-  case unsupportedContent
+  /// 지원하지 않는 공유 내용. `linkShape`는 PostHog에 남길 링크 모양이다.
+  case unsupportedContent(linkShape: String)
   case missingConfiguration
   case secureStoreFailure(OSStatus)
   case resultStoreFailure
@@ -486,6 +487,43 @@ enum ShareIntentStorage {
     return urls.first?.absoluteString
   }
 
+  /// 막힌 링크가 어떤 모양인지 PostHog에 남길 값. 주소 전체나 게시물 코드는 남기지 않는다.
+  /// RN `getInstagramLinkShape`, Android `instagramLinkShape`와 값을 맞춘다.
+  static func instagramLinkShape(in text: String) -> String {
+    guard
+      let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue),
+      !text.isEmpty
+    else {
+      return "not_url"
+    }
+    let urls = detector.matches(in: text, options: [], range: NSRange(location: 0, length: text.utf16.count))
+      .compactMap(\.url)
+      .filter { $0.host != nil }
+    if urls.isEmpty { return "not_url" }
+    guard let url = urls.first(where: {
+      let host = $0.host?.lowercased()
+      return host == "instagram.com" || host == "www.instagram.com"
+    }) else {
+      return "not_instagram"
+    }
+
+    let pathParts = url.path.split(separator: "/").map(String.init)
+    let first = pathParts.first
+    let second = pathParts.count > 1 ? pathParts[1] : nil
+    switch first {
+    case "reel", "reels", "p":
+      return first ?? "other_instagram"
+    case "share":
+      if second == "reel" { return "share_reel" }
+      if second == "p" { return "share_p" }
+      return "share"
+    case "stories":
+      return "stories"
+    default:
+      return pathParts.count == 1 ? "profile" : "other_instagram"
+    }
+  }
+
   static func isInstagramContentURL(_ value: String) -> Bool {
     guard
       let url = URL(string: value),
@@ -662,7 +700,7 @@ enum ShareAnalyticsStore {
     "reel_share_outcome_viewed": ["outcome", "reason"],
     "reel_share_action_clicked": ["action", "result"],
     "reel_share_card_dismissed": ["method", "card_state"],
-    "share_local_save_resolved": ["outcome"],
+    "share_local_save_resolved": ["outcome", "link_shape"],
     "share_delivery_status_changed": ["delivery_status", "reason"],
     "extraction_request_started": [],
     "extraction_request_finished": ["outcome", "response_status", "failure_type", "content_id"],

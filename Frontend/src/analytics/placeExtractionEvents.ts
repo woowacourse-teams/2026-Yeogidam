@@ -55,7 +55,7 @@ const EVENT_KEYS: Record<ShareExtractionEventName, string[]> = {
   reel_share_outcome_viewed: ['outcome', 'reason'],
   reel_share_action_clicked: ['action', 'result'],
   reel_share_card_dismissed: ['method', 'card_state'],
-  share_local_save_resolved: ['outcome'],
+  share_local_save_resolved: ['outcome', 'link_shape'],
   share_delivery_status_changed: ['delivery_status', 'reason'],
   extraction_request_started: [],
   extraction_request_finished: [

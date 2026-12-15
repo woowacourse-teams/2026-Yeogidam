@@ -107,6 +107,46 @@ export function detectContentType(url: string): ContentType {
 const INSTAGRAM_POST_TYPES = ['reel', 'p'];
 
 /**
+ * 링크가 어떤 모양인지 PostHog에 남길 값입니다. 주소 전체나 게시물 코드는 남기지 않습니다.
+ * 인스타그램이 링크 모양을 또 바꾸면 `other_instagram`이 늘어나는 것으로 알 수 있습니다.
+ * Android `ShareActivity.kt`, iOS `ShareIntentStorage.swift`의 같은 함수와 값을 맞춥니다.
+ */
+export type InstagramLinkShape =
+  | 'reel'
+  | 'reels'
+  | 'p'
+  | 'share'
+  | 'share_p'
+  | 'share_reel'
+  | 'stories'
+  | 'profile'
+  | 'other_instagram'
+  | 'not_instagram'
+  | 'not_url';
+
+export function getInstagramLinkShape(url: string): InstagramLinkShape {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url.trim());
+  } catch {
+    return 'not_url';
+  }
+  const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+  if (hostname !== 'instagram.com') return 'not_instagram';
+
+  const [first, second, ...rest] = parsedUrl.pathname.split('/').filter(Boolean);
+  if (first === 'reel' || first === 'reels' || first === 'p') return first;
+  if (first === 'share') {
+    if (second === 'reel') return 'share_reel';
+    if (second === 'p') return 'share_p';
+    return 'share';
+  }
+  if (first === 'stories') return 'stories';
+  if (first && !second && rest.length === 0) return 'profile';
+  return 'other_instagram';
+}
+
+/**
  * 인스타그램 게시물 링크면 서버에 보낼 주소를, 아니면 null을 돌려줍니다.
  * - `/reel/{코드}`, `/p/{코드}`: 경로 맨 앞만 보고 `https://www.instagram.com/{종류}/{코드}/`로 정리합니다.
  * - `/reels/{코드}`, `/share/...`: 서버가 처리하므로 주소를 바꾸지 않고 그대로 보냅니다.

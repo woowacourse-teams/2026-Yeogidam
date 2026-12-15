@@ -208,7 +208,9 @@ class ShareActivity : AppCompatActivity() {
         }
         if (normalizedUrl == null) {
             ShareAnalyticsStore.record(this, "share_local_save_resolved", requestId,
-                JSONObject().put("outcome", "invalid_link"))
+                JSONObject()
+                    .put("outcome", "invalid_link")
+                    .put("link_shape", rawText?.let(::instagramLinkShape) ?: "not_url"))
             showResultAndFinish(
                 "릴스·게시물만 공유할 수 있어요",
                 requestId, "invalid_link", ResultCard.FAILURE, outcome = "failed", reason = "invalid_link",
@@ -391,6 +393,37 @@ private fun extractInstagramUrl(text: String): String? {
 }
 
 private val INSTAGRAM_POST_TYPES = setOf("reel", "p")
+
+/**
+ * 막힌 링크가 어떤 모양인지 PostHog에 남길 값. 주소 전체나 게시물 코드는 남기지 않는다.
+ * RN `getInstagramLinkShape`, iOS `instagramLinkShape`와 값을 맞춘다.
+ */
+private fun instagramLinkShape(text: String): String {
+    val uris = mutableListOf<Uri>()
+    val matcher = Patterns.WEB_URL.matcher(text)
+    while (matcher.find()) {
+        val candidate = matcher.group().trimEnd('.', ',', ')', ']', '}')
+        runCatching { Uri.parse(candidate) }.getOrNull()?.takeIf { it.host != null }?.let(uris::add)
+    }
+    if (uris.isEmpty()) return "not_url"
+    val uri = uris.firstOrNull { it.host?.lowercase()?.removePrefix("www.") == "instagram.com" }
+        ?: return "not_instagram"
+
+    val parts = uri.pathSegments.filter { it.isNotBlank() }
+    val first = parts.getOrNull(0)
+    val second = parts.getOrNull(1)
+    return when {
+        first == "reel" || first == "reels" || first == "p" -> first
+        first == "share" -> when (second) {
+            "reel" -> "share_reel"
+            "p" -> "share_p"
+            else -> "share"
+        }
+        first == "stories" -> "stories"
+        parts.size == 1 -> "profile"
+        else -> "other_instagram"
+    }
+}
 
 /** `/reels/{코드}`, `/share/{값}`, `/share/reel/{값}`, `/share/p/{값}` */
 private fun isInstagramPassThroughLink(parts: List<String>): Boolean = when (parts.firstOrNull()) {

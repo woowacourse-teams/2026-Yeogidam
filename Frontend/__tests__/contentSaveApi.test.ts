@@ -1,4 +1,5 @@
 import {
+  getInstagramLinkShape,
   getLatestProcessingReel,
   getReelProcessingStatus,
   saveContent,
@@ -166,4 +167,21 @@ test('최신 처리중 릴스는 목록의 첫 EXTRACTING 공유다', async () =
     id: '13',
     processing_status: 'PROCESSING',
   });
+});
+
+test.each([
+  ['https://www.instagram.com/reel/abc/extra/', 'reel'],
+  ['https://www.instagram.com/reels/', 'reels'],
+  ['https://instagram.com/p/', 'p'],
+  ['https://www.instagram.com/share/', 'share'],
+  ['https://www.instagram.com/share/reel/', 'share_reel'],
+  ['https://www.instagram.com/share/p/', 'share_p'],
+  ['https://www.instagram.com/stories/someone/123/', 'stories'],
+  ['https://www.instagram.com/someone/', 'profile'],
+  ['https://www.instagram.com/someone/reel/abc/', 'other_instagram'],
+  ['https://www.instagram.com/', 'other_instagram'],
+  ['https://example.com/reel/abc/', 'not_instagram'],
+  ['맛집 저장', 'not_url'],
+])('막힌 링크 %s의 모양은 %s다', (url, shape) => {
+  expect(getInstagramLinkShape(url)).toBe(shape);
 });

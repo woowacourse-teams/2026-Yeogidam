@@ -108,8 +108,10 @@ class ShareCardViewController: UIViewController {
           )
         }
       } catch {
+        var invalidLinkShape: String?
         if let storageError = error as? ShareIntentStorageError,
-           case .unsupportedContent = storageError {
+           case .unsupportedContent(let linkShape) = storageError {
+          invalidLinkShape = linkShape
           // 지원하지 않거나 잘못된 공유 내용은 예상 가능한 사용자 입력이라 오류로 보고하지 않습니다.
         } else {
           ShareSentryReporter.capture(
@@ -117,8 +119,13 @@ class ShareCardViewController: UIViewController {
           )
         }
         let isInvalidLink = extractedPayload == nil
+        var resolvedProperties = ["outcome": isInvalidLink ? "invalid_link" : "storage_failed"]
+        if isInvalidLink {
+          // 내용을 읽다가 난 다른 오류도 invalid_link로 남으므로, 그때는 not_url로 둡니다.
+          resolvedProperties["link_shape"] = invalidLinkShape ?? "not_url"
+        }
         ShareAnalyticsStore.record("share_local_save_resolved", shareId: self.shareId,
-          properties: ["outcome": isInvalidLink ? "invalid_link" : "storage_failed"])
+          properties: resolvedProperties)
         let message: String
         if let payload = extractedPayload {
           message = payload.text.contains("/p/") ? "게시물을 전달하지 못했어요" : "릴스를 전달하지 못했어요"

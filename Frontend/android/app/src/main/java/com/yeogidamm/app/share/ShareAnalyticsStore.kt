@@ -41,7 +41,7 @@ internal object ShareAnalyticsStore {
         "reel_share_outcome_viewed" to setOf("outcome", "reason"),
         "reel_share_action_clicked" to setOf("action", "result"),
         "reel_share_card_dismissed" to setOf("method", "card_state"),
-        "share_local_save_resolved" to setOf("outcome"),
+        "share_local_save_resolved" to setOf("outcome", "link_shape"),
         "share_delivery_status_changed" to setOf("delivery_status", "reason"),
         "extraction_request_started" to emptySet(),
         "extraction_request_finished" to setOf("outcome", "response_status", "failure_type", "content_id"),
