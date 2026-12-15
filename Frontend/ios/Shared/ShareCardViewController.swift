@@ -128,7 +128,14 @@ class ShareCardViewController: UIViewController {
           properties: resolvedProperties)
         let message: String
         if let payload = extractedPayload {
-          message = payload.text.contains("/p/") ? "게시물을 전달하지 못했어요" : "릴스를 전달하지 못했어요"
+          // `/share/{값}`은 주소만으로 릴스인지 게시물인지 알 수 없어서 "링크"라고 쓴다.
+          if payload.text.contains("/p/") {
+            message = "게시물을 전달하지 못했어요"
+          } else if payload.text.contains("/reel/") || payload.text.contains("/reels/") {
+            message = "릴스를 전달하지 못했어요"
+          } else {
+            message = "링크를 전달하지 못했어요"
+          }
         } else {
           message = "릴스·게시물만 공유할 수 있어요"
         }

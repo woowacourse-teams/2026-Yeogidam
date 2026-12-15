@@ -218,7 +218,7 @@ class ShareActivity : AppCompatActivity() {
             return
         }
 
-        val isPost = normalizedUrl.contains("/p/")
+        val saveFailedMessage = saveFailedMessage(normalizedUrl)
         Thread {
             val auth = ShareAuth.ensureAccessToken(this)
             if (isFinishing || isDestroyed) return@Thread
@@ -292,7 +292,7 @@ class ShareActivity : AppCompatActivity() {
             runOnUiThread {
                 showResultAndFinish(
                     if (updated) "공유 완료!"
-                    else if (isPost) "게시물을 전달하지 못했어요" else "릴스를 전달하지 못했어요",
+                    else saveFailedMessage,
                     requestId, if (updated) "received" else "save_failed",
                     if (updated) ResultCard.SUCCESS else ResultCard.FAILURE,
                     outcome = if (updated) "accepted" else "failed",
@@ -393,6 +393,13 @@ private fun extractInstagramUrl(text: String): String? {
 }
 
 private val INSTAGRAM_POST_TYPES = setOf("reel", "p")
+
+/** `/share/{값}`은 주소만으로 릴스인지 게시물인지 알 수 없어서 "링크"라고 쓴다. */
+private fun saveFailedMessage(url: String): String = when {
+    url.contains("/p/") -> "게시물을 전달하지 못했어요"
+    url.contains("/reel/") || url.contains("/reels/") -> "릴스를 전달하지 못했어요"
+    else -> "링크를 전달하지 못했어요"
+}
 
 /**
  * 막힌 링크가 어떤 모양인지 PostHog에 남길 값. 주소 전체나 게시물 코드는 남기지 않는다.
