@@ -184,7 +184,7 @@ export async function saveContent(
   if (!normalizedUrl) {
     throw new ReelApiError({
       errorCode: 'REEL400_001',
-      message: '지원하지 않는 링크입니다. Instagram 릴스 링크를 입력해주세요.',
+      message: '지원하지 않는 링크입니다. Instagram 게시물 링크를 입력해주세요.',
       retryable: false,
       field: 'instagramUrl',
     });
