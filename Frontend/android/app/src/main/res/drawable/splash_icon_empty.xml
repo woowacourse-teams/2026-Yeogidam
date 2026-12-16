@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 첫 화면 아이콘은 지름 160dp 원으로 잘려 세로로 긴 로고 묶음이 JS 스플래시보다 작게 보인다.
+  넘어갈 때 로고 크기가 튀지 않도록 아이콘을 비워 배경색만 보여 주고, 로고는 JS 스플래시가 그린다.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+</shape>

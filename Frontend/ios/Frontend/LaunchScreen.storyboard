@@ -15,7 +15,22 @@
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <color key="backgroundColor" red="0.8588235294" green="0.8784313725" blue="0.9764705882" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <subviews>
+                            <!-- JS 스플래시(src/pages/splash/SplashScreen.tsx)의 로고 묶음(590×708 @3x, 화면 가운데)에서 소개 문구를 뺀 부분(460×655)이다.
+                                 원본보다 좌우 65px·아래 53px가 짧아, 같은 자리에 오도록 가운데에서 53/2/3pt 위로 올린다. -->
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Lgo-sp-001">
+                                <rect key="frame" x="110.83333333333333" y="215.5" width="153.33333333333334" height="218.33333333333334"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="153.33333333333334" id="Lgo-wd-001"/>
+                                    <constraint firstAttribute="height" constant="218.33333333333334" id="Lgo-ht-001"/>
+                                </constraints>
+                            </imageView>
+                        </subviews>
+                        <color key="backgroundColor" red="0.9764705882" green="0.9764705882" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <constraints>
+                            <constraint firstItem="Lgo-sp-001" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Lgo-cx-001"/>
+                            <constraint firstItem="Lgo-sp-001" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" constant="-8.8333333333333339" id="Lgo-cy-001"/>
+                        </constraints>
                         <viewLayoutGuide key="safeArea" id="Bcu-3y-fUS"/>
                     </view>
                 </viewController>
@@ -24,4 +39,7 @@
             <point key="canvasLocation" x="52.173913043478265" y="375"/>
         </scene>
     </scenes>
+    <resources>
+        <image name="SplashLogo" width="153.33333333333334" height="218.33333333333334"/>
+    </resources>
 </document>
