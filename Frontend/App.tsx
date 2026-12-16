@@ -9,7 +9,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import Config from 'react-native-config';
 
@@ -1974,8 +1978,10 @@ function App() {
   }
 
   if (!isAuthReady || isSplashVisible) {
+    // initialMetrics가 없으면 SafeAreaProvider가 네이티브 inset을 받을 때까지 스플래시를 그리지 않아,
+    // 네이티브 첫 화면과 JS 스플래시 사이에 빈 프레임이 낀다.
     return (
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar
           barStyle="dark-content"
           backgroundColor={SPLASH_BACKGROUND_COLOR}
