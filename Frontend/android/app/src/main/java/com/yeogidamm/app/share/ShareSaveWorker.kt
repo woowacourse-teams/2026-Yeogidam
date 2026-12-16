@@ -224,8 +224,8 @@ internal class ShareSaveWorker(
     }
 
     /**
-     * 네트워크가 연결되면 WorkManager가 다시 실행한다. 연결된 상태에서도 기기가 백그라운드 네트워크를 막으면
-     * 실패가 반복되므로 횟수를 정해 두고, 넘으면 지금처럼 앱을 열 때 다시 보낸다.
+     * 간격을 두고 다시 실행한다. 연결된 상태에서도 기기가 백그라운드 네트워크를 막으면 실패가 반복되므로
+     * 횟수를 정해 두고, 넘으면 지금처럼 앱을 열 때 다시 보낸다.
      */
     private fun retryLaterOrWaitForApp(): Result =
         if (runAttemptCount < MAX_NETWORK_RETRIES) Result.retry() else Result.success()
@@ -293,17 +293,19 @@ internal class ShareSaveWorker(
         }
 
         /**
-         * 공유 전송 작업을 등록한다. 네트워크가 연결될 때 실행되고, 보내기 전 네트워크 오류는 간격을 두고 다시 시도한다.
+         * 공유 전송 작업을 등록한다. 보내기 전 네트워크 오류는 간격을 두고 다시 시도한다.
          *
          * @param sendNow 앱을 열었을 때처럼 지금 보내야 하면 true. 다시 시도를 기다리는 작업이 있으면 새 작업으로 바꿔 바로 실행한다.
          *   이미 실행 중인 작업은 그대로 둔다.
-         * @param markQueued 네트워크를 기다리는 공유는 「네트워크 대기」 상태를 유지하도록 false로 둔다.
+         * @param waitForNetwork 공유할 때 네트워크가 없었으면 true. 네트워크가 연결된 뒤에 실행하고, 「네트워크 대기」 상태를 유지한다.
+         *   온라인 공유에는 붙이지 않는다. WorkManager는 API 26부터 인터넷 연결이 검증된 네트워크만 연결로 보므로,
+         *   붙이면 검증되지 않은 와이파이에서 지금은 나가던 공유가 기다리게 된다.
          */
         fun enqueue(
             context: Context,
             requestId: String,
             sendNow: Boolean = false,
-            markQueued: Boolean = true,
+            waitForNetwork: Boolean = false,
         ): Boolean {
             val queuedAt = System.currentTimeMillis()
             val input = Data.Builder()
@@ -311,8 +313,12 @@ internal class ShareSaveWorker(
                 .build()
             val request = OneTimeWorkRequestBuilder<ShareSaveWorker>()
                 .setInputData(input)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .apply {
+                    if (waitForNetwork) {
+                        setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    }
+                }
                 .build()
             val workManager = WorkManager.getInstance(context)
             val workName = "share-save-$requestId"
@@ -323,7 +329,7 @@ internal class ShareSaveWorker(
             }
 
             workManager.enqueueUniqueWork(workName, policy, request).result.get()
-            if (markQueued) {
+            if (!waitForNetwork) {
                 ShareResultStore.markQueued(context, requestId, queuedAt)
                 ShareAnalyticsStore.recordDeliveryStatus(context, requestId, "queued", occurredAt = queuedAt)
             }
