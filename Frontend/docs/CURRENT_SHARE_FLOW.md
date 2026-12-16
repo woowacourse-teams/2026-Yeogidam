@@ -62,7 +62,9 @@ HTTP 2xx 응답을 받으면 전송 상태를 `API_SUCCEEDED`로 기록하고, �
 | Android | `SAVED`, `LOGIN_REQUIRED`, `WAITING_FOR_AUTH`, `WAITING_FOR_NETWORK` |
 | iOS | `SAVED`, `LOGIN_REQUIRED`, `WAITING_FOR_AUTH`, `WAITING_FOR_NETWORK` |
 
-Android는 기존 공유 세션이 있으면 이 상태들을 WorkManager에 다시 등록한다. iOS는 각 결과에 대해 토큰을 다시 확인하고 사용할 수 있을 때 업로드를 등록한다. **두 플랫폼 모두 최종 `API_FAILED`는 앱 진입 시 재개 대상이 아니다.** URL 자체는 기기에 남아 있어도 해당 요청의 자동 재추출은 진행되지 않는다.
+Android는 기존 공유 세션이 있으면 이 상태들을 WorkManager에 다시 등록한다. 다시 시도를 기다리는 작업이 있으면 새 작업으로 바꿔 바로 보낸다.
+
+Android는 앱을 열지 않아도 네트워크 대기 공유를 보낸다(#536). 전송 작업은 네트워크가 연결될 때 실행되고, 요청 본문을 보내기 전 네트워크 오류가 나면 30초부터 두 배씩 최대 10번 다시 시도한다. 공유할 때 네트워크가 없어도 작업을 등록해 둔다. 10번을 넘기거나 로그인 확인 대기(`WAITING_FOR_AUTH`)인 공유는 이전처럼 앱을 열 때 다시 보낸다. iOS는 각 결과에 대해 토큰을 다시 확인하고 사용할 수 있을 때 업로드를 등록한다. **두 플랫폼 모두 최종 `API_FAILED`는 앱 진입 시 재개 대상이 아니다.** URL 자체는 기기에 남아 있어도 해당 요청의 자동 재추출은 진행되지 않는다.
 
 앱은 여러 로컬 결과 중 현재 표시 중인 요청이 있으면 그 결과를, 없으면 정렬된 결과의 마지막 항목을 선택한다. `LOGIN_REQUIRED`이고 앱 세션도 없으면 로그인 화면으로 전환한다. `SAVED`·`WAITING_FOR_NETWORK`·`WAITING_FOR_AUTH`는 화면용 릴스 상태로 넘기지 않고 대기한다. 나머지 전송 상태는 `SharedSaveState`로 전달하고 저장 장소 또는 받은 장소 화면을 연다(`App.tsx`, `src/lib/reel-save-state.ts`). `SharedSaveState`는 메모리 상태이며, 앱 재시작 후 원본은 네이티브 결과 저장소에서 다시 읽는다.
 

@@ -1,9 +1,13 @@
 package com.yeogidamm.app.share
 
 import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -11,6 +15,8 @@ import com.yeogidamm.app.BuildConfig
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Collections
+import java.util.concurrent.TimeUnit
 
 internal class ShareSaveWorker(
     appContext: Context,
@@ -19,6 +25,17 @@ internal class ShareSaveWorker(
 
     override fun doWork(): Result {
         val requestId = inputData.getString(KEY_REQUEST_ID) ?: return Result.failure()
+        // 서버에 멱등키가 없어 같은 공유를 두 작업이 동시에 보내면 두 번 저장된다.
+        // 멈춘 작업의 스레드가 아직 도는 중이면 이번 실행은 미루고, 다음 실행에서 결과를 보고 판단한다.
+        if (!inFlightRequestIds.add(requestId)) return Result.retry()
+        return try {
+            send(requestId)
+        } finally {
+            inFlightRequestIds.remove(requestId)
+        }
+    }
+
+    private fun send(requestId: String): Result {
         val pending = ShareResultStore.loadResult(applicationContext, requestId) ?: return Result.failure()
         val instagramUrl = pending.url.takeIf { it.isNotBlank() } ?: run {
             if (pending.transferStatus == "REQUESTING" && pending.reelId == null) {
@@ -56,7 +73,8 @@ internal class ShareSaveWorker(
                         retryable = true,
                     ),
                 )
-                return Result.success()
+                // 로그인 확인 대기는 같은 refresh 토큰을 다시 쓰면 세션이 지워질 수 있어 앱을 열 때까지 기다린다.
+                return if (auth is ShareAuthResult.WaitingForNetwork) retryLaterOrWaitForApp() else Result.success()
             }
         }
 
@@ -172,7 +190,8 @@ internal class ShareSaveWorker(
                         retryable = true,
                     ),
                 )
-                if (networkFailure && savedLocally) {
+                // 다시 시도할 때마다 보고하지 않도록 첫 실패만 보고한다.
+                if (networkFailure && savedLocally && runAttemptCount == 0) {
                     ShareSentryReporter.capture(
                         applicationContext,
                         "SHARE_EXTRACTION_NETWORK_DEFERRED",
@@ -182,7 +201,8 @@ internal class ShareSaveWorker(
                 }
                 ShareAnalyticsStore.recordDeliveryStatus(applicationContext, requestId, "deferred",
                     if (networkFailure) "network_unavailable" else "pre_request_error")
-                return Result.success()
+                // 요청 본문을 보내기 전 실패라 다시 보내도 서버에 두 번 저장되지 않는다.
+                return if (networkFailure) retryLaterOrWaitForApp() else Result.success()
             }
             saveFailure(
                 requestId = requestId,
@@ -202,6 +222,13 @@ internal class ShareSaveWorker(
             connection?.disconnect()
         }
     }
+
+    /**
+     * 네트워크가 연결되면 WorkManager가 다시 실행한다. 연결된 상태에서도 기기가 백그라운드 네트워크를 막으면
+     * 실패가 반복되므로 횟수를 정해 두고, 넘으면 지금처럼 앱을 열 때 다시 보낸다.
+     */
+    private fun retryLaterOrWaitForApp(): Result =
+        if (runAttemptCount < MAX_NETWORK_RETRIES) Result.retry() else Result.success()
 
     private fun isConnectionFailure(error: Exception): Boolean =
         error is java.net.UnknownHostException ||
@@ -252,6 +279,12 @@ internal class ShareSaveWorker(
     companion object {
         private const val KEY_REQUEST_ID = "request_id"
 
+        /** 30초부터 두 배씩, 10번이면 약 8시간 반 동안 다시 시도한다(네트워크를 기다린 시간은 빼고). */
+        private const val MAX_NETWORK_RETRIES = 10
+        private const val RETRY_BACKOFF_SECONDS = 30L
+
+        private val inFlightRequestIds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
         /** Spring ExtractionStatus를 앱 처리 상태로 바꾼다. */
         fun toReelStatus(extractionStatus: String?): String = when (extractionStatus) {
             "SUCCEEDED" -> "COMPLETED"
@@ -259,9 +292,18 @@ internal class ShareSaveWorker(
             else -> "PROCESSING"
         }
 
+        /**
+         * 공유 전송 작업을 등록한다. 네트워크가 연결될 때 실행되고, 보내기 전 네트워크 오류는 간격을 두고 다시 시도한다.
+         *
+         * @param sendNow 앱을 열었을 때처럼 지금 보내야 하면 true. 다시 시도를 기다리는 작업이 있으면 새 작업으로 바꿔 바로 실행한다.
+         *   이미 실행 중인 작업은 그대로 둔다.
+         * @param markQueued 네트워크를 기다리는 공유는 「네트워크 대기」 상태를 유지하도록 false로 둔다.
+         */
         fun enqueue(
             context: Context,
             requestId: String,
+            sendNow: Boolean = false,
+            markQueued: Boolean = true,
         ): Boolean {
             val queuedAt = System.currentTimeMillis()
             val input = Data.Builder()
@@ -269,17 +311,29 @@ internal class ShareSaveWorker(
                 .build()
             val request = OneTimeWorkRequestBuilder<ShareSaveWorker>()
                 .setInputData(input)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .build()
+            val workManager = WorkManager.getInstance(context)
+            val workName = "share-save-$requestId"
+            val policy = if (sendNow && isWaitingToRun(workManager, workName)) {
+                ExistingWorkPolicy.REPLACE
+            } else {
+                ExistingWorkPolicy.KEEP
+            }
 
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                "share-save-$requestId",
-                ExistingWorkPolicy.KEEP,
-                request,
-            ).result.get()
-            ShareResultStore.markQueued(context, requestId, queuedAt)
-            ShareAnalyticsStore.recordDeliveryStatus(context, requestId, "queued", occurredAt = queuedAt)
+            workManager.enqueueUniqueWork(workName, policy, request).result.get()
+            if (markQueued) {
+                ShareResultStore.markQueued(context, requestId, queuedAt)
+                ShareAnalyticsStore.recordDeliveryStatus(context, requestId, "queued", occurredAt = queuedAt)
+            }
             return true
         }
+
+        /** 다시 시도나 네트워크 연결을 기다리는 중이면 true. 실행 중인 작업은 바꾸지 않는다. */
+        private fun isWaitingToRun(workManager: WorkManager, workName: String): Boolean =
+            workManager.getWorkInfosForUniqueWork(workName).get()
+                .any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
     }
 }
 

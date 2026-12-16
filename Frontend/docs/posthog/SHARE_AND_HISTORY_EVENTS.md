@@ -94,7 +94,7 @@
 
 전송 등록 전, 기기에 보관한 직후에 기록한다. 🆕 Android의 일반 공유 `saved`/`storage_failed`는 다음 스토어 빌드부터 기록된다. 그 이전 Android 버전에는 로그인 핸드오프의 `saved`, `invalid_link`, `guest_practice_success`만 있으므로, 플랫폼을 합쳐 보관 성공률을 계산할 때는 새 버전만 쓴다.
 
-**`share_delivery_status_changed`의 대기 사유(`reason`)**: `login_required`, `auth_pending`, `network_unavailable`, `queue_registration_failed`. 사유가 바뀌거나 `queued`가 되면 이벤트가 새로 생긴다. 대기는 최종 실패가 아니며, 인증 문제가 풀리면 같은 `share_id`로 다시 전송한다.
+**`share_delivery_status_changed`의 대기 사유(`reason`)**: `login_required`, `auth_pending`, `network_unavailable`, `queue_registration_failed`. 사유가 바뀌거나 `queued`가 되면 이벤트가 새로 생긴다. 대기는 최종 실패가 아니며, 인증 문제가 풀리면 같은 `share_id`로 다시 전송한다. 🆕 Android의 `network_unavailable`은 다음 스토어 빌드부터 앱을 열지 않아도 네트워크가 연결되면 다시 전송한다(#536). 같은 빌드부터 Android 공유 화면이 토큰은 있지만 네트워크가 없어 기다리는 경우에도 이 사유를 남긴다.
 
 **`extraction_request_finished.outcome`**
 - `response_received`: 2xx 응답에서 `reelId`를 받음. `content_id`가 붙는다.

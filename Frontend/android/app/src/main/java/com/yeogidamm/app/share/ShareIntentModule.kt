@@ -80,6 +80,7 @@ class ShareIntentModule(reactContext: ReactApplicationContext) :
                             ShareSaveWorker.enqueue(
                                 reactApplicationContext,
                                 result.requestId,
+                                sendNow = true,
                             )
                         }
                     }

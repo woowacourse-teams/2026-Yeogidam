@@ -272,7 +272,12 @@ class ShareActivity : AppCompatActivity() {
             val queued = updated && transferStatus == "SAVED" &&
                 runCatching { ShareSaveWorker.enqueue(this, requestId) }
                     .getOrDefault(false)
-            if (auth is ShareAuthResult.WaitingForNetwork) {
+            // 네트워크가 없을 때도 작업을 등록해 두면, 앱을 열지 않아도 연결되는 대로 보낸다.
+            if (updated && transferStatus == "WAITING_FOR_NETWORK") {
+                runCatching { ShareSaveWorker.enqueue(this, requestId, markQueued = false) }
+            }
+            // 토큰은 있지만 지금 네트워크가 없어 기다리는 경우도 같은 사유로 남긴다.
+            if (transferStatus == "WAITING_FOR_NETWORK") {
                 ShareAnalyticsStore.recordDeliveryStatus(this, requestId, "deferred", "network_unavailable")
             } else if (auth is ShareAuthResult.WaitingForAuth) {
                 ShareAnalyticsStore.recordDeliveryStatus(this, requestId, "deferred", "auth_pending")
