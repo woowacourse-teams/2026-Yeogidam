@@ -62,6 +62,8 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 
+jest.mock('../src/assets/illustrations/yeogidam-logo-lockup.svg', () => 'YeogidamLogoLockup');
+
 jest.mock('../src/app/configureDataSources', () => ({
   configureDataSources: jest.fn(),
 }));

@@ -57,6 +57,9 @@ jest.mock('@sentry/react-native', () => ({
 jest.mock('@hot-updater/react-native', () => ({
   HotUpdater: { init: jest.fn() },
   insights: jest.fn(),
+  useHotUpdaterStore: jest.fn(selector =>
+    selector({ progress: 0, isUpdateDownloaded: false, artifactType: null, details: null }),
+  ),
 }));
 
 jest.mock('react-native-device-info', () => {

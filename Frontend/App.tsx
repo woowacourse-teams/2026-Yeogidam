@@ -117,7 +117,10 @@ import { MyPageScreen } from './src/pages/my-page/MyPageScreen';
 import { TermsAgreementScreen } from './src/pages/my-page/TermsAgreementScreen';
 import { PlaceDetailScreen } from './src/pages/place-detail/PlaceDetailScreen';
 import { SavedPlacesScreen } from './src/pages/saved-places/SavedPlacesScreen';
-import { SplashScreen } from './src/pages/splash/SplashScreen';
+import {
+  SPLASH_BACKGROUND_COLOR,
+  SplashScreen,
+} from './src/pages/splash/SplashScreen';
 import {
   clearShareResult,
   getShareResults,
@@ -1973,10 +1976,11 @@ function App() {
   if (!isAuthReady || isSplashVisible) {
     return (
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#DBE0F9" />
-        <SplashScreen
-          message={isOtaForceUpdating ? '새 버전을 준비하는 중' : undefined}
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={SPLASH_BACKGROUND_COLOR}
         />
+        <SplashScreen isOtaUpdating={isOtaForceUpdating} />
       </SafeAreaProvider>
     );
   }
