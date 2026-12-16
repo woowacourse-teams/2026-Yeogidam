@@ -49,7 +49,7 @@ function OtaDownloadProgress() {
   );
 }
 
-const LOGO_WIDTH = 511 / 3;
+const LOGO_WIDTH = 590 / 3;
 const LOGO_HEIGHT = 708 / 3;
 
 const styles = StyleSheet.create({
