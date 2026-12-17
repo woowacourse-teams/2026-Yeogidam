@@ -113,7 +113,7 @@ import { AccountDeletionScreen } from './src/pages/my-page/AccountDeletionScreen
 import { MyPageScreen } from './src/pages/my-page/MyPageScreen';
 import { TermsAgreementScreen } from './src/pages/my-page/TermsAgreementScreen';
 import { PlaceDetailScreen } from './src/pages/place-detail/PlaceDetailScreen';
-import { SavedBoxScreen } from './src/pages/saved-box';
+import { SavedBoxScreen } from './src/pages/saved-box/SavedBoxScreen';
 import { SplashScreen } from './src/pages/splash/SplashScreen';
 import {
   clearShareResult,

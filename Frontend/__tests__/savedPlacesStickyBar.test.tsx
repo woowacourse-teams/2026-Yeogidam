@@ -9,7 +9,7 @@ import {
   reduceBarScroll,
   type BarScrollState,
 } from '../src/pages/saved-box/components/SavedPlacesStickyBar';
-import {SavedBoxScreen} from '../src/pages/saved-box';
+import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
