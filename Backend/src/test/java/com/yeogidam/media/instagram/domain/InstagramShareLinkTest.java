@@ -38,17 +38,17 @@ class InstagramShareLinkTest {
         assertThat(InstagramShareLink.isSharePath(value)).isFalse();
     }
 
-    @Test
-    void 쿼리스트링을_버린_인스타그램_주소로_요청한다() {
+    @ParameterizedTest
+    @ValueSource(strings = {"reel/BAg-LHRSfV/", "p/BAKO-f_Mje", "BAKO-f_Mje"})
+    void 쿼리스트링을_버린_인스타그램_주소로_요청한다(String path) {
         // given
-        InstagramShareLink shareLink = new InstagramShareLink(
-                "https://instagram.com/share/reel/BAg-LHRSfV/?igsh=abc");
+        InstagramShareLink shareLink = new InstagramShareLink("https://instagram.com/share/" + path + "?igsh=abc");
 
         // when
         URI requestUri = shareLink.toRequestUri();
 
         // then
-        assertThat(requestUri).isEqualTo(URI.create("https://www.instagram.com/share/reel/BAg-LHRSfV/"));
+        assertThat(requestUri).isEqualTo(URI.create("https://www.instagram.com/share/" + path));
     }
 
     @ParameterizedTest
