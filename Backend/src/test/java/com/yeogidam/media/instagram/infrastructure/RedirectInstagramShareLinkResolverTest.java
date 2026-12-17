@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -69,19 +70,27 @@ class RedirectInstagramShareLinkResolverTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "https://www.instagram.com/someone/",
-            "https://www.instagram.com/stories/someone/123/",
-            "https://www.example.com/reel/DgUusUhxd_w/"
+    @CsvSource({
+            "https://www.instagram.com/someone/, www.instagram.com/someone/",
+            "https://www.instagram.com/challenge/?next=%2Fshare%2FBAg-LHRSfV, www.instagram.com/challenge/",
+            "https://www.instagram.com/accounts/login/?next=%2Fshare%2FBAg-LHRSfV, www.instagram.com/accounts/login/",
+            "https://www.facebook.com/unsupportedbrowser, www.facebook.com/unsupportedbrowser",
+            "https://www.example.com/reel/DgUusUhxd_w/, www.example.com/reel/DgUusUhxd_w/"
     })
-    void Location이_릴스나_게시물_주소가_아니면_예외가_발생한다(String location) {
+    void Location이_릴스나_게시물_주소가_아니면_확인_실패_예외가_발생하고_요청한_경로와_Location을_남긴다(
+            String location, String loggedLocation, CapturedOutput output) {
         // given
         respondWithLocation(location);
 
         // when & then
-        assertThatThrownBy(() -> resolver.resolve(SHARE_LINK))
-                .isInstanceOf(MediaException.class)
-                .hasMessage(MediaErrorCode.UNSUPPORTED_LINK.getMessage());
+        assertAll(
+                () -> assertThatThrownBy(() -> resolver.resolve(SHARE_LINK))
+                        .isInstanceOf(MediaException.class)
+                        .hasMessage(MediaErrorCode.SHARE_LINK_UNRESOLVED.getMessage()),
+                () -> assertThat(output.getOut())
+                        .contains("경로=/share/BAg-LHRSfV, Location=" + loggedLocation)
+                        .doesNotContain("next=")
+        );
     }
 
     @Test
@@ -110,17 +119,6 @@ class RedirectInstagramShareLinkResolverTest {
                 () -> assertThat(output.getOut())
                         .contains("인스타그램이 주소를 알려 주지 않았습니다(200). 경로=/share/BAg-LHRSfV")
         );
-    }
-
-    @Test
-    void 로그인_페이지로_보내면_확인_실패_예외가_발생한다() {
-        // given
-        respondWithLocation("https://www.instagram.com/accounts/login/?next=%2Fshare%2FBAg-LHRSfV");
-
-        // when & then
-        assertThatThrownBy(() -> resolver.resolve(SHARE_LINK))
-                .isInstanceOf(MediaException.class)
-                .hasMessage(MediaErrorCode.SHARE_LINK_UNRESOLVED.getMessage());
     }
 
     @ParameterizedTest

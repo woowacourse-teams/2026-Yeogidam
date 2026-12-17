@@ -20,13 +20,14 @@ import org.springframework.web.client.RestClientException;
 /**
  * /share/ 주소를 한 번 요청해 첫 응답(302)의 Location에서 원래 게시물 주소를 읽는다.
  * 리다이렉트를 따라가지 않는다. Location이 릴스나 게시물 주소인지는 InstagramUrl이 검증한다.
+ * 받는 링크는 이미 게시물 공유 링크 모양이므로, Location이 게시물이 아니면(로그인, 다른 사이트 등)
+ * 사용자의 잘못이 아닌 인스타그램 응답의 이상으로 보고 확인 실패로 알린다.
  */
 @Slf4j
 @Component
 public class RedirectInstagramShareLinkResolver implements InstagramShareLinkResolver {
 
     private static final String USER_AGENT = "Mozilla/5.0";
-    private static final String LOGIN_PATH_PREFIX = "/accounts/login";
 
     private final RestClient restClient;
 
@@ -38,11 +39,14 @@ public class RedirectInstagramShareLinkResolver implements InstagramShareLinkRes
     public InstagramUrl resolve(InstagramShareLink shareLink) {
         URI requestUri = shareLink.toRequestUri();
         URI location = requestUri.resolve(readLocation(shareLink, requestUri));
-        if (isLoginPage(location)) {
-            log.warn("[공유 링크 확인 실패] 인스타그램이 로그인 페이지로 보냈습니다.");
+        String locationWithoutQuery = location.getHost() + location.getPath();
+        try {
+            return new InstagramUrl(location.getScheme() + "://" + locationWithoutQuery);
+        } catch (MediaException exception) {
+            log.warn("[공유 링크 확인 실패] 인스타그램이 게시물이 아닌 곳으로 보냈습니다. 경로={}, Location={}",
+                    requestUri.getPath(), locationWithoutQuery);
             throw new MediaException(MediaErrorCode.SHARE_LINK_UNRESOLVED);
         }
-        return new InstagramUrl(location.getScheme() + "://" + location.getHost() + location.getPath());
     }
 
     private URI readLocation(InstagramShareLink shareLink, URI requestUri) {
@@ -81,12 +85,8 @@ public class RedirectInstagramShareLinkResolver implements InstagramShareLinkRes
         try {
             return URI.create(location);
         } catch (IllegalArgumentException exception) {
-            throw new MediaException(MediaErrorCode.UNSUPPORTED_LINK);
+            log.warn("[공유 링크 확인 실패] 인스타그램이 준 Location을 읽을 수 없습니다.");
+            throw new MediaException(MediaErrorCode.SHARE_LINK_UNRESOLVED);
         }
-    }
-
-    private boolean isLoginPage(URI location) {
-        String path = location.getPath();
-        return path != null && path.startsWith(LOGIN_PATH_PREFIX);
     }
 }
