@@ -27,6 +27,8 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class RedirectInstagramShareLinkResolver implements InstagramShareLinkResolver {
 
+    // 실제 브라우저 값(Chrome, Firefox 등)으로 바꾸면 안 된다. 인스타그램이 정상 링크에도 302 대신 200을 줘서
+    // 모든 /share/ 공유가 지원하지 않는 링크로 거절된다. 값을 비우면 다른 사이트로 보낸다. (2026-12-17 확인)
     private static final String USER_AGENT = "Mozilla/5.0";
 
     private final RestClient restClient;
