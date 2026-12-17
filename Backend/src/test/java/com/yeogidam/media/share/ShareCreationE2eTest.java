@@ -25,6 +25,7 @@ import com.yeogidam.support.fake.FakeInstagramShareLinkResolver;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -235,7 +236,8 @@ class ShareCreationE2eTest extends E2eTestSupport {
                 () -> assertThat(response.getString("extractionStatus")).isEqualTo(ExtractionStatus.EXTRACTING.name()),
                 () -> assertThat(countMediaRows()).isEqualTo(1),
                 () -> assertThat(countMedia(REEL_URL)).isEqualTo(1),
-                () -> assertThat(readSharedUrl(response.getLong("sharedMediaId"))).isEqualTo(REEL_URL)
+                () -> assertThat(readSharedUrl(response.getLong("sharedMediaId"))).isEqualTo(REEL_URL),
+                () -> assertThat(shareLinkResolver.requestedUri()).isEqualTo(URI.create(SHARE_LINK))
         );
     }
 
@@ -258,7 +260,7 @@ class ShareCreationE2eTest extends E2eTestSupport {
     }
 
     @Test
-    void 공유_링크가_릴스나_게시물이_아니면_400_예외를_던진다() {
+    void 없는_공유_링크로_공유하면_400_예외를_던진다() {
         // given
         LoginResult login = loginAsKakao("share-creation-user");
         shareLinkResolver.failWith(MediaErrorCode.UNSUPPORTED_LINK);
