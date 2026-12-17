@@ -26,7 +26,6 @@ import com.yeogidamm.app.BuildConfig
 import org.json.JSONObject
 import java.util.UUID
 
-private const val GUEST_PRACTICE_POST_URL = "https://www.instagram.com/p/Db4gRWqkuUg/"
 
 /** [analyticsName]은 `reel_share_card_dismissed`의 `card_state` 값입니다. */
 private enum class ResultCard(val analyticsName: String) {
@@ -231,15 +230,6 @@ class ShareActivity : AppCompatActivity() {
         Thread {
             val auth = ShareAuth.ensureAccessToken(this)
             if (isFinishing || isDestroyed) return@Thread
-            if (auth is ShareAuthResult.LoginRequired && normalizedUrl == GUEST_PRACTICE_POST_URL) {
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    ShareAnalyticsStore.record(this, "share_local_save_resolved", requestId,
-                        JSONObject().put("outcome", "guest_practice_success"))
-                    showResultAndFinish("공유 완료!", requestId, "received", ResultCard.SUCCESS)
-                }
-                return@Thread
-            }
             if (auth is ShareAuthResult.LoginRequired) {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
@@ -304,7 +294,7 @@ class ShareActivity : AppCompatActivity() {
         }.start()
     }
 
-    /** [outcome]이 null이면 `reel_share_outcome_viewed`를 기록하지 않습니다(예: 가입 전 체험 게시물). */
+    /** [outcome]이 null이면 `reel_share_outcome_viewed`를 기록하지 않습니다. */
     private fun showResultAndFinish(
         message: String, requestId: String, feedbackType: String, kind: ResultCard,
         outcome: String? = null, reason: String? = null,

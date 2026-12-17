@@ -35,7 +35,7 @@
 | 사용자가 보는 카드 | `feedback_type` | `outcome` / `reason` | 버튼 |
 | --- | --- | --- | --- |
 | "공유 완료!" | `received` | `accepted` | 앱에서 보기 |
-| "공유 완료!" (가입 전 체험 게시물) | `received` | 기록 안 함 | 앱에서 보기 |
+| "공유 완료!" (가입 전 체험 게시물) — 🆕 다음 스토어 빌드부터 없음. 체험 게시물도 다른 링크처럼 로그인 안내를 띄운다 | `received` | 기록 안 함 | 앱에서 보기 |
 | "로그인 해주세요" | `login_required` (🆕 Android) | `login_required` / `no_session`, `refresh_token_missing`, `refresh_token_invalid` | 로그인 |
 | "릴스·게시물만 공유할 수 있어요" (로그인한 상태) | `invalid_link` | `failed` / `invalid_link` | 닫기 |
 | "릴스를/게시물을 전달하지 못했어요" | `save_failed` | `failed` / `save_failed` | 닫기 |
@@ -91,7 +91,7 @@
 | `saved` | 기기에 링크를 보관함 (일반 공유, 로그인 핸드오프) |
 | `invalid_link` | 릴스·게시물 링크가 아님. 🆕 로그인 확인 전, 링크를 판정한 시점에 기록하므로 로그인 안 한 상태(로그인 카드)도 포함한다. 이 공유는 로그인을 눌러도 링크를 보관하지 않아 `saved`가 뒤따르지 않는다 |
 | `storage_failed` | 기기 보관 실패 |
-| `guest_practice_success` | 가입 전 체험 게시물 공유 |
+| `guest_practice_success` | 가입 전 체험 게시물 공유. 🆕 다음 스토어 빌드부터 기록하지 않는다(체험 기능 제거). 이전 버전과 10월 기록에는 남아 있다 |
 
 전송 등록 전, 기기에 보관한 직후에 기록한다. 🆕 Android의 일반 공유 `saved`/`storage_failed`는 다음 스토어 빌드부터 기록된다. 그 이전 Android 버전에는 로그인 핸드오프의 `saved`, `invalid_link`, `guest_practice_success`만 있으므로, 플랫폼을 합쳐 보관 성공률을 계산할 때는 새 버전만 쓴다.
 

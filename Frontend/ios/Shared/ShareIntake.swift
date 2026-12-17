@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 /// 공유 확장이 접수를 마친 뒤 화면에 알려야 하는 결과입니다. UI 문구는 각 확장이 정합니다.
 enum ShareIntakeOutcome {
   case accepted
-  case guestPracticeSuccess
   case loginRequired(reason: String)
 }
 
@@ -79,11 +78,6 @@ enum ShareIntake {
   ) async throws -> ShareIntakeOutcome {
     let auth = await ShareAuth.ensureAccessToken()
     if case .loginRequired(let reason) = auth {
-      if payload.text == ShareIntentConstants.guestPracticePostURL {
-        ShareAnalyticsStore.record("share_local_save_resolved", shareId: shareId,
-          properties: ["outcome": "guest_practice_success"])
-        return .guestPracticeSuccess
-      }
       return .loginRequired(reason: reason)
     }
     try ShareIntentStorage.saveResult(ShareReelResult(

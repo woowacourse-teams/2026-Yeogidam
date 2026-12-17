@@ -96,10 +96,6 @@ class ShareCardViewController: UIViewController {
           self.show(.success, message: "공유 완료!", buttonTitle: "앱에서 보기")
           self.recordFeedback("received", outcome: "accepted")
           self.scheduleAutoDismiss()
-        case .guestPracticeSuccess:
-          self.show(.success, message: "공유 완료!", buttonTitle: "앱에서 보기")
-          self.recordFeedback("received")
-          self.scheduleAutoDismiss()
         case .loginRequired(let reason):
           self.pendingLoginPayload = payload
           self.pendingGuestLogin = reason == "never_logged_in"
