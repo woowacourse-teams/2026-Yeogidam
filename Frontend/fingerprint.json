@@ -1,7 +1,7 @@
 {
   "ios": {
     "engine": "hot-updater/interface@1",
-    "hash": "bf02fe710a9d6218d4f82a3ecef0a80ccab8186358b47f81c3f356cd485f2fab",
+    "hash": "86647c0cbc9f97537e147d47e5af80e9debd07dde245e5fcf1481c921b9551cb",
     "sources": [
       {
         "type": "contents",
@@ -889,7 +889,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "d7aa22ed3a9cb9ff9a7443a2f1bd9cf6e6d88ca37534c52ae82e0c039fa49005"
+        "hash": "89bdcdb00a2757756c3f5d404b60f3dc7e87d50c4dd1c37dfcd6bda1d8fc27ba"
       },
       {
         "type": "file",
@@ -897,7 +897,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "9338fd69bfcdefc8d42a2fc3b693962253093b5d7741f81c63943af8a2a4bc2c"
+        "hash": "439e19e202deed9994c9365d972e355f93f32fef72fee8342a7a51ba916765a5"
       },
       {
         "type": "file",
@@ -919,7 +919,7 @@
   },
   "android": {
     "engine": "hot-updater/interface@1",
-    "hash": "a95a790b436d0358444563d82989bb16a5687851ef52e66054b9e05f60dbbccc",
+    "hash": "e75fe37f73031fcff69ead785a8448f9f917dfd05e8846ae3c2ac67e932b51e5",
     "sources": [
       {
         "type": "contents",
@@ -1169,7 +1169,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "202d828406912f2933559201ef5c83b464acf3f8446a9b5c3dae49f4c487594d"
+        "hash": "1644de383ea876b2306d78de23e06eb14b916ce1550458cd09770e29ac1bb4cd"
       },
       {
         "type": "file",

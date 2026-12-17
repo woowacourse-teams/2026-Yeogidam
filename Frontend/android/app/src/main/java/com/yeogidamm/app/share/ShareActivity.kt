@@ -209,10 +209,21 @@ class ShareActivity : AppCompatActivity() {
         if (normalizedUrl == null) {
             ShareAnalyticsStore.record(this, "share_local_save_resolved", requestId,
                 JSONObject().put("outcome", "invalid_link"))
-            showResultAndFinish(
-                "릴스·게시물만 공유할 수 있어요",
-                requestId, "invalid_link", ResultCard.FAILURE, outcome = "failed", reason = "invalid_link",
-            )
+            // 로그인하지 않았다면 링크 안내보다 로그인 안내를 먼저 보여 줍니다.
+            Thread {
+                val auth = ShareAuth.ensureAccessToken(this)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (auth is ShareAuthResult.LoginRequired) {
+                        showLoginRequired(auth) { onLoginClicked(requestId, null, rawText, auth) }
+                        return@runOnUiThread
+                    }
+                    showResultAndFinish(
+                        "릴스·게시물만 공유할 수 있어요",
+                        requestId, "invalid_link", ResultCard.FAILURE, outcome = "failed", reason = "invalid_link",
+                    )
+                }
+            }.start()
             return
         }
 
@@ -232,14 +243,7 @@ class ShareActivity : AppCompatActivity() {
             if (auth is ShareAuthResult.LoginRequired) {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    showCard(ResultCard.LOGIN_REQUIRED, "로그인 해주세요", "로그인") {
-                        onLoginClicked(requestId, normalizedUrl, rawText, auth)
-                    }
-                    ShareAnalyticsStore.record(
-                        this, "reel_share_feedback_viewed", requestId,
-                        JSONObject().put("feedback_type", "login_required"),
-                    )
-                    recordOutcomeViewed(requestId, "login_required", loginRequiredReason(auth.reason))
+                    showLoginRequired(auth) { onLoginClicked(requestId, normalizedUrl, rawText, auth) }
                 }
                 return@Thread
             }
@@ -321,10 +325,26 @@ class ShareActivity : AppCompatActivity() {
         card.postDelayed({ if (!isFinishing && !isDestroyed) dismissCard("auto") }, RESULT_AUTO_FINISH_MILLIS)
     }
 
-    /** 로그인을 위해 앱으로 넘기기 전에 공유한 링크를 저장하고 앱을 엽니다. */
+    private fun showLoginRequired(auth: ShareAuthResult.LoginRequired, onLogin: () -> Unit) {
+        showCard(ResultCard.LOGIN_REQUIRED, "로그인 해주세요", "로그인", onLogin)
+        ShareAnalyticsStore.record(
+            this, "reel_share_feedback_viewed", requestId,
+            JSONObject().put("feedback_type", "login_required"),
+        )
+        recordOutcomeViewed(requestId, "login_required", loginRequiredReason(auth.reason))
+    }
+
+    /**
+     * 로그인을 위해 앱으로 넘기기 전에 공유한 링크를 저장하고 앱을 엽니다.
+     * [normalizedUrl]이 null이면 지원하지 않는 링크라 링크 없이 로그인 화면으로만 보냅니다.
+     */
     private fun onLoginClicked(
-        requestId: String, normalizedUrl: String, rawText: String?, auth: ShareAuthResult.LoginRequired,
+        requestId: String, normalizedUrl: String?, rawText: String?, auth: ShareAuthResult.LoginRequired,
     ) {
+        if (normalizedUrl == null) {
+            onInvalidLinkLoginClicked(requestId, auth)
+            return
+        }
         val saved = runCatching {
             ShareResultStore.saveResult(
                 this,
@@ -349,6 +369,32 @@ class ShareActivity : AppCompatActivity() {
         }
         ShareAnalyticsStore.record(this, "share_local_save_resolved", requestId,
             JSONObject().put("outcome", "saved"))
+        openApp("login", "앱을 직접 열어 로그인하세요", "login_handoff")
+    }
+
+    /**
+     * 지원하지 않는 링크는 로그인 뒤에도 보내지 않습니다. `LOGIN_HANDOFF`는 앱에 세션이 있으면
+     * `resumeWaitingShares`로 다시 전송되므로, 세션 사유와 관계없이 전송하지 않는
+     * `GUEST_LOGIN_PROMPT`로 남겨 앱이 로그인 화면만 열게 합니다. 링크·공유 내용은 남기지 않습니다.
+     */
+    private fun onInvalidLinkLoginClicked(requestId: String, auth: ShareAuthResult.LoginRequired) {
+        val saved = runCatching {
+            ShareResultStore.saveResult(
+                this,
+                ShareReelResult(
+                    requestId = requestId, url = "", rawSharedText = null,
+                    status = "PENDING", transferStatus = "GUEST_LOGIN_PROMPT",
+                    authReason = auth.reason, retryable = false,
+                    release = BuildConfig.VERSION_NAME,
+                ),
+            )
+        }.getOrDefault(false)
+        if (!saved) {
+            ShareSentryReporter.capture(this, "SHARE_PAYLOAD_STORE_FAILED", "login_handoff")
+            recordAction("login", "save_failed")
+            showCard(ResultCard.FAILURE, "앱을 직접 열어 로그인하세요", "닫기", ::onCloseClicked)
+            return
+        }
         openApp("login", "앱을 직접 열어 로그인하세요", "login_handoff")
     }
 

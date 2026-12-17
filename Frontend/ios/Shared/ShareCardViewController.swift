@@ -31,6 +31,8 @@ class ShareCardViewController: UIViewController {
   private var cardState: CardState = .success
   private var pendingLoginPayload: ShareIntentPayload?
   private var pendingGuestLogin = false
+  /// 지원하지 않는 링크인데 로그인이 필요해 로그인 카드를 보여 준 경우, 그 로그인 사유입니다.
+  private var pendingInvalidLinkLoginReason: String?
   private var autoDismissTask: Task<Void, Never>?
 
   private let dimView = UIView()
@@ -101,15 +103,13 @@ class ShareCardViewController: UIViewController {
         case .loginRequired(let reason):
           self.pendingLoginPayload = payload
           self.pendingGuestLogin = reason == "never_logged_in"
-          self.show(.loginRequired, message: "로그인 해주세요", buttonTitle: "로그인")
-          self.recordFeedback(
-            "login_required", outcome: "login_required",
-            reason: reason == "never_logged_in" ? "no_session" : reason
-          )
+          self.showLoginRequired(reason: reason)
         }
       } catch {
+        var isUnsupportedContent = false
         if let storageError = error as? ShareIntentStorageError,
            case .unsupportedContent = storageError {
+          isUnsupportedContent = true
           // 지원하지 않거나 잘못된 공유 내용은 예상 가능한 사용자 입력이라 오류로 보고하지 않습니다.
         } else {
           ShareSentryReporter.capture(
@@ -119,6 +119,14 @@ class ShareCardViewController: UIViewController {
         let isInvalidLink = extractedPayload == nil
         ShareAnalyticsStore.record("share_local_save_resolved", shareId: self.shareId,
           properties: ["outcome": isInvalidLink ? "invalid_link" : "storage_failed"])
+        // 로그인하지 않았다면 링크 안내보다 로그인 안내를 먼저 보여 줍니다.
+        // 공유 내용을 읽다 난 오류는 Android의 read_failed처럼 실패 안내를 그대로 보여 줍니다.
+        if isUnsupportedContent,
+           case .loginRequired(let reason) = await ShareAuth.ensureAccessToken() {
+          self.pendingInvalidLinkLoginReason = reason
+          self.showLoginRequired(reason: reason)
+          return
+        }
         let message: String
         if let payload = extractedPayload {
           message = payload.text.contains("/p/") ? "게시물을 전달하지 못했어요" : "릴스를 전달하지 못했어요"
@@ -133,6 +141,14 @@ class ShareCardViewController: UIViewController {
         self.scheduleAutoDismiss()
       }
     }
+  }
+
+  private func showLoginRequired(reason: String) {
+    show(.loginRequired, message: "로그인 해주세요", buttonTitle: "로그인")
+    recordFeedback(
+      "login_required", outcome: "login_required",
+      reason: reason == "never_logged_in" ? "no_session" : reason
+    )
   }
 
   private func recordFeedback(_ feedbackType: String, outcome: String? = nil, reason: String? = nil) {
@@ -160,7 +176,12 @@ class ShareCardViewController: UIViewController {
   }
 
   private func handleLogin() {
-    guard !hasHandledAction, let payload = pendingLoginPayload else { return }
+    guard !hasHandledAction else { return }
+    if let reason = pendingInvalidLinkLoginReason {
+      handleInvalidLinkLogin(authReason: reason)
+      return
+    }
+    guard let payload = pendingLoginPayload else { return }
     hasHandledAction = true
     do {
       try ShareIntake.saveLoginHandoff(payload, isGuestLogin: pendingGuestLogin, shareId: shareId)
@@ -172,6 +193,20 @@ class ShareCardViewController: UIViewController {
         properties: ["outcome": "storage_failed"])
       recordAction("login", result: "save_failed")
       show(.failure, message: "링크를 저장하지 못했어요", buttonTitle: "닫기")
+    }
+  }
+
+  /// 지원하지 않는 링크는 링크 없이 로그인 화면으로만 보냅니다. 저장에 실패하면 앱을 직접 열어 달라고 안내합니다.
+  private func handleInvalidLinkLogin(authReason: String) {
+    hasHandledAction = true
+    do {
+      try ShareIntake.saveInvalidLinkLoginHandoff(authReason: authReason, shareId: shareId)
+      openApp(action: "login", fallbackMessage: "앱을 직접 열어 로그인하세요")
+    } catch {
+      hasHandledAction = false
+      ShareSentryReporter.capture("SHARE_PAYLOAD_STORE_FAILED", stage: "login_handoff")
+      recordAction("login", result: "save_failed")
+      show(.failure, message: "앱을 직접 열어 로그인하세요", buttonTitle: "닫기")
     }
   }
 
