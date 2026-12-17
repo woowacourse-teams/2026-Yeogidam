@@ -38,10 +38,21 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 계획
 
 - [x] 0. 기준값 잡기 (이 파일)
-- [ ] 1. 표시 컴포넌트 기준으로 지도 컴포넌트 이름 확인하기. 예상: 바뀔 것 없음
-  - 표시: `SavedPlaceList`(페이드인), `FolderNameDialog`(입력 중 이름·색), `BottomSheetFrame`·`BottomSheetList`·`MapView` 등
-  - Section: `FolderDetailSection`(메뉴 열림), `FolderListSection`·`FolderMenuSection`·`FolderSelectSection`(폴더 데이터·API)
-  - 137줄 열린 질문의 결론을 결정 기록에 남긴다
+- [x] 1. 표시 컴포넌트 기준으로 지도 컴포넌트 이름 확인하기 → 바뀔 이름 없음 (`components/` 17개)
+
+  | 컴포넌트 | 가진 상태·effect | 종류 | 판정 |
+  |---|---|---|---|
+  | `SavedPlaceList` | 자기 것은 없음. 안의 `FadeInOnChange`가 빈 안내 페이드인(`useRef` 애니메이션 값 + `useEffect`) | 보여지는 것 | 표시 |
+  | `FolderNameDialog` | 입력 중 이름·고른 색, 열릴 때 초기화. 분석 이벤트(`modal`·`button`) | 보여지는 것 | 표시 |
+  | `MapSearchBar` | 입력 중 검색어를 `useSyncExternalStore`로 구독(주인은 `MapScreen`. 입력할 때 검색창만 다시 그리려고 값 대신 저장소를 받음) | 보여지는 것 | 표시 |
+  | `FolderDetailHeader` | 없음. ⋯ 누르면 분석 이벤트(`button('folder_more')`)를 보내고 `onMore`로 알림 | - | 표시 |
+  | `BottomSheetFrame`·`BottomSheetList`·`BottomSheetViewToggle`·`MapView`·`MapMessage`·`CurrentLocationButton`·`FolderListRow`·`FolderSelectRow` | 없음 | - | 표시 |
+  | `FolderDetailSection` | 메뉴 열림(`isMenuOpen`) → `FolderMenuSection`을 띄움 | 기능 | Section |
+  | `FolderListSection` | 폴더 목록·만들기(`usePlaceFolders`), 만들기 다이얼로그 열림, 메뉴를 연 폴더, 저장 중 막기 | 기능 | Section |
+  | `FolderMenuSection` | 폴더 수정·삭제(`usePlaceFolders`), 이름 바꾸는 폴더, 저장 중 막기 | 기능 | Section |
+  | `FolderSelectSection` | 폴더 목록·담기(`usePlaceFolders`), 고른 폴더, 새 폴더 만드는 중 | 기능 | Section |
+  | `MapSheetStackSection` | 고른 장소, 장소 상세 데이터·북마크, 시트 높이 등 | 기능 | Section |
+
 - [ ] 2. 시트 안 페이지 render 함수의 props 세기: `renderListPage`·`renderDetailPage`가 컴포넌트가 되면 받을 값을 하나씩 "직접 씀 / 분기에 씀 / 한 단계 지나감 / 두 단계 이상 지나감"으로 나누고, 절반이 넘게 지나가는지 본다
 - [ ] 3. 2의 결과에 따라 페이지를 컴포넌트로 나누거나, 나누지 않는 이유를 남긴다. 나누면 역할(Section/표시)과 이름도 이때 정한다
 - [ ] 4. `MapOverlay`를 안 나눈 판단이 새 기준으로도 맞는지 확인하고 결정 기록을 고친다
@@ -66,3 +77,6 @@ MapSheetStackSection 상태 수 | useState[<(] | src/pages/map/components/MapShe
 
 ## 결정 기록
 - 2026-12-17 · `refactor/#796`을 최신 `origin/refactor/#756`(`ec9c3a1`)에서 딴다. 이슈는 #768 아래 하위 이슈로 두되 PR은 `#756`으로 바로 올린다 · `refactor/#768`은 #783으로 스쿼시 머지돼 거기서 이어 하면 이미 들어간 커밋이 다시 딸려 온다. 기준 1 보완(#794)도 스쿼시 머지될 예정이라 그 위에서 따지 않고, 머지되면 `#756`을 받아 온다
+- 2026-12-17 · 1단계: 새 기준(상태의 종류로 가름)으로 지도 컴포넌트 17개를 다시 봤고 이름이 바뀔 곳은 없다. `refactor-764.md` 137줄 열린 질문("Section은 영역인가, 상태 있는 영역인가")은 이걸로 닫는다 · 예전 순서 2번("effect가 있으면 Section")에 걸릴 수 있던 `SavedPlaceList`(안의 `FadeInOnChange` 페이드인)는 보여지는 것에 대한 effect라 표시다. Section 다섯 개는 모두 데이터·API나 다른 컴포넌트를 띄우는 상태가 있다
+- 2026-12-17 · 분석 이벤트(`useScreenAnalytics`의 `button`·`modal`·`selection`)는 Section/표시를 가르는 상태로 보지 않는다. `FolderDetailHeader`·`FolderNameDialog`는 표시 그대로다 · 분석 이벤트는 앱 기능이 아니라 팀이 보려고 남기는 기록이고, 값을 갖지 않으며 빼도 사용자가 겪는 동작이 바뀌지 않는다. 포도가 히스토리·릴스 상세에서 `trackButton`·`trackModal`을 props로 받게 한 건 렌더 수 테스트가 `useScreenAnalytics` 호출을 세기 때문이라 이 판단과 부딪히지 않는다. 표시 컴포넌트가 직접 보내도 된다는 데 같은 생각인지 포도와 확인한다
+- 2026-12-17 · 열림 상태처럼 그 값 때문에 다른 컴포넌트가 나타나는 상태는 기능적인 상태로 본다. 보여지는 상태는 그 컴포넌트 안의 모습만 바꾸는 값이다(페이드인, 탭 고정, 입력 중 글자). 그래서 `FolderDetailSection`(`isMenuOpen` → `FolderMenuSection`)은 상태가 하나뿐이어도 Section이다 · 메뉴가 열리는 건 자기 안의 모습이 아니라 수정·삭제 기능이 있는 다른 컴포넌트를 보여 주는 일이다(사용자 판단). 기준 1이 "무엇이 열렸는지"를 배치 상태로 적은 것, 순서 3번(시트는 여는 컴포넌트가 갖는다)과도 맞는다
