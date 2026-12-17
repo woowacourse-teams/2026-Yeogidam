@@ -399,6 +399,46 @@ test('비회원이 다른 게시물을 공유하면 로그인 화면으로 이�
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('지원하지 않는 링크로 공유 화면에서 로그인을 눌렀어도 앱에 세션이 있으면 로그인 화면으로 보내지 않는다', async () => {
+  restoreSpringSession();
+  (getShareResults as jest.Mock).mockResolvedValueOnce([{
+    requestId: 'invalid-link-login-request',
+    url: '',
+    status: 'PENDING',
+    transferStatus: 'GUEST_LOGIN_PROMPT',
+    authReason: 'refresh_token_invalid',
+    retryable: false,
+    updatedAt: Date.now(),
+  }]);
+
+  const renderer = await renderAfterSplash();
+
+  expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
+  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(false);
+  expect(clearShareResult).toHaveBeenCalledWith('invalid-link-login-request');
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('비회원이 지원하지 않는 링크로 공유 화면에서 로그인을 누르면 로그인 화면으로 이동한다', async () => {
+  (getShareResults as jest.Mock).mockResolvedValueOnce([{
+    requestId: 'guest-invalid-link-request',
+    url: '',
+    status: 'PENDING',
+    transferStatus: 'GUEST_LOGIN_PROMPT',
+    authReason: 'never_logged_in',
+    retryable: false,
+    updatedAt: Date.now(),
+  }]);
+
+  const renderer = await renderAfterSplash();
+  await completeOnboarding(renderer);
+
+  expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);
+  expect(clearShareResult).toHaveBeenCalledWith('guest-invalid-link-request');
+  expect(resumeWaitingShares).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('둘러보기 중 이전 공유가 열려 있어도 공유 화면에서 로그인을 누르고 넘어오면 로그인 화면을 유지하고 X로 둘러보기에 돌아온다', async () => {
   const renderer = await renderGuestMain();
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
