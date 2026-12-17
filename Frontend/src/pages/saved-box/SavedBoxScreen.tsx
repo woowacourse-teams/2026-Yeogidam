@@ -58,16 +58,12 @@ import { takePrefetchedSavedPlaces } from '../../entities/info/savedPlacesPrefet
 import type { SavedPlacesApiError } from '../../entities/info/types';
 import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
-import { PlaceGrid } from './components/PlaceGrid';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
 import {
   LinkDialogSection,
   type SaveLinkResult,
 } from './components/LinkDialogSection';
-import {
-  SavedPlacesEmptyResult,
-  type SavedPlacesEmptyResultVariant,
-} from './components/SavedPlacesEmptyResult';
+import type { SavedPlacesEmptyResultVariant } from './components/SavedPlacesEmptyResult';
 import { SavedPlacesSearchPanel } from './components/SavedPlacesSearchPanel';
 import { SavedPlacesSkeleton } from './components/SavedPlacesSkeleton';
 import {
@@ -79,9 +75,8 @@ import {
   type SavedLibraryView,
   SavedPlacesViewToggle,
 } from './components/SavedPlacesViewToggle';
-import { PostGrid } from './components/PostGrid';
+import { SavedBoxList } from './components/SavedBoxList';
 import { EditActionBar } from './components/EditActionBar';
-import { GridStatusText } from './components/GridStatusText';
 import { ErrorBanner } from './components/ErrorBanner';
 import {
   INITIAL_BAR_REVEAL,
@@ -1866,76 +1861,61 @@ export function SavedBoxScreen({
             >
               {libraryBar}
             </View>
-            {emptyResult !== null ? (
-              <SavedPlacesEmptyResult
-                description={emptyResult.description}
-                title={emptyResult.title}
-                variant={emptyResult.variant}
-              />
-            ) : libraryView === 'places' ? (
-              <>
-                <PlaceGrid
-                  isEditing={isEditing}
-                  places={filteredPlaces}
-                  onLongPressPlace={enterEditMode}
-                  onPressPlace={(place, position) =>
-                    isSearching
-                      ? openPlaceDetail(
-                          place,
-                          'saved_places_search',
-                          position,
-                          activeSearchIdRef.current ?? undefined,
-                        )
-                      : openPlaceDetail(place, 'saved_places_grid', position)
-                  }
-                  onTogglePlaceSelection={toggleSelection}
-                  selectedPlaceIds={selectedIds}
-                />
-                {isSearching ? (
-                  <GridStatusText
-                    isLoading={librarySearch.isLoadingPlaces}
-                    loadingText="검색하고 있어요."
-                    error={librarySearch.placeError}
-                    onRetry={() => {
-                      analytics.button('retry_search_places');
-                      librarySearch.retryPlaces();
-                    }}
-                  />
-                ) : null}
-              </>
-            ) : (
-              <>
-                <PostGrid
-                  isEditing={isEditing}
-                  reels={visiblePostReels}
-                  onLongPressReel={enterEditMode}
-                  onPressReel={handleOpenReel}
-                  onToggleReelSelection={toggleSelection}
-                  selectedReelIds={selectedIds}
-                />
-                {isSearching ? (
-                  <GridStatusText
-                    isLoading={librarySearch.isLoadingReels}
-                    loadingText="검색하고 있어요."
-                    error={librarySearch.reelError}
-                    onRetry={() => {
-                      analytics.button('retry_search_posts');
-                      librarySearch.retryReels();
-                    }}
-                  />
-                ) : (
-                  <GridStatusText
-                    isLoading={isLoadingPosts}
-                    loadingText="게시물을 불러오고 있어요."
-                    error={postError}
-                    onRetry={() => {
-                      analytics.button('retry_load_posts');
-                      loadPostPage(postCursor ?? undefined);
-                    }}
-                  />
-                )}
-              </>
-            )}
+            <SavedBoxList
+              view={libraryView}
+              emptyResult={emptyResult}
+              isEditing={isEditing}
+              selectedIds={selectedIds}
+              onLongPressItem={enterEditMode}
+              onToggleSelection={toggleSelection}
+              places={filteredPlaces}
+              onPressPlace={(place, position) =>
+                isSearching
+                  ? openPlaceDetail(
+                      place,
+                      'saved_places_search',
+                      position,
+                      activeSearchIdRef.current ?? undefined,
+                    )
+                  : openPlaceDetail(place, 'saved_places_grid', position)
+              }
+              placeStatus={
+                isSearching
+                  ? {
+                      isLoading: librarySearch.isLoadingPlaces,
+                      loadingText: '검색하고 있어요.',
+                      error: librarySearch.placeError,
+                      onRetry: () => {
+                        analytics.button('retry_search_places');
+                        librarySearch.retryPlaces();
+                      },
+                    }
+                  : null
+              }
+              reels={visiblePostReels}
+              onPressReel={handleOpenReel}
+              postStatus={
+                isSearching
+                  ? {
+                      isLoading: librarySearch.isLoadingReels,
+                      loadingText: '검색하고 있어요.',
+                      error: librarySearch.reelError,
+                      onRetry: () => {
+                        analytics.button('retry_search_posts');
+                        librarySearch.retryReels();
+                      },
+                    }
+                  : {
+                      isLoading: isLoadingPosts,
+                      loadingText: '게시물을 불러오고 있어요.',
+                      error: postError,
+                      onRetry: () => {
+                        analytics.button('retry_load_posts');
+                        loadPostPage(postCursor ?? undefined);
+                      },
+                    }
+              }
+            />
           </ScrollView>
           {libraryBarLayout !== null ? (
             <SavedPlacesStickyBar
