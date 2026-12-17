@@ -15,13 +15,17 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 /** 인스타그램 응답은 2026-12-12에 로컬에서 받은 첫 응답(302와 Location)의 모양을 따른다. */
+@ExtendWith(OutputCaptureExtension.class)
 class RedirectInstagramShareLinkResolverTest {
 
     private static final String SHARE_URL = "https://www.instagram.com/share/BAg-LHRSfV";
@@ -93,6 +97,22 @@ class RedirectInstagramShareLinkResolverTest {
     }
 
     @Test
+    void 없는_공유_링크라서_Location_없이_200을_받으면_지원하지_않는_링크로_거절하고_요청한_경로를_남긴다(CapturedOutput output) {
+        // given
+        server.expect(requestTo(SHARE_URL))
+                .andRespond(withStatus(HttpStatus.OK));
+
+        // when & then
+        assertAll(
+                () -> assertThatThrownBy(() -> resolver.resolve(SHARE_LINK))
+                        .isInstanceOf(MediaException.class)
+                        .hasMessage(MediaErrorCode.UNSUPPORTED_LINK.getMessage()),
+                () -> assertThat(output.getOut())
+                        .contains("인스타그램이 주소를 알려 주지 않았습니다(200). 경로=/share/BAg-LHRSfV")
+        );
+    }
+
+    @Test
     void 로그인_페이지로_보내면_확인_실패_예외가_발생한다() {
         // given
         respondWithLocation("https://www.instagram.com/accounts/login/?next=%2Fshare%2FBAg-LHRSfV");
@@ -104,7 +124,7 @@ class RedirectInstagramShareLinkResolverTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {200, 429, 500, 503})
+    @ValueSource(ints = {429, 500, 503})
     void 리다이렉트도_없는_링크도_아닌_응답이면_확인_실패_예외가_발생한다(int status) {
         // given
         server.expect(requestTo(SHARE_URL))
