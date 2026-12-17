@@ -130,7 +130,15 @@ function toPlaceFolder(folder: Folder, savedPlaceIds: string[]): PlaceFolder {
   };
 }
 
-export function usePlaceFolders(enabled = true) {
+/**
+ * 폴더 목록을 함께 읽고 바꿉니다.
+ * 화면에 붙을 때 서버에서 목록을 새로 받습니다. 화면 안의 한 영역처럼 자주 붙었다 떨어지는 곳은
+ * `refresh: false`로 받아 둔 목록만 읽어, 탭을 오갈 때마다 요청이 가지 않게 합니다.
+ */
+export function usePlaceFolders(
+  enabled = true,
+  { refresh = true }: { refresh?: boolean } = {},
+) {
   const [state, setState] = useState<FolderState>(sharedState);
 
   useEffect(() => {
@@ -138,11 +146,11 @@ export function usePlaceFolders(enabled = true) {
 
     folderListeners.add(setState);
     setState(sharedState);
-    refreshFolders();
+    if (refresh) refreshFolders();
     return () => {
       folderListeners.delete(setState);
     };
-  }, [enabled]);
+  }, [enabled, refresh]);
 
   const folders = useMemo<PlaceFolder[]>(() => {
     if (!enabled) return [];

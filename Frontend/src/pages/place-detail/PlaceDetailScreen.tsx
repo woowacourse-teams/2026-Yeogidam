@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {usePostHog} from 'posthog-react-native';
-import { trackActionFinished, useScreenAnalytics } from '../../analytics/uiEvents';
 
 import {
   captureSavedPlaceOpened,
@@ -14,7 +13,7 @@ import type {
 } from '../../entities/info/types';
 import type { Place } from '../../entities/place/types';
 import { SEARCH_BAR_TOP_GAP } from '../../components/SearchBar';
-import { PlaceFolderAssignPicker } from '../map/components/PlaceFolderPanel';
+import { FolderSelectSection } from '../map/components/FolderSelectSection';
 import { usePlaceFolders } from '../../lib/usePlaceFolders';
 import { CopyToastProvider } from './components/CopyToast';
 import { PlaceDetailContent } from './components/PlaceDetailContent';
@@ -55,7 +54,6 @@ export function PlaceDetailScreen({
   const tabOrder = openedFromReel ? POSTS_LAST_PLACE_TABS : undefined;
   const { bottom: bottomInset } = useSafeAreaInsets();
   const posthog = usePostHog();
-  const analytics = useScreenAnalytics('place_detail');
   const capturedPlaceViewIdRef = useRef<string | null>(null);
   const [reels, setReels] = useState<PlaceReel[]>([]);
   const [error, setError] = useState<PlaceReelsApiError | null>(null);
@@ -66,19 +64,7 @@ export function PlaceDetailScreen({
     isGuest || guestReels !== undefined ? null : place.id,
     activeTab,
   );
-  const { folders, getPlaceFolderIds, createFolder, setPlaceFolderIds } =
-    usePlaceFolders(!isGuest);
-  const folderListItems = useMemo(
-    () =>
-      folders.map(folder => ({
-        id: folder.id,
-        name: folder.name,
-        color: folder.color,
-        count: folder.savedPlaceIds.length,
-        thumbnail: undefined,
-      })),
-    [folders],
-  );
+  const { getPlaceFolderIds } = usePlaceFolders(!isGuest);
   const placeFolderIds = getPlaceFolderIds(place);
   const bookmark = usePlaceBookmark({
     place,
@@ -155,12 +141,7 @@ export function PlaceDetailScreen({
         placeInfo={placeInfo}
         placeBlogs={placeBlogs}
         onPressFolder={
-          isGuest
-            ? undefined
-            : () => {
-                analytics.modal('folder_picker');
-                setIsFolderPickerVisible(true);
-              }
+          isGuest ? undefined : () => setIsFolderPickerVisible(true)
         }
         onPressDelete={
           canDelete
@@ -180,33 +161,11 @@ export function PlaceDetailScreen({
         isDeleting={bookmark.isPending}
       />
       {isGuest ? null : (
-        <PlaceFolderAssignPicker
+        <FolderSelectSection
           visible={isFolderPickerVisible}
-          placeName={place.name}
-          folders={folderListItems}
-          selectedFolderIds={placeFolderIds}
-          onSave={folderIds => {
-            analytics.button('folder_picker_save', {
-              folder_count: folderIds.length,
-            });
-            setPlaceFolderIds(place, folderIds).then(saved =>
-              trackActionFinished(
-                posthog,
-                'place_folder_assign',
-                saved ? 'success' : 'failure',
-                {screen_name: 'place_detail', folder_count: folderIds.length},
-              ),
-            );
-            setIsFolderPickerVisible(false);
-          }}
-          onCancel={() => {
-            analytics.button('folder_picker_cancel');
-            setIsFolderPickerVisible(false);
-          }}
-          onCreateFolder={async (name, color) => {
-            analytics.button('folder_create');
-            return (await createFolder(name, color))?.id ?? null;
-          }}
+          place={place}
+          screenName="place_detail"
+          onClose={() => setIsFolderPickerVisible(false)}
         />
       )}
     </CopyToastProvider>

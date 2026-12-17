@@ -4,7 +4,7 @@ import {AccessibilityInfo, View} from 'react-native';
 
 import {getSavedPlaces} from '../src/entities/info/api';
 import {MapScreen} from '../src/pages/map/MapScreen';
-import {PlaceResultSheet} from '../src/pages/map/components/PlaceResultSheet';
+import {MapSheetStackSection} from '../src/pages/map/components/MapSheetStackSection';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -38,18 +38,25 @@ jest.mock('../src/lib/location-permission', () => ({
   checkLocationPermission: jest.fn(() => Promise.resolve(false)),
   ensureLocationPermission: jest.fn(() => Promise.resolve(false)),
 }));
-jest.mock('../src/pages/map/components/PlaceFolderPanel', () => ({
+jest.mock('../src/pages/map/components/FolderDetailHeader', () => ({
   FolderDetailHeader: () => null,
-  FolderActionSheet: () => null,
-  FolderList: () => null,
-  FolderNameDialog: () => null,
-  FolderSegmentHeader: () => null,
-  PlaceFolderAssignPicker: () => null,
 }));
-jest.mock('../src/pages/map/components/PlaceResultSheet', () => ({
+jest.mock('../src/pages/map/components/FolderListSection', () => ({
+  FolderListSection: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
+  FolderNameDialog: () => null,
+}));
+jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
+  BottomSheetViewToggle: () => null,
+}));
+jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
+  FolderSelectSection: () => null,
+}));
+jest.mock('../src/pages/map/components/MapSheetStackSection', () => ({
   COLLAPSED_SHEET_HEIGHT: 100,
   LIST_TOP_GAP: 0,
-  PlaceResultSheet: () => null,
+  MapSheetStackSection: () => null,
 }));
 jest.mock('../spec/GoogleMapNativeComponent', () => () => null);
 
@@ -84,7 +91,7 @@ test('스크린 리더가 꺼져 있으면 지도 범위를 알기 전에는 목
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
   const renderer = await renderMap();
 
-  expect(renderer.root.findByType(PlaceResultSheet).props.places).toHaveLength(0);
+  expect(renderer.root.findByType(MapSheetStackSection).props.places).toHaveLength(0);
   await act(async () => renderer.unmount());
 });
 
@@ -92,7 +99,7 @@ test('스크린 리더가 켜져 있으면 지도 범위와 상관없이 저장�
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
   const renderer = await renderMap();
 
-  const places = renderer.root.findByType(PlaceResultSheet).props.places;
+  const places = renderer.root.findByType(MapSheetStackSection).props.places;
   expect(places.map((place: {name: string}) => place.name)).toEqual(['먼 곳 카페']);
   await act(async () => renderer.unmount());
 });
