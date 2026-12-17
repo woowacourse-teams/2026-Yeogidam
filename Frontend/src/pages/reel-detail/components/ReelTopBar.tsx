@@ -1,0 +1,83 @@
+import React from 'react';
+import {Image, Pressable, StyleSheet, View} from 'react-native';
+import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
+
+import {Text} from '@design-system/Text';
+import {colors} from '@design-system/tokens';
+
+type ReelTopBarProps = {
+  /** 상단 바의 y 위치(안전 영역 포함) */
+  top: number;
+  onPressBack: () => void;
+  /** 없으면 원본 버튼을 그리지 않습니다. */
+  onPressOriginal?: () => void;
+};
+
+/** 이미지 위에 떠 있는 이전 버튼과 원본 게시물 버튼입니다. */
+export function ReelTopBar({top, onPressBack, onPressOriginal}: ReelTopBarProps) {
+  return (
+    <View style={[styles.topBar, {top}]}>
+      <Pressable
+        accessibilityLabel="이전 화면으로 돌아가기"
+        accessibilityRole="button"
+        onPress={onPressBack}
+        style={styles.backButton}>
+        <MaterialIcons color={colors.text.primary} name="chevron-left" size={28} />
+      </Pressable>
+      <View style={styles.topBarActions}>
+        {onPressOriginal ? (
+          <Pressable
+            accessibilityLabel="원본 게시물 보기"
+            accessibilityRole="button"
+            onPress={onPressOriginal}
+            style={styles.originalButton}>
+            <Image
+              source={require('../../../assets/icons/instagram-logo.png')}
+              style={styles.originalIcon}
+            />
+            <Text variant="label">원본</Text>
+            <MaterialIcons color={colors.text.primary} name="north-east" size={13} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg.screen,
+  },
+  originalButton: {
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: colors.bg.screen,
+  },
+  originalIcon: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+  },
+});
