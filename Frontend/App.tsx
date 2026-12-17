@@ -2035,6 +2035,7 @@ function App() {
           myPageOverlay !== 'guide' &&
           (!nestedBackStateRef.current ||
             currentScreen === 'detail' ||
+            (currentScreen === 'history' && historyFailureEntry !== null) ||
             myPageOverlay !== null ||
             reelDetail !== null ||
             detailLayers.length > 0)
