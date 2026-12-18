@@ -2035,6 +2035,7 @@ function App() {
           myPageOverlay !== 'guide' &&
           (!nestedBackStateRef.current ||
             currentScreen === 'detail' ||
+            (currentScreen === 'history' && historyFailureEntry !== null) ||
             myPageOverlay !== null ||
             reelDetail !== null ||
             detailLayers.length > 0)
@@ -2060,10 +2061,10 @@ function App() {
           setRecommendedUpdate(null);
         }}
       />
-      {/* 로그인·회원가입 화면 위에는 띄우지 않고, 메인 화면에 들어온 뒤에 안내한다. */}
+      {/* 온보딩이 끝난 뒤의 로그인·회원가입 화면과 메인 화면에서 띄운다. 공지마다 띄울 화면은 EVENT_NOTICES가 정한다. */}
       <EventNoticeModal
+        screen={flowState.kind}
         enabled={
-          flowState.kind === 'main' &&
           isUpdatePolicyChecked &&
           requiredUpdateStoreUrl === null &&
           recommendedUpdate === null &&
