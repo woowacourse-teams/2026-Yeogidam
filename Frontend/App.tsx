@@ -1150,13 +1150,31 @@ function App() {
             });
           }
           if (result.transferStatus === 'GUEST_LOGIN_PROMPT') {
-            loginEntryRef.current = {entry: 'share_login_handoff', shareId: result.requestId};
-            clearShareResult(result.requestId).catch(() => undefined);
-            setSharedSaveState(null);
-            setIsGuestLoginPromptVisible(false);
-            setMyPageOverlay(null);
-            guestReturnFlowRef.current = GUEST_MAIN_FLOW_STATE;
-            setFlowState(INITIAL_FLOW_STATE);
+            const showLoginForGuestPrompt = () => {
+              loginEntryRef.current = {entry: 'share_login_handoff', shareId: result.requestId};
+              clearShareResult(result.requestId).catch(() => undefined);
+              setSharedSaveState(null);
+              setIsGuestLoginPromptVisible(false);
+              setMyPageOverlay(null);
+              guestReturnFlowRef.current = GUEST_MAIN_FLOW_STATE;
+              setFlowState(INITIAL_FLOW_STATE);
+            };
+            // 주소가 비어 있으면 지원하지 않는 링크로 로그인을 누른 경우다. 세션이 끊긴 사용자에게도
+            // 이 상태로 남기므로, 앱에 세션이 있으면 로그인 화면으로 보내지 않고 정리만 한다.
+            if (result.url) {
+              showLoginForGuestPrompt();
+              return;
+            }
+            getSpringTokens().then(tokens => {
+              if (tokens) {
+                clearShareResult(result.requestId).catch(() => undefined);
+                return;
+              }
+              showLoginForGuestPrompt();
+            }).catch(() => {
+              captureShareLoginHandoffError('SHARE_LOGIN_STATE_READ_FAILED');
+              showLoginForGuestPrompt();
+            });
             return;
           }
           if (result.transferStatus === 'GUEST_PREVIEW' || result.transferStatus === 'LOGIN_REQUIRED') {

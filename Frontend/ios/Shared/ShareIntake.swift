@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 /// 공유 확장이 접수를 마친 뒤 화면에 알려야 하는 결과입니다. UI 문구는 각 확장이 정합니다.
 enum ShareIntakeOutcome {
   case accepted
-  case guestPracticeSuccess
   case loginRequired(reason: String)
 }
 
@@ -85,11 +84,6 @@ enum ShareIntake {
   ) async throws -> ShareIntakeOutcome {
     let auth = await ShareAuth.ensureAccessToken()
     if case .loginRequired(let reason) = auth {
-      if payload.text == ShareIntentConstants.guestPracticePostURL {
-        ShareAnalyticsStore.record("share_local_save_resolved", shareId: shareId,
-          properties: ["outcome": "guest_practice_success"])
-        return .guestPracticeSuccess
-      }
       return .loginRequired(reason: reason)
     }
     try ShareIntentStorage.saveResult(ShareReelResult(
@@ -157,6 +151,19 @@ enum ShareIntake {
     ))
     ShareAnalyticsStore.record("share_local_save_resolved", shareId: shareId,
       properties: ["outcome": "saved"])
+  }
+
+  /// 지원하지 않는 링크로 로그인을 누른 경우입니다. 이 링크는 로그인 뒤에도 보내지 않습니다.
+  /// `LOGIN_HANDOFF`는 앱에 세션이 있으면 `resumeWaitingShares`로 다시 전송되므로, 세션 사유와
+  /// 관계없이 전송하지 않는 `GUEST_LOGIN_PROMPT`로 남겨 앱이 로그인 화면만 열게 합니다.
+  /// 링크·공유 내용은 남기지 않고, 기기 보관 결과(`share_local_save_resolved`)는 이미 `invalid_link`로 기록했습니다.
+  static func saveInvalidLinkLoginHandoff(authReason: String, shareId: String) throws {
+    try ShareIntentStorage.saveResult(ShareReelResult(
+      requestId: shareId, url: "", rawSharedText: nil,
+      status: "PENDING", transferStatus: "GUEST_LOGIN_PROMPT", authReason: authReason, reelId: nil,
+      failureReason: nil, retryable: false, updatedAt: Date().timeIntervalSince1970 * 1000,
+      release: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    ))
   }
 
   private static func loadURLString(from provider: NSItemProvider) async throws -> String? {

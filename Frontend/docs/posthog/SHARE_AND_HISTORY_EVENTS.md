@@ -35,14 +35,15 @@
 | 사용자가 보는 카드 | `feedback_type` | `outcome` / `reason` | 버튼 |
 | --- | --- | --- | --- |
 | "공유 완료!" | `received` | `accepted` | 앱에서 보기 |
-| "공유 완료!" (가입 전 체험 게시물) | `received` | 기록 안 함 | 앱에서 보기 |
+| "공유 완료!" (가입 전 체험 게시물) — 🆕 다음 스토어 빌드부터 없음. 체험 게시물도 다른 링크처럼 로그인 안내를 띄운다 | `received` | 기록 안 함 | 앱에서 보기 |
 | "로그인 해주세요" | `login_required` (🆕 Android) | `login_required` / `no_session`, `refresh_token_missing`, `refresh_token_invalid` | 로그인 |
-| "릴스·게시물만 공유할 수 있어요" | `invalid_link` | `failed` / `invalid_link` | 닫기 |
+| "릴스·게시물만 공유할 수 있어요" (로그인한 상태) | `invalid_link` | `failed` / `invalid_link` | 닫기 |
 | "릴스를/게시물을 전달하지 못했어요" | `save_failed` | `failed` / `save_failed` | 닫기 |
 | "링크를 확인하지 못했어요" (Android만) | `read_failed` | 🆕 `failed` / `read_failed` | 닫기 |
 
 - `no_session`은 로그인한 적이 없는 경우, `refresh_token_*`는 세션이 만료된 경우다.
-- `read_failed`는 Android에서 공유 데이터를 꺼내거나 URL을 파싱하다 예외가 난 경우다. iOS는 같은 상황을 `invalid_link`로 기록한다.
+- 🆕 로그인이 필요하면 링크 종류와 관계없이 "로그인 해주세요"를 먼저 보여 준다. 지원하지 않는 링크도 로그인 안 한 상태면 `login_required`로 남고, `failed` / `invalid_link`는 로그인한 사용자의 공유만 뜻한다. 그 전 스토어 빌드에서는 로그인 여부와 관계없이 `invalid_link`가 먼저 떴다. 지원하지 않는 링크였는지는 [3](#3-전송과-추출-처리-네이티브)의 `share_local_save_resolved.outcome=invalid_link`로 본다.
+- `read_failed`는 Android에서 공유 데이터를 꺼내거나 URL을 파싱하다 예외가 난 경우다. iOS는 같은 상황을 `invalid_link`로 기록한다. 이 경우는 로그인 여부와 관계없이 실패 카드를 보여 준다.
 - 링크만 기기에 저장되고 후속 전송 등록이 실패해도 "공유 완료!"를 보여 주며 `accepted`로 기록한다. 화면에 보인 안내 기준이기 때문이다.
 - `feedback_viewed`와 `outcome_viewed`는 공유 건당 **처음 표시된 카드 하나만** 기록한다. 로그인 카드 다음에 실패 카드로 바뀌어도 `login_required`로 남는다. 그 실패는 `action_clicked`의 `result`로 확인한다.
 
@@ -51,7 +52,7 @@
 | `action` | 버튼 | `result` |
 | --- | --- | --- |
 | `open_app` | 앱에서 보기 | `opened`, `open_failed` |
-| `login` | 로그인 | `opened`, `open_failed`, `save_failed`(앱에 넘길 링크 저장 실패) |
+| `login` | 로그인 | `opened`, `open_failed`, `save_failed`(앱에 넘길 링크 저장 실패. 지원하지 않는 링크는 로그인 화면으로 보낼 표시 저장 실패) |
 | `close` | 닫기 | 없음 |
 
 | `method` | 닫힌 방법 |
@@ -88,9 +89,9 @@
 | 값 | 의미 |
 | --- | --- |
 | `saved` | 기기에 링크를 보관함 (일반 공유, 로그인 핸드오프) |
-| `invalid_link` | 릴스·게시물 링크가 아님 |
+| `invalid_link` | 릴스·게시물 링크가 아님. 🆕 로그인 확인 전, 링크를 판정한 시점에 기록하므로 로그인 안 한 상태(로그인 카드)도 포함한다. 이 공유는 로그인을 눌러도 링크를 보관하지 않아 `saved`가 뒤따르지 않는다 |
 | `storage_failed` | 기기 보관 실패 |
-| `guest_practice_success` | 가입 전 체험 게시물 공유 |
+| `guest_practice_success` | 가입 전 체험 게시물 공유. 🆕 다음 스토어 빌드부터 기록하지 않는다(체험 기능 제거). 이전 버전과 10월 기록에는 남아 있다 |
 
 **`share_local_save_resolved.link_shape`** 🆕 다음 스토어 빌드부터. `invalid_link`일 때 막힌 링크의 경로 모양을 남긴다. 주소 전체나 게시물 코드는 남기지 않는다.
 
