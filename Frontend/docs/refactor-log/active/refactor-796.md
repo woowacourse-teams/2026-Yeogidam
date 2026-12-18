@@ -82,7 +82,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
     | 장소 상세 | `placeInfo`·`placeBlogs`·`selectedPlaceReels`·북마크·상세 탭·상세 스크롤 위치 | `PlaceDetailSection`(직접 불러옴). 지금 시트에 있는 건 미리보기 두 벌 그리기 때문 |
     | 미리보기 전용 | `preview`·`forceBackFolder`·`backPlaces`·미리보기 높이(`backSnapIndex`·`backOffset`) | 없어짐(`state-back` 두 벌 그리기가 사라지면) |
 - [x] 3. 페이지를 지금 컴포넌트로 빼지 않는다(결정 기록 참고). 목표 구조로 바꿀 때 Section으로 나눈다
-- [ ] 4. `MapOverlay`를 안 나눈 판단이 새 기준으로도 맞는지 확인하고 결정 기록을 고친다
+- [x] 4. `MapOverlay`를 안 나눈 판단이 새 기준으로도 맞는지 확인하기 → 맞다, 그대로 둔다(결정 기록 참고)
 - 단계마다: `npm test -- map PlaceInfo placeDetailData usePlaceBookmark folder savedPlaceFolderIds` + `1-지도.md` 8절 수동 확인. 페이지를 나누면(3) 뒤로 스와이프 미리보기로 두 번 그려지는 곳이라 `mapPageSwipe`·렌더 수 테스트와 실기기 뒤로 스와이프·시트 끌기를 꼭 본다
 
 ## 비교 기준
@@ -111,3 +111,4 @@ MapSheetStackSection 상태 수 | useState[<(] | src/pages/map/components/MapShe
 - 2026-12-17 · 3단계: `renderListPage`·`renderDetailPage`를 지금 컴포넌트로 빼지 않는다(두 함수 다). 목표 구조(2단계의 그림. `MapScreen`이 시트에 무엇을 넣을지 정하고, `MapBottomSheet`에 목록Section·`FolderSection`·`PlaceDetailSection`을 children으로 넣음)로 바꿀 때 Section으로 나눈다 · 새 기준으로는 목록 페이지는 빼도 된다. 하지만 빠져나온 컴포넌트가 하는 일이 A·B·C 고르기와 시트 스크롤 값 묶기뿐이라(실제 화면은 이미 `SavedPlaceList`·`FolderListSection`·`FolderDetailSection`), 목표 구조에서 그 일이 `MapScreen`·`MapBottomSheet`로 가면 지워진다. 상세는 지금 빼면 시트 상태를 props로 받는 모양이 되는데 목표 구조는 그 상태를 Section 안으로 옮기는 반대 모양이라 다시 뜯어야 한다(사용자 판단: 나중에 구조를 바꾸면 다시 고쳐야 한다). 처음 판단(`refactor-764.md` 133줄, 순서 ①②③ 뒤에 나눈다)과 결론은 같고 이유가 더해졌다
 - 2026-12-17 · 다시 볼 조건: 뒤로가기 정책이 "지금 동작 유지(검색바 같이 밀기·`state-back` 유지)"로 정해지거나 목표 구조가 오래 미뤄지면, 목록 페이지를 지금 빼는 것을 다시 본다 · 목표 구조가 멀어지면 다시 뜯을 일도 멀어져, 시트 파일을 줄이는 이득이 커진다
 - 2026-12-17 · 시트(`MapSheetStackSection`)가 받는 props 34개 중 자식에게 그대로 넘기는 건 5개(`onOpenReel`·`emptyState`·`onChangeSheetView`·`onOpenFolder`·`onOpenedFolderDeleted`)이고 모두 한 단계라 새 기준으로 고칠 것이 없다. 목표 구조로 가는 데 지금 해도 버려지지 않는 코드 수정은 숫자 신호 5개(`collapseSignal`·`expandSignal`·`openPlaceSignal`·`backToPlaceListSignal`·`mapPanCollapseSignal`)를 props·콜백으로 바꾸는 일인데, 기준 2 범위라 이번에 하지 않는다. 가장 큰 막힘은 뒤로가기 정책이라 따로 이슈로 올린다
+- 2026-12-18 · 4단계: 지도 위 요소(검색창·카테고리 칩·현재 위치 버튼·안내 문구)를 `MapOverlay`로 묶지 않은 판단(`refactor-764.md` 222줄)은 새 기준으로도 맞다. 코드는 그대로 둔다 · `MapOverlay`가 받을 값은 검색창·칩·버튼·안내 문구에 줄 값이고 거의 다 그대로 넘긴다(직접 쓰는 건 칩 위치 계산의 `topInset` 정도). 받는 props의 절반이 넘게 지나가기만 해서 새 기준 신호 3에 걸린다. 목표 구조에서도 `MapScreen`이 넷을 직접 배치해 묶는 컴포넌트가 없다
