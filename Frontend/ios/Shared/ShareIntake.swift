@@ -17,16 +17,17 @@ enum ShareIntake {
     let extensionItems = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
     // 공유 시트의 이번 호출에서 전달된 최신 항목 하나만 사용합니다.
     guard let item = extensionItems.last else {
-      throw ShareIntentStorageError.unsupportedContent
+      throw ShareIntentStorageError.unsupportedContent(linkProperties: ["link_shape": "not_url"])
     }
+    // 막혔을 때 PostHog에 링크 모양을 남기려고 처음 받은 내용을 기억합니다.
+    var firstReceivedText: String?
     do {
       let subject = item.attributedTitle?.string.trimmingCharacters(in: .whitespacesAndNewlines)
 
       for provider in item.attachments ?? [] {
-        if
-          let urlString = try await loadURLString(from: provider),
-          ShareIntentStorage.isInstagramContentURL(urlString)
-        {
+        guard let urlString = try await loadURLString(from: provider) else { continue }
+        firstReceivedText = firstReceivedText ?? urlString
+        if ShareIntentStorage.isInstagramContentURL(urlString) {
           return ShareIntentStorage.makePayload(
             text: urlString,
             subject: subject,
@@ -38,6 +39,7 @@ enum ShareIntake {
 
       for provider in item.attachments ?? [] {
         if let sharedText = try await loadText(from: provider) {
+          firstReceivedText = firstReceivedText ?? sharedText
           let payload = ShareIntentStorage.makePayload(
             text: sharedText,
             subject: subject,
@@ -55,6 +57,7 @@ enum ShareIntake {
         item.attributedTitle?.string,
       ]
       for additionalText in additionalTexts.compactMap({ $0 }) {
+        firstReceivedText = firstReceivedText ?? additionalText
         let payload = ShareIntentStorage.makePayload(
           text: additionalText,
           subject: subject,
@@ -69,7 +72,10 @@ enum ShareIntake {
       throw error
     }
 
-    throw ShareIntentStorageError.unsupportedContent
+    throw ShareIntentStorageError.unsupportedContent(
+      linkProperties: firstReceivedText.map(ShareIntentStorage.invalidLinkProperties(in:))
+        ?? ["link_shape": "not_url"]
+    )
   }
 
   /// 인증 상태에 따라 결과를 저장하고 전송을 등록합니다.

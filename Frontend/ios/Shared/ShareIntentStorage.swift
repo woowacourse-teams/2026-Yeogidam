@@ -228,7 +228,8 @@ struct ShareIntentPayload: Codable {
 
 enum ShareIntentStorageError: LocalizedError {
   case appGroupUnavailable
-  case unsupportedContent
+  /// 지원하지 않는 공유 내용. `linkProperties`는 PostHog에 남길 링크 모양(`link_shape`, `link_path_pattern`)이다.
+  case unsupportedContent(linkProperties: [String: String])
   case missingConfiguration
   case secureStoreFailure(OSStatus)
   case resultStoreFailure
@@ -486,6 +487,62 @@ enum ShareIntentStorage {
     return urls.first?.absoluteString
   }
 
+  /// 경로 틀에 그대로 남기는 단어. 나머지 경로는 모두 `{x}`로 가린다.
+  private static let linkPathKeptWords: Set<String> = ["reel", "reels", "p", "share", "stories"]
+  /// 경로 틀에 남기는 경로 칸 수. 더 있으면 끝에 `...`을 붙인다.
+  private static let linkPathMaxParts = 4
+
+  /// 막힌 링크를 PostHog에 남길 속성. 주소 전체나 게시물 코드는 남기지 않는다.
+  /// `other_instagram`이면 어떤 모양인지 알 수 있게 `link_path_pattern`(예: `/{x}/reel/{x}/`)을 함께 남긴다.
+  /// RN `getInstagramLinkProperties`, Android `putInvalidLinkProperties`와 값을 맞춘다.
+  static func invalidLinkProperties(in text: String) -> [String: String] {
+    guard
+      let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue),
+      !text.isEmpty
+    else {
+      return ["link_shape": "not_url"]
+    }
+    let urls = detector.matches(in: text, options: [], range: NSRange(location: 0, length: text.utf16.count))
+      .compactMap(\.url)
+      .filter { $0.host != nil }
+    if urls.isEmpty { return ["link_shape": "not_url"] }
+    guard let url = urls.first(where: {
+      let host = $0.host?.lowercased()
+      return host == "instagram.com" || host == "www.instagram.com"
+    }) else {
+      return ["link_shape": "not_instagram"]
+    }
+
+    let pathParts = url.path.split(separator: "/").map(String.init)
+    let shape = instagramLinkShape(pathParts)
+    guard shape == "other_instagram" else { return ["link_shape": shape] }
+    return ["link_shape": shape, "link_path_pattern": linkPathPattern(pathParts)]
+  }
+
+  private static func instagramLinkShape(_ pathParts: [String]) -> String {
+    let first = pathParts.first
+    let second = pathParts.count > 1 ? pathParts[1] : nil
+    switch first {
+    case "reel", "reels", "p":
+      return first ?? "other_instagram"
+    case "share":
+      if second == "reel" { return "share_reel" }
+      if second == "p" { return "share_p" }
+      return "share"
+    case "stories":
+      return "stories"
+    default:
+      return pathParts.count == 1 ? "profile" : "other_instagram"
+    }
+  }
+
+  private static func linkPathPattern(_ pathParts: [String]) -> String {
+    var keptParts = pathParts.prefix(linkPathMaxParts)
+      .map { linkPathKeptWords.contains($0) ? $0 : "{x}" }
+    if pathParts.count > linkPathMaxParts { keptParts.append("...") }
+    return "/" + keptParts.map { "\($0)/" }.joined()
+  }
+
   static func isInstagramContentURL(_ value: String) -> Bool {
     guard
       let url = URL(string: value),
@@ -495,12 +552,26 @@ enum ShareIntentStorage {
       return false
     }
     let pathParts = url.path.split(separator: "/").map(String.init)
-    guard
-      let contentIndex = pathParts.firstIndex(where: { $0 == "reel" || $0 == "p" })
-    else {
+    return isInstagramPostPath(pathParts) || isInstagramPassThroughPath(pathParts)
+  }
+
+  private static let instagramPostTypes: Set<String> = ["reel", "p"]
+
+  /// 게시물 종류는 경로 맨 앞만 본다. `/share/reel/{값}`의 값은 게시물 코드가 아니다.
+  private static func isInstagramPostPath(_ pathParts: [String]) -> Bool {
+    pathParts.count == 2 && instagramPostTypes.contains(pathParts[0])
+  }
+
+  /// `/reels/{코드}`, `/share/{값}`, `/share/reel/{값}`, `/share/p/{값}`. 서버가 처리하므로 받은 그대로 보낸다.
+  private static func isInstagramPassThroughPath(_ pathParts: [String]) -> Bool {
+    switch pathParts.first {
+    case "reels":
+      return pathParts.count == 2
+    case "share":
+      return pathParts.count == 2 || (pathParts.count == 3 && instagramPostTypes.contains(pathParts[1]))
+    default:
       return false
     }
-    return pathParts.indices.contains(contentIndex + 1) && !pathParts[contentIndex + 1].isEmpty
   }
 
   private static func normalizeInstagramURL(_ value: String) -> String {
@@ -512,17 +583,17 @@ enum ShareIntentStorage {
       return value
     }
 
+    let pathParts = url.path.split(separator: "/").map(String.init)
+    // /reels, /share 링크는 받은 그대로 서버에 보낸다.
+    if isInstagramPassThroughPath(pathParts) {
+      return value
+    }
+
     var components = URLComponents()
     components.scheme = "https"
     components.host = "www.instagram.com"
-    let pathParts = url.path.split(separator: "/").map(String.init)
-    if
-      let contentIndex = pathParts.firstIndex(where: { $0 == "reel" || $0 == "p" }),
-      pathParts.indices.contains(contentIndex + 1)
-    {
-      let contentType = pathParts[contentIndex]
-      let shortcode = pathParts[contentIndex + 1]
-      components.path = "/\(contentType)/\(shortcode)/"
+    if isInstagramPostPath(pathParts) {
+      components.path = "/\(pathParts[0])/\(pathParts[1])/"
     } else {
       components.path = url.path.hasSuffix("/") ? url.path : "\(url.path)/"
     }
@@ -648,7 +719,7 @@ enum ShareAnalyticsStore {
     "reel_share_outcome_viewed": ["outcome", "reason"],
     "reel_share_action_clicked": ["action", "result"],
     "reel_share_card_dismissed": ["method", "card_state"],
-    "share_local_save_resolved": ["outcome"],
+    "share_local_save_resolved": ["outcome", "link_shape", "link_path_pattern"],
     "share_delivery_status_changed": ["delivery_status", "reason"],
     "extraction_request_started": [],
     "extraction_request_finished": ["outcome", "response_status", "failure_type", "content_id"],
