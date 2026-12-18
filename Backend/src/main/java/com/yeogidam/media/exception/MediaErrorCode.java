@@ -23,7 +23,8 @@ public enum MediaErrorCode implements ErrorCode {
 
     ALREADY_REPORTED(HttpStatus.CONFLICT, "MEDIA409_001", "이미 제보한 공유입니다."),
 
-    ONBOARDING_MEDIA_NOT_PREPARED(HttpStatus.SERVICE_UNAVAILABLE, "MEDIA503_001", "온보딩 미디어를 찾을 수 없습니다.");
+    ONBOARDING_MEDIA_NOT_PREPARED(HttpStatus.SERVICE_UNAVAILABLE, "MEDIA503_001", "온보딩 미디어를 찾을 수 없습니다."),
+    SHARE_LINK_UNRESOLVED(HttpStatus.SERVICE_UNAVAILABLE, "MEDIA503_002", "공유 링크를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus httpStatus;
     private final String code;
