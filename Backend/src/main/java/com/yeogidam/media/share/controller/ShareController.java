@@ -6,6 +6,7 @@ import com.yeogidam.media.share.dto.response.ExtractionRetryResponse;
 import com.yeogidam.media.share.dto.response.ShareHistoryPlaceResponses;
 import com.yeogidam.media.share.dto.response.ShareHistoryResponses;
 import com.yeogidam.media.share.dto.response.ShareResponse;
+import com.yeogidam.media.share.service.ShareCreationService;
 import com.yeogidam.media.share.service.ShareReportService;
 import com.yeogidam.media.share.service.ShareService;
 import jakarta.validation.Valid;
@@ -28,6 +29,7 @@ public class ShareController implements ShareApiDocs {
 
     private final ShareService shareService;
     private final ShareReportService shareReportService;
+    private final ShareCreationService shareCreationService;
 
     @Override
     @PostMapping
@@ -35,7 +37,7 @@ public class ShareController implements ShareApiDocs {
             @LoginMember Long memberId,
             @Valid @RequestBody ShareRequest request
     ) {
-        ShareResponse response = shareService.createShare(memberId, request);
+        ShareResponse response = shareCreationService.createShare(memberId, request);
         return ResponseEntity.accepted()
                 .body(response);
     }

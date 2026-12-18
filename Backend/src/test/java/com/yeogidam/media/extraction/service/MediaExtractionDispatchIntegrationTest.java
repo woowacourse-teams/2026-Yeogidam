@@ -13,7 +13,6 @@ import com.yeogidam.media.extraction.config.ExtractionProperties;
 import com.yeogidam.media.instagram.exception.InstagramContentUnavailableException;
 import com.yeogidam.media.instagram.domain.InstagramUrl;
 import com.yeogidam.media.instagram.domain.MediaMetadata;
-import com.yeogidam.media.share.dto.request.ShareRequest;
 import com.yeogidam.media.share.dto.response.ShareResponse;
 import com.yeogidam.media.share.service.ShareService;
 import com.yeogidam.support.IntegrationTestSupport;
@@ -100,11 +99,11 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
             // when
             Future<ShareResponse> first = executor.submit(() -> {
                 awaitLatch(start);
-                return shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+                return shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
             });
             Future<ShareResponse> second = executor.submit(() -> {
                 awaitLatch(start);
-                return shareService.createShare(OTHER_MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+                return shareService.createShare(OTHER_MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
             });
             start.countDown();
             ShareResponse firstResponse = first.get(10, TimeUnit.SECONDS);
@@ -132,7 +131,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
     @Test
     void 공유_이력_저장이_실패하면_새_미디어도_롤백하고_최초_분석을_등록하지_않는다() {
         // given: 존재하지 않는 회원이 공유하면 공유 이력의 외래키 제약으로 저장이 실패한다.
-        ShareRequest request = new ShareRequest(INSTAGRAM_URL);
+        InstagramUrl request = new InstagramUrl(INSTAGRAM_URL);
 
         // when & then
         assertThatThrownBy(() -> shareService.createShare(MEMBER_ID, request))
@@ -150,7 +149,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         // given
         int failedVersion = extractionProperties.pipelineVersion() - 1;
         Long mediaId = insertFailedMedia("async-stage-one", failedVersion);
-        ShareRequest request = new ShareRequest(INSTAGRAM_URL);
+        InstagramUrl request = new InstagramUrl(INSTAGRAM_URL);
 
         // when & then
         assertThatThrownBy(() -> shareService.createShare(MEMBER_ID, request))
@@ -180,7 +179,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
             // when
             Future<?> shareTransaction = executor.submit(() -> new TransactionTemplate(transactionManager)
                     .executeWithoutResult(status -> {
-                        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+                        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
                         // then: RR 트랜잭션이 열린 동안 분석을 실행기에 등록하지 않는다.
                         assertThat(jdbcTemplate.queryForObject("SELECT @@transaction_isolation", String.class))
@@ -191,7 +190,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
                     }));
             assertThat(shareSaved.await(5, TimeUnit.SECONDS)).isTrue();
             Future<ShareResponse> concurrentShare = executor.submit(() -> shareService.createShare(
-                    MEMBER_ID, new ShareRequest(INSTAGRAM_URL)));
+                    MEMBER_ID, new InstagramUrl(INSTAGRAM_URL)));
             awaitMediaUpsertWaiter();
             assertThat(extractionExecutor.countSubmittedTasks()).isZero();
             allowCommit.countDown();
@@ -212,7 +211,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
                     request.mediaId())).isEqualTo(2);
 
             // when: 기존 추출이 진행 중인 미디어를 다시 공유한다.
-            shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+            shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
             // then: 진행 중인 추출 작업이 있으므로 새 추출 요청을 발행하지 않는다.
             assertThat(extractionPipeline.pollRequest(1, TimeUnit.SECONDS)).isNull();
@@ -230,7 +229,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         jdbcTemplate.update("UPDATE media SET extraction_status = 'SUCCEEDED' WHERE id = ?", mediaId);
 
         // when: 추출이 완료된 미디어를 다시 공유한다.
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
         // then: 완료된 미디어도 추출 요청을 다시 발행하지 않는다.
         assertThat(extractionPipeline.pollRequest(1, TimeUnit.SECONDS)).isNull();
@@ -261,7 +260,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
 
             // when
             Future<ShareResponse> share = executor.submit(() -> shareService.createShare(
-                    MEMBER_ID, new ShareRequest(sharedUrl(1L))));
+                    MEMBER_ID, new InstagramUrl(sharedUrl(1L))));
             awaitMediaUpsertWaiter();
             allowCommit.countDown();
             completion.get(5, TimeUnit.SECONDS);
@@ -300,7 +299,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         int failedVersion = readExtractionVersion(mediaId);
 
         // when: 같은 파이프라인 버전의 UNEXPECTED 실패 미디어를 재공유한다.
-        ShareResponse response = shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        ShareResponse response = shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         MetadataRequest sameVersionRetry = extractionPipeline.takeRequest(5, TimeUnit.SECONDS);
 
         // then: 재시도를 예약하고 실패 사유는 지우되 파이프라인 버전은 유지하며, 응답은 EXTRACTING이다.
@@ -315,7 +314,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         jdbcTemplate.update(
                 "UPDATE media SET extraction_status = 'FAILED', failure_reason = 'PLACE_NOT_MATCHED' WHERE id = ?",
                 mediaId);
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
         // then: 재시도 대상이 아니므로 실패 상태를 유지한다.
         assertThat(extractionPipeline.pollRequest(250, TimeUnit.MILLISECONDS)).isNull();
@@ -326,7 +325,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         // when: 파이프라인 버전이 올라간 뒤 같은 미디어가 공유된다.
         jdbcTemplate.update("UPDATE media SET failure_reason = 'UNEXPECTED', extraction_version = ? WHERE id = ?",
                 pipelineVersion - 1, mediaId);
-        shareService.createShare(OTHER_MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(OTHER_MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         MetadataRequest retryRequest = extractionPipeline.takeRequest(5, TimeUnit.SECONDS);
 
         // then: 실패 상태를 해제하고 새 버전으로 재분석을 예약한다.
@@ -346,7 +345,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
                 "인스타그램 콘텐츠를 사용할 수 없습니다."));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         MetadataRequest request = extractionPipeline.takeRequest(5, TimeUnit.SECONDS);
         assertThat(request).isNotNull();
         Long mediaId = request.mediaId();
@@ -369,9 +368,9 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         try {
             // when: 두 공유 요청이 이전 파이프라인 버전의 FAILED 미디어를 재공유한다.
             Future<ShareResponse> firstShare = executor.submit(() -> shareService.createShare(
-                    MEMBER_ID, new ShareRequest(INSTAGRAM_URL)));
+                    MEMBER_ID, new InstagramUrl(INSTAGRAM_URL)));
             Future<ShareResponse> secondShare = executor.submit(() -> shareService.createShare(
-                    MEMBER_ID, new ShareRequest(INSTAGRAM_URL)));
+                    MEMBER_ID, new InstagramUrl(INSTAGRAM_URL)));
             // then: 조건부 상태 전이에서 승리한 한 작업만 재분석하고, 두 요청 모두 EXTRACTING을 돌려준다.
             assertThat(firstShare.get(2, TimeUnit.SECONDS).extractionStatus()).isEqualTo("EXTRACTING");
             assertThat(secondShare.get(2, TimeUnit.SECONDS).extractionStatus()).isEqualTo("EXTRACTING");
@@ -394,7 +393,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         extractionPipeline.failNextExtraction(new InstagramContentUnavailableException("메타데이터 없음"));
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         extractionExecutor.awaitCompletion();
 
         // then
@@ -410,7 +409,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         analysisExecutor.rejectNextTask();
 
         // when
-        shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
         extractionExecutor.awaitCompletion();
 
         // then
@@ -426,7 +425,7 @@ class MediaExtractionDispatchIntegrationTest extends IntegrationTestSupport {
         extractionExecutor.rejectNextTask();
 
         // when: 거절은 공유 트랜잭션이 커밋된 뒤(afterCommit)에 일어난다.
-        ShareResponse response = shareService.createShare(MEMBER_ID, new ShareRequest(INSTAGRAM_URL));
+        ShareResponse response = shareService.createShare(MEMBER_ID, new InstagramUrl(INSTAGRAM_URL));
 
         // then
         Long mediaId = jdbcTemplate.queryForObject(
