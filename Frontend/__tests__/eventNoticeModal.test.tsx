@@ -12,7 +12,7 @@ import {
 const SESSION_NOTICE: EventNotice = {
   id: 'test-session-notice',
   title: '점검 안내',
-  message: '점검 중이에요.',
+  body: [{kind: 'text', text: '점검 중이에요.'}],
   startsAt: new Date('2026-12-19T00:00:00+09:00'),
   endsAt: new Date('2026-12-19T02:00:00+09:00'),
   screens: ['auth', 'main'],
@@ -22,7 +22,7 @@ const SESSION_NOTICE: EventNotice = {
 const ONCE_NOTICE: EventNotice = {
   id: 'test-once-notice',
   title: '공유 안내',
-  message: '공유가 안 될 때가 있어요.',
+  body: [{kind: 'text', text: '공유가 안 될 때가 있어요.'}],
   startsAt: new Date('2026-12-18T00:00:00+09:00'),
   endsAt: null,
   screens: ['main'],

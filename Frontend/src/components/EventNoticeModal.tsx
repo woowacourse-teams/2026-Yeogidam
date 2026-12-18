@@ -11,10 +11,16 @@ import {
 // 공지를 띄울 수 있는 화면. auth는 온보딩이 끝난 뒤의 로그인·회원가입 화면이다.
 export type EventNoticeScreen = 'auth' | 'main';
 
+// 본문 한 덩어리. text는 문단이고, highlight는 점검 시간처럼 따로 눈에 띄게 보여줄 정보다.
+// 팝업 폭이 좁아 자동 줄바꿈이 들쭉날쭉하므로 text 안에서 줄을 직접 끊는다.
+export type EventNoticeBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'highlight'; label: string; value: string };
+
 export type EventNotice = {
   id: string;
   title: string;
-  message: string;
+  body: readonly EventNoticeBlock[];
   // 노출 기간은 KST 기준이며 endsAt 시각부터는 표시하지 않는다. null이면 코드에서 지울 때까지 보여준다.
   startsAt: Date;
   endsAt: Date | null;
@@ -28,8 +34,11 @@ export const EVENT_NOTICES: readonly EventNotice[] = [
   {
     id: 'server-maintenance-2026-12-19',
     title: '서비스 점검 안내',
-    message:
-      '더 안정적인 서비스를 위해 서버 점검을 진행하고 있습니다.\n점검 시간: 12월 19일(토) 00:00 ~ 02:00\n점검 중에는 여기담을 이용할 수 없습니다. 이용에 불편을 드려 죄송합니다.',
+    body: [
+      { kind: 'text', text: '더 안정적인 서비스를 위해\n서버 점검을 진행하고 있습니다.' },
+      { kind: 'highlight', label: '점검 시간', value: '12월 19일(토) 00:00 ~ 02:00' },
+      { kind: 'text', text: '점검 중에는 여기담을 이용할 수 없습니다.\n이용에 불편을 드려 죄송합니다.' },
+    ],
     startsAt: new Date('2026-12-19T00:00:00+09:00'),
     endsAt: new Date('2026-12-19T02:00:00+09:00'),
     screens: ['auth', 'main'],
@@ -39,8 +48,10 @@ export const EVENT_NOTICES: readonly EventNotice[] = [
     // #787이 스토어에 나가기 전에 이 공지를 지운다.
     id: 'instagram-share-link-2026-12',
     title: '인스타그램 공유 안내',
-    message:
-      '인스타그램 링크 형식이 바뀌어 일부 계정에서 릴스 공유가 안 되고 있어요.\n업데이트로 고치는 중이니 조금만 기다려 주세요.',
+    body: [
+      { kind: 'text', text: '인스타그램 링크 형식이 바뀌어\n일부 계정에서 릴스 공유가 안 되고 있어요.' },
+      { kind: 'text', text: '업데이트로 고치는 중이니\n조금만 기다려 주세요.' },
+    ],
     startsAt: new Date('2026-12-18T00:00:00+09:00'),
     endsAt: null,
     screens: ['main'],
@@ -194,10 +205,31 @@ export function EventNoticeModal({
         <Pressable accessible={false} onPress={pressBackdrop} style={StyleSheet.absoluteFill} />
         {notice !== null && (
           <View accessibilityViewIsModal style={styles.dialog}>
-            <Text accessibilityRole="header" style={styles.title}>
+            <Text
+              accessibilityRole="header"
+              lineBreakStrategyIOS="hangul-word"
+              style={styles.title}
+            >
               {notice.title}
             </Text>
-            <Text style={styles.message}>{notice.message}</Text>
+            <View style={styles.body}>
+              {notice.body.map((block, index) =>
+                block.kind === 'text' ? (
+                  <Text
+                    key={index}
+                    lineBreakStrategyIOS="hangul-word"
+                    style={styles.message}
+                  >
+                    {block.text}
+                  </Text>
+                ) : (
+                  <View key={index} style={styles.highlight}>
+                    <Text style={styles.highlightLabel}>{block.label}</Text>
+                    <Text style={styles.highlightValue}>{block.value}</Text>
+                  </View>
+                ),
+              )}
+            </View>
             <Pressable
               accessibilityRole="button"
               onPress={pressConfirm}
@@ -245,14 +277,40 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     textAlign: 'center',
   },
+  body: {
+    alignSelf: 'stretch',
+    gap: 12,
+    marginTop: 12,
+  },
   message: {
     color: '#5A5A5F',
     fontSize: 15,
     fontWeight: '400',
     letterSpacing: -0.35,
     lineHeight: 22,
-    marginTop: 12,
     textAlign: 'center',
+  },
+  highlight: {
+    alignItems: 'center',
+    backgroundColor: '#ECEDF3',
+    borderRadius: 14,
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  highlightLabel: {
+    color: '#5A5A5F',
+    fontSize: 13,
+    fontWeight: '500',
+    letterSpacing: -0.3,
+    lineHeight: 18,
+  },
+  highlightValue: {
+    color: '#171719',
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.35,
+    lineHeight: 22,
   },
   primaryButton: {
     alignItems: 'center',
