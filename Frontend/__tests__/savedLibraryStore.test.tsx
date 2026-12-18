@@ -1,0 +1,324 @@
+import React from 'react';
+import TestRenderer, {act} from 'react-test-renderer';
+
+import {subscribeRecentShares} from '../src/entities/content/recent-shares-poller';
+import {getSavedMedia} from '../src/entities/content/saved-media-api';
+import type {HistoryReel} from '../src/entities/content/types';
+import {getSavedPlaces} from '../src/entities/info/api';
+import {
+  saveCachedSavedPlaces,
+  saveCachedSavedPostsFirstPage,
+} from '../src/entities/info/savedLibraryCache';
+import {
+  COMPLETED_REFRESH_DELAYS_MS,
+  SAVED_LIBRARY_POLL_INTERVAL_MS,
+  getSavedPlacesState,
+  getSavedPostsState,
+  loadMoreSavedPosts,
+  refreshSavedPlaces,
+  refreshSavedPosts,
+  resetSavedLibraryForTesting,
+  subscribeSavedLibraryToSession,
+  useSavedPlaces,
+  useSavedPosts,
+} from '../src/entities/info/savedLibraryStore';
+import {takePrefetchedSavedPlaces} from '../src/entities/info/savedPlacesPrefetch';
+import type {SavedPlaceListItem} from '../src/entities/info/types';
+import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
+import {syncSavedPlaceFolderIds} from '../src/lib/usePlaceFolders';
+
+jest.mock('../src/entities/info/api', () => ({getSavedPlaces: jest.fn()}));
+jest.mock('../src/entities/content/saved-media-api', () => ({getSavedMedia: jest.fn()}));
+jest.mock('../src/lib/usePlaceFolders', () => ({syncSavedPlaceFolderIds: jest.fn()}));
+jest.mock('../src/entities/info/savedLibraryCache', () => ({
+  saveCachedSavedPlaces: jest.fn(),
+  saveCachedSavedPostsFirstPage: jest.fn(),
+}));
+jest.mock('../src/entities/info/savedPlacesPrefetch', () => ({
+  takePrefetchedSavedPlaces: jest.fn(() => null),
+}));
+// 폴러는 하나이고 결과를 모든 구독자에게 나눠 준다. 테스트가 emit으로 결과를 보낸다.
+jest.mock('../src/entities/content/recent-shares-poller', () => {
+  const subscribers = new Set<{onResult: (snapshot: unknown) => void}>();
+  return {
+    subscribeRecentShares: jest.fn((subscriber: {onResult: (snapshot: unknown) => void}) => {
+      subscribers.add(subscriber);
+      return {
+        refresh: jest.fn(),
+        unsubscribe: jest.fn(() => subscribers.delete(subscriber)),
+      };
+    }),
+    __emit: (snapshot: unknown) => subscribers.forEach(subscriber => subscriber.onResult(snapshot)),
+    __count: () => subscribers.size,
+    __reset: () => subscribers.clear(),
+  };
+});
+
+const poller = jest.requireMock('../src/entities/content/recent-shares-poller') as {
+  __emit: (snapshot: {reels: HistoryReel[]; nextCursor: null}) => void;
+  __count: () => number;
+  __reset: () => void;
+};
+
+subscribeSavedLibraryToSession();
+
+function savedPlace(id: string): SavedPlaceListItem {
+  return {id: `saved-${id}`, place: {id: `place-${id}`, name: id}} as unknown as SavedPlaceListItem;
+}
+
+function reel(id: string, status: HistoryReel['processing_status'] = 'COMPLETED'): HistoryReel {
+  return {
+    id,
+    instagram_url: null,
+    instagram_title: null,
+    instagram_description: null,
+    instagram_author_username: null,
+    instagram_thumbnail_url: null,
+    processing_status: status,
+    failure_reason: null,
+    save_mode: null,
+    created_at: '2026-12-18T00:00:00Z',
+  };
+}
+
+/** 화면 하나가 store를 읽는 것처럼 훅을 붙이고, 다시 그린 횟수를 센다. */
+function mount(read: 'places' | 'posts' | 'both') {
+  const renders = {places: 0, posts: 0};
+  function PlacesReader() {
+    useSavedPlaces();
+    renders.places += 1;
+    return null;
+  }
+  function PostsReader() {
+    useSavedPosts();
+    renders.posts += 1;
+    return null;
+  }
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <>
+        {read !== 'posts' && <PlacesReader />}
+        {read !== 'places' && <PostsReader />}
+      </>,
+    );
+  });
+  return {renders, unmount: () => act(() => renderer.unmount())};
+}
+
+async function flush(ms = 0) {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+}
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  resetSessionForTesting();
+  resetSavedLibraryForTesting();
+  poller.__reset();
+  jest.clearAllMocks();
+  jest.mocked(getSavedPlaces).mockResolvedValue([savedPlace('a')]);
+  jest.mocked(getSavedMedia).mockResolvedValue({reels: [reel('post-1')], nextCursor: null});
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('다시 받기', () => {
+  test('여러 화면이 동시에 부르면 요청은 한 번만 간다', async () => {
+    const [first, second] = await Promise.all([refreshSavedPlaces(), refreshSavedPlaces()]);
+
+    expect(getSavedPlaces).toHaveBeenCalledTimes(1);
+    expect(first).toBe(second);
+  });
+
+  test('받은 장소는 폴더 store와 기기 캐시에도 넘긴다', async () => {
+    await refreshSavedPlaces();
+
+    expect(syncSavedPlaceFolderIds).toHaveBeenCalledWith([savedPlace('a')]);
+    expect(saveCachedSavedPlaces).toHaveBeenCalledWith([savedPlace('a')]);
+    expect(getSavedPlacesState()).toEqual({items: [savedPlace('a')], isLoading: false, error: null});
+  });
+
+  test('앱 켤 때 미리 받아 둔 요청이 있으면 그걸 쓴다', async () => {
+    jest.mocked(takePrefetchedSavedPlaces).mockReturnValueOnce(Promise.resolve([savedPlace('pre')]));
+
+    await refreshSavedPlaces();
+
+    expect(getSavedPlaces).not.toHaveBeenCalled();
+    expect(getSavedPlacesState().items).toEqual([savedPlace('pre')]);
+  });
+
+  test('실패하면 오류를 남기고 던지며, 받아 둔 목록은 그대로 둔다', async () => {
+    await refreshSavedPlaces();
+    const error = new Error('네트워크');
+    jest.mocked(getSavedPlaces).mockRejectedValueOnce(error);
+
+    await expect(refreshSavedPlaces()).rejects.toBe(error);
+
+    expect(getSavedPlacesState()).toEqual({items: [savedPlace('a')], isLoading: false, error});
+  });
+});
+
+describe('바뀌었을 때만 알리기', () => {
+  test('다시 받은 장소가 그대로면 읽는 화면을 다시 그리지 않는다', async () => {
+    const screen = mount('places');
+    await act(async () => { await refreshSavedPlaces(); });
+    const rendersAfterFirstLoad = screen.renders.places;
+
+    await act(async () => { await refreshSavedPlaces(); });
+
+    expect(screen.renders.places).toBe(rendersAfterFirstLoad);
+    screen.unmount();
+  });
+
+  test('장소가 바뀌면 장소를 읽는 화면만 다시 그린다', async () => {
+    const screen = mount('both');
+    await flush();
+    const before = {...screen.renders};
+    jest.mocked(getSavedPlaces).mockResolvedValueOnce([savedPlace('a'), savedPlace('b')]);
+
+    await act(async () => { await refreshSavedPlaces(); });
+
+    expect(screen.renders.places).toBeGreaterThan(before.places);
+    expect(screen.renders.posts).toBe(before.posts);
+    screen.unmount();
+  });
+});
+
+describe('폴러 구독', () => {
+  test('읽는 화면이 있을 때만 5초 주기로 구독하고, 모두 떠나면 끊는다', () => {
+    expect(poller.__count()).toBe(0);
+
+    const map = mount('places');
+    const savedBox = mount('both');
+    expect(subscribeRecentShares).toHaveBeenCalledTimes(1);
+    expect(subscribeRecentShares).toHaveBeenCalledWith(
+      expect.objectContaining({intervalMs: SAVED_LIBRARY_POLL_INTERVAL_MS}),
+    );
+
+    map.unmount();
+    expect(poller.__count()).toBe(1);
+    savedBox.unmount();
+    expect(poller.__count()).toBe(0);
+  });
+
+  test('비회원이면 구독하지 않는다', async () => {
+    await setSession({status: 'guest'});
+
+    const screen = mount('places');
+
+    expect(poller.__count()).toBe(0);
+    screen.unmount();
+  });
+
+  test('새로 완료된 공유가 생기면 정해진 간격으로 장소를 다시 받는다', async () => {
+    const screen = mount('places');
+    poller.__emit({reels: [reel('old')], nextCursor: null});
+    await flush(10_000);
+    jest.mocked(getSavedPlaces).mockClear();
+
+    // 변화 없는 폴링은 다시 받지 않는다.
+    poller.__emit({reels: [reel('old')], nextCursor: null});
+    await flush(10_000);
+    expect(getSavedPlaces).not.toHaveBeenCalled();
+
+    // 처리 중인 공유는 완료가 아니다.
+    poller.__emit({reels: [reel('pending', 'PROCESSING'), reel('old')], nextCursor: null});
+    await flush(10_000);
+    expect(getSavedPlaces).not.toHaveBeenCalled();
+
+    poller.__emit({reels: [reel('new'), reel('old')], nextCursor: null});
+    await flush(10_000);
+    expect(getSavedPlaces).toHaveBeenCalledTimes(COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedMedia).not.toHaveBeenCalled();
+    screen.unmount();
+  });
+
+  test('게시물을 읽는 화면이 있으면 게시물도 다시 받는다', async () => {
+    const screen = mount('posts');
+    poller.__emit({reels: [], nextCursor: null});
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush(10_000);
+
+    expect(getSavedMedia).toHaveBeenCalledTimes(COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedPlaces).not.toHaveBeenCalled();
+    screen.unmount();
+  });
+
+  test('화면이 모두 떠나면 다시 받기를 멈춘다', async () => {
+    const screen = mount('places');
+    poller.__emit({reels: [], nextCursor: null});
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush(0);
+    screen.unmount();
+    jest.mocked(getSavedPlaces).mockClear();
+
+    await flush(10_000);
+
+    expect(getSavedPlaces).not.toHaveBeenCalled();
+  });
+});
+
+describe('게시물', () => {
+  test('첫 페이지를 받아 기기 캐시에 넘기고, 커서로 다음 페이지를 이어 붙인다', async () => {
+    const cursor = {created_at: '2026-12-17T00:00:00Z', id: 'post-2'};
+    jest.mocked(getSavedMedia)
+      .mockResolvedValueOnce({reels: [reel('post-1'), reel('post-2')], nextCursor: cursor})
+      .mockResolvedValueOnce({reels: [reel('post-2'), reel('post-3')], nextCursor: null});
+
+    await refreshSavedPosts();
+    expect(saveCachedSavedPostsFirstPage).toHaveBeenCalledTimes(1);
+    await loadMoreSavedPosts();
+
+    expect(getSavedMedia).toHaveBeenLastCalledWith(cursor);
+    expect(getSavedPostsState().items?.map(item => item.id)).toEqual(['post-1', 'post-2', 'post-3']);
+    expect(getSavedPostsState().nextCursor).toBeNull();
+  });
+
+  test('다음 페이지가 없으면 더 받지 않는다', async () => {
+    await refreshSavedPosts();
+    jest.mocked(getSavedMedia).mockClear();
+
+    await loadMoreSavedPosts();
+
+    expect(getSavedMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe('로그인 상태', () => {
+  test('로그아웃하면 목록을 비우고 폴러를 끊는다', async () => {
+    await setSession({status: 'member', memberId: 'member-1'});
+    const screen = mount('places');
+    await act(async () => { await refreshSavedPlaces(); });
+
+    await act(async () => { await setSession({status: 'guest'}); });
+
+    expect(getSavedPlacesState().items).toBeNull();
+    expect(poller.__count()).toBe(0);
+    screen.unmount();
+  });
+
+  test('다른 계정으로 바뀌면 이전 계정의 응답이 늦게 와도 버린다', async () => {
+    await setSession({status: 'member', memberId: 'member-1'});
+    let resolveOld!: (items: SavedPlaceListItem[]) => void;
+    jest.mocked(getSavedPlaces).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    const oldRequest = refreshSavedPlaces();
+
+    await setSession({status: 'member', memberId: 'member-2'});
+    resolveOld([savedPlace('old-account')]);
+    await oldRequest;
+
+    expect(getSavedPlacesState().items).toBeNull();
+  });
+
+  test('앱을 켤 때 세션 확인이 끝나는 것은 계정 변경이 아니라서 받아 둔 목록을 그대로 둔다', async () => {
+    await refreshSavedPlaces();
+
+    await setSession({status: 'member', memberId: 'member-1'});
+
+    expect(getSavedPlacesState().items).toEqual([savedPlace('a')]);
+  });
+});
