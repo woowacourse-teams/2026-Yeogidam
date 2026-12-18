@@ -207,7 +207,9 @@ class ShareActivity : AppCompatActivity() {
         }
         if (normalizedUrl == null) {
             ShareAnalyticsStore.record(this, "share_local_save_resolved", requestId,
-                JSONObject().put("outcome", "invalid_link"))
+                JSONObject()
+                    .put("outcome", "invalid_link")
+                    .put("link_shape", rawText?.let(::instagramLinkShape) ?: "not_url"))
             // 로그인하지 않았다면 링크 안내보다 로그인 안내를 먼저 보여 줍니다.
             Thread {
                 val auth = ShareAuth.ensureAccessToken(this)
@@ -226,7 +228,7 @@ class ShareActivity : AppCompatActivity() {
             return
         }
 
-        val isPost = normalizedUrl.contains("/p/")
+        val saveFailedMessage = saveFailedMessage(normalizedUrl)
         Thread {
             val auth = ShareAuth.ensureAccessToken(this)
             if (isFinishing || isDestroyed) return@Thread
@@ -284,7 +286,7 @@ class ShareActivity : AppCompatActivity() {
             runOnUiThread {
                 showResultAndFinish(
                     if (updated) "공유 완료!"
-                    else if (isPost) "게시물을 전달하지 못했어요" else "릴스를 전달하지 못했어요",
+                    else saveFailedMessage,
                     requestId, if (updated) "received" else "save_failed",
                     if (updated) ResultCard.SUCCESS else ResultCard.FAILURE,
                     outcome = if (updated) "accepted" else "failed",
@@ -416,9 +418,59 @@ private fun extractInstagramUrl(text: String): String? {
         if (host != "instagram.com") continue
 
         val parts = uri.pathSegments.filter { it.isNotBlank() }
-        val contentIndex = parts.indexOfFirst { it == "reel" || it == "p" }
-        if (contentIndex < 0 || contentIndex + 1 >= parts.size) continue
-        return "https://www.instagram.com/${parts[contentIndex]}/${parts[contentIndex + 1]}/"
+        // 게시물 종류는 경로 맨 앞만 본다. /share/reel/{값}의 값은 게시물 코드가 아니다.
+        if (parts.size == 2 && parts[0] in INSTAGRAM_POST_TYPES) {
+            return "https://www.instagram.com/${parts[0]}/${parts[1]}/"
+        }
+        // /reels, /share 링크는 서버가 처리하므로 받은 그대로 보낸다.
+        if (isInstagramPassThroughLink(parts)) return candidate
     }
     return null
+}
+
+private val INSTAGRAM_POST_TYPES = setOf("reel", "p")
+
+/** `/share/{값}`은 주소만으로 릴스인지 게시물인지 알 수 없어서 "링크"라고 쓴다. */
+private fun saveFailedMessage(url: String): String = when {
+    url.contains("/p/") -> "게시물을 전달하지 못했어요"
+    url.contains("/reel/") || url.contains("/reels/") -> "릴스를 전달하지 못했어요"
+    else -> "링크를 전달하지 못했어요"
+}
+
+/**
+ * 막힌 링크가 어떤 모양인지 PostHog에 남길 값. 주소 전체나 게시물 코드는 남기지 않는다.
+ * RN `getInstagramLinkShape`, iOS `instagramLinkShape`와 값을 맞춘다.
+ */
+private fun instagramLinkShape(text: String): String {
+    val uris = mutableListOf<Uri>()
+    val matcher = Patterns.WEB_URL.matcher(text)
+    while (matcher.find()) {
+        val candidate = matcher.group().trimEnd('.', ',', ')', ']', '}')
+        runCatching { Uri.parse(candidate) }.getOrNull()?.takeIf { it.host != null }?.let(uris::add)
+    }
+    if (uris.isEmpty()) return "not_url"
+    val uri = uris.firstOrNull { it.host?.lowercase()?.removePrefix("www.") == "instagram.com" }
+        ?: return "not_instagram"
+
+    val parts = uri.pathSegments.filter { it.isNotBlank() }
+    val first = parts.getOrNull(0)
+    val second = parts.getOrNull(1)
+    return when {
+        first == "reel" || first == "reels" || first == "p" -> first
+        first == "share" -> when (second) {
+            "reel" -> "share_reel"
+            "p" -> "share_p"
+            else -> "share"
+        }
+        first == "stories" -> "stories"
+        parts.size == 1 -> "profile"
+        else -> "other_instagram"
+    }
+}
+
+/** `/reels/{코드}`, `/share/{값}`, `/share/reel/{값}`, `/share/p/{값}` */
+private fun isInstagramPassThroughLink(parts: List<String>): Boolean = when (parts.firstOrNull()) {
+    "reels" -> parts.size == 2
+    "share" -> parts.size == 2 || (parts.size == 3 && parts[1] in INSTAGRAM_POST_TYPES)
+    else -> false
 }

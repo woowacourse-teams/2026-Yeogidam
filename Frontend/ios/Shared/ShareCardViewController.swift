@@ -102,9 +102,11 @@ class ShareCardViewController: UIViewController {
           self.showLoginRequired(reason: reason)
         }
       } catch {
+        var invalidLinkShape: String?
         var isUnsupportedContent = false
         if let storageError = error as? ShareIntentStorageError,
-           case .unsupportedContent = storageError {
+           case .unsupportedContent(let linkShape) = storageError {
+          invalidLinkShape = linkShape
           isUnsupportedContent = true
           // 지원하지 않거나 잘못된 공유 내용은 예상 가능한 사용자 입력이라 오류로 보고하지 않습니다.
         } else {
@@ -113,8 +115,13 @@ class ShareCardViewController: UIViewController {
           )
         }
         let isInvalidLink = extractedPayload == nil
+        var resolvedProperties = ["outcome": isInvalidLink ? "invalid_link" : "storage_failed"]
+        if isInvalidLink {
+          // 내용을 읽다가 난 다른 오류도 invalid_link로 남으므로, 그때는 not_url로 둡니다.
+          resolvedProperties["link_shape"] = invalidLinkShape ?? "not_url"
+        }
         ShareAnalyticsStore.record("share_local_save_resolved", shareId: self.shareId,
-          properties: ["outcome": isInvalidLink ? "invalid_link" : "storage_failed"])
+          properties: resolvedProperties)
         // 로그인하지 않았다면 링크 안내보다 로그인 안내를 먼저 보여 줍니다.
         // 공유 내용을 읽다 난 오류는 Android의 read_failed처럼 실패 안내를 그대로 보여 줍니다.
         if isUnsupportedContent,
@@ -125,7 +132,14 @@ class ShareCardViewController: UIViewController {
         }
         let message: String
         if let payload = extractedPayload {
-          message = payload.text.contains("/p/") ? "게시물을 전달하지 못했어요" : "릴스를 전달하지 못했어요"
+          // `/share/{값}`은 주소만으로 릴스인지 게시물인지 알 수 없어서 "링크"라고 쓴다.
+          if payload.text.contains("/p/") {
+            message = "게시물을 전달하지 못했어요"
+          } else if payload.text.contains("/reel/") || payload.text.contains("/reels/") {
+            message = "릴스를 전달하지 못했어요"
+          } else {
+            message = "링크를 전달하지 못했어요"
+          }
         } else {
           message = "릴스·게시물만 공유할 수 있어요"
         }

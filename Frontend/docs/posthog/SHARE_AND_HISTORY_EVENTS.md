@@ -79,7 +79,7 @@
 
 | 이벤트 | 발생 기준 | 속성 |
 | --- | --- | --- |
-| `share_local_save_resolved` | 링크 검증과 기기 보관 결과 | `outcome` |
+| `share_local_save_resolved` | 링크 검증과 기기 보관 결과 | `outcome`, `invalid_link`일 때 `link_shape` |
 | `share_delivery_status_changed` | 전송 대기 사유가 바뀌거나 작업이 등록됨 | `delivery_status=deferred/queued`, 대기일 때 `reason` |
 | `extraction_request_started` | 기기가 분석 API 요청 본문 전송을 시도함 | — |
 | `extraction_request_finished` | 응답을 확인했거나 최종 실패함 | `outcome`, 선택 `response_status`, `failure_type`, `content_id` |
@@ -92,6 +92,20 @@
 | `invalid_link` | 릴스·게시물 링크가 아님. 🆕 로그인 확인 전, 링크를 판정한 시점에 기록하므로 로그인 안 한 상태(로그인 카드)도 포함한다. 이 공유는 로그인을 눌러도 링크를 보관하지 않아 `saved`가 뒤따르지 않는다 |
 | `storage_failed` | 기기 보관 실패 |
 | `guest_practice_success` | 가입 전 체험 게시물 공유. 🆕 다음 스토어 빌드부터 기록하지 않는다(체험 기능 제거). 이전 버전과 10월 기록에는 남아 있다 |
+
+**`share_local_save_resolved.link_shape`** 🆕 다음 스토어 빌드부터. `invalid_link`일 때 막힌 링크의 경로 모양을 남긴다. 주소 전체나 게시물 코드는 남기지 않는다.
+
+| 값 | 경로 |
+| --- | --- |
+| `reel`, `reels`, `p` | `/reel/…`, `/reels/…`, `/p/…`로 시작하지만 모양이 틀림 (예: 코드 뒤에 경로가 더 있음) |
+| `share`, `share_reel`, `share_p` | `/share/…`, `/share/reel/…`, `/share/p/…`로 시작하지만 모양이 틀림 |
+| `stories` | `/stories/…` |
+| `profile` | `/{아이디}` |
+| `other_instagram` | 그 밖의 인스타그램 주소. 인스타그램이 링크 모양을 또 바꾸면 이 값이 늘어난다 |
+| `not_instagram` | 인스타그램이 아닌 주소 |
+| `not_url` | 주소가 없음 |
+
+링크 입력창의 `link_save_request` 실패(`failure_type=REEL400_001`)에도 같은 값으로 붙는다.
 
 전송 등록 전, 기기에 보관한 직후에 기록한다. 🆕 Android의 일반 공유 `saved`/`storage_failed`는 다음 스토어 빌드부터 기록된다. 그 이전 Android 버전에는 로그인 핸드오프의 `saved`, `invalid_link`, `guest_practice_success`만 있으므로, 플랫폼을 합쳐 보관 성공률을 계산할 때는 새 버전만 쓴다.
 

@@ -104,20 +104,76 @@ export function detectContentType(url: string): ContentType {
   return normalizeInstagramContentUrl(url) ? 'instagram_reel' : 'unsupported';
 }
 
+const INSTAGRAM_POST_TYPES = ['reel', 'p'];
+
+/**
+ * 링크가 어떤 모양인지 PostHog에 남길 값입니다. 주소 전체나 게시물 코드는 남기지 않습니다.
+ * 인스타그램이 링크 모양을 또 바꾸면 `other_instagram`이 늘어나는 것으로 알 수 있습니다.
+ * Android `ShareActivity.kt`, iOS `ShareIntentStorage.swift`의 같은 함수와 값을 맞춥니다.
+ */
+export type InstagramLinkShape =
+  | 'reel'
+  | 'reels'
+  | 'p'
+  | 'share'
+  | 'share_p'
+  | 'share_reel'
+  | 'stories'
+  | 'profile'
+  | 'other_instagram'
+  | 'not_instagram'
+  | 'not_url';
+
+export function getInstagramLinkShape(url: string): InstagramLinkShape {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url.trim());
+  } catch {
+    return 'not_url';
+  }
+  const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+  if (hostname !== 'instagram.com') return 'not_instagram';
+
+  const [first, second, ...rest] = parsedUrl.pathname.split('/').filter(Boolean);
+  if (first === 'reel' || first === 'reels' || first === 'p') return first;
+  if (first === 'share') {
+    if (second === 'reel') return 'share_reel';
+    if (second === 'p') return 'share_p';
+    return 'share';
+  }
+  if (first === 'stories') return 'stories';
+  if (first && !second && rest.length === 0) return 'profile';
+  return 'other_instagram';
+}
+
+/**
+ * 인스타그램 게시물 링크면 서버에 보낼 주소를, 아니면 null을 돌려줍니다.
+ * - `/reel/{코드}`, `/p/{코드}`: 경로 맨 앞만 보고 `https://www.instagram.com/{종류}/{코드}/`로 정리합니다.
+ * - `/reels/{코드}`, `/share/...`: 서버가 처리하므로 주소를 바꾸지 않고 그대로 보냅니다.
+ *   `/share/` 뒤의 값은 게시물 코드가 아니라 공유용 값이고, 실제 게시물 주소로 바꾸는 일은 서버가 합니다.
+ */
 export function normalizeInstagramContentUrl(url: string): string | null {
   try {
-    const parsedUrl = new URL(url.trim());
+    const trimmedUrl = url.trim();
+    const parsedUrl = new URL(trimmedUrl);
     const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
     if (hostname !== 'instagram.com') return null;
 
-    const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
-    const contentIndex = pathParts.findIndex(
-      part => part === 'reel' || part === 'p',
-    );
-    const shortcode = pathParts[contentIndex + 1];
-    if (contentIndex < 0 || !shortcode) return null;
+    const [first, second, third, ...rest] = parsedUrl.pathname
+      .split('/')
+      .filter(Boolean);
 
-    return `https://www.instagram.com/${pathParts[contentIndex]}/${shortcode}/`;
+    if (INSTAGRAM_POST_TYPES.includes(first) && second && !third) {
+      return `https://www.instagram.com/${first}/${second}/`;
+    }
+
+    const isReelsLink = first === 'reels' && Boolean(second) && !third;
+    const isShareLink =
+      first === 'share' &&
+      rest.length === 0 &&
+      ((second && !third) ||
+        (INSTAGRAM_POST_TYPES.includes(second) && Boolean(third)));
+    if (isReelsLink || isShareLink) return trimmedUrl;
   } catch {
     // The caller handles unsupported or malformed URLs uniformly.
   }
@@ -168,7 +224,7 @@ export async function saveContent(
   if (!normalizedUrl) {
     throw new ReelApiError({
       errorCode: 'REEL400_001',
-      message: '지원하지 않는 링크입니다. Instagram 릴스 링크를 입력해주세요.',
+      message: '지원하지 않는 링크입니다. Instagram 게시물 링크를 입력해주세요.',
       retryable: false,
       field: 'instagramUrl',
     });

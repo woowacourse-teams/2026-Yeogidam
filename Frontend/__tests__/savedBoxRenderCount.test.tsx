@@ -57,6 +57,7 @@ jest.mock('../src/entities/info/api', () => ({
 }));
 jest.mock('../src/entities/content/api', () => ({
   getReelProcessingStatus: jest.fn(),
+  getInstagramLinkShape: jest.requireActual('../src/entities/content/api').getInstagramLinkShape,
   normalizeInstagramContentUrl: (value: string) => value.trim(),
   saveContent: jest.fn(),
 }));
