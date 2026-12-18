@@ -105,6 +105,26 @@ describe('native share event forwarding', () => {
     expect(payload.properties).not.toHaveProperty('instagram_url');
   });
 
+  it('forwards the masked path pattern of an unknown instagram link', () => {
+    const payload = buildShareExtractionCapture({
+      name: 'share_local_save_resolved',
+      share_id: 'share-457',
+      occurred_at: Date.UTC(2026, 11, 19),
+      properties: {
+        platform: 'android',
+        release: '2.5.3',
+        outcome: 'invalid_link',
+        link_shape: 'other_instagram',
+        link_path_pattern: '/{x}/reel/{x}/',
+      },
+    });
+
+    expect(payload.properties).toMatchObject({
+      link_shape: 'other_instagram',
+      link_path_pattern: '/{x}/reel/{x}/',
+    });
+  });
+
   it('forwards share card button clicks and dismissals with only their allowed properties', () => {
     expect(isShareExtractionEventName('reel_share_action_clicked')).toBe(true);
     expect(isShareExtractionEventName('reel_share_card_dismissed')).toBe(true);

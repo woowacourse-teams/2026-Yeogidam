@@ -79,7 +79,7 @@
 
 | 이벤트 | 발생 기준 | 속성 |
 | --- | --- | --- |
-| `share_local_save_resolved` | 링크 검증과 기기 보관 결과 | `outcome`, `invalid_link`일 때 `link_shape` |
+| `share_local_save_resolved` | 링크 검증과 기기 보관 결과 | `outcome`, `invalid_link`일 때 `link_shape`, `other_instagram`일 때 `link_path_pattern` |
 | `share_delivery_status_changed` | 전송 대기 사유가 바뀌거나 작업이 등록됨 | `delivery_status=deferred/queued`, 대기일 때 `reason` |
 | `extraction_request_started` | 기기가 분석 API 요청 본문 전송을 시도함 | — |
 | `extraction_request_finished` | 응답을 확인했거나 최종 실패함 | `outcome`, 선택 `response_status`, `failure_type`, `content_id` |
@@ -105,7 +105,19 @@
 | `not_instagram` | 인스타그램이 아닌 주소 |
 | `not_url` | 주소가 없음 |
 
-링크 입력창의 `link_save_request` 실패(`failure_type=REEL400_001`)에도 같은 값으로 붙는다.
+**`share_local_save_resolved.link_path_pattern`** 🆕 다음 스토어 빌드부터. `link_shape`가 `other_instagram`일 때만 남긴다. 어떤 모양의 링크인지 보려는 값이다.
+
+- `reel`, `reels`, `p`, `share`, `stories`만 그대로 두고 나머지 경로는 모두 `{x}`로 가린다. 아이디나 게시물 코드는 남지 않는다.
+- 쿼리(`?igsh=…`)와 `#` 뒤는 버린다.
+- 경로는 앞에서 4칸까지만 남기고, 더 있으면 끝에 `...`을 붙인다.
+
+| 링크 | `link_path_pattern` |
+| --- | --- |
+| `instagram.com/{아이디}/reel/{코드}/?igsh=…` | `/{x}/reel/{x}/` |
+| `instagram.com/` | `/` |
+| `instagram.com/a/b/c/d/e/` | `/{x}/{x}/{x}/{x}/.../` |
+
+링크 입력창의 `link_save_request` 실패(`failure_type=REEL400_001`)에도 `link_shape`와 `link_path_pattern`이 같은 값으로 붙는다. 링크 입력창은 JS라서 OTA로 바뀐다.
 
 전송 등록 전, 기기에 보관한 직후에 기록한다. 🆕 Android의 일반 공유 `saved`/`storage_failed`는 다음 스토어 빌드부터 기록된다. 그 이전 Android 버전에는 로그인 핸드오프의 `saved`, `invalid_link`, `guest_practice_success`만 있으므로, 플랫폼을 합쳐 보관 성공률을 계산할 때는 새 버전만 쓴다.
 

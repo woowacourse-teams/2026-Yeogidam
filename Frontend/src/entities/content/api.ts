@@ -109,6 +109,7 @@ const INSTAGRAM_POST_TYPES = ['reel', 'p'];
 /**
  * 링크가 어떤 모양인지 PostHog에 남길 값입니다. 주소 전체나 게시물 코드는 남기지 않습니다.
  * 인스타그램이 링크 모양을 또 바꾸면 `other_instagram`이 늘어나는 것으로 알 수 있습니다.
+ * PostHog에 남길 때는 `getInstagramLinkProperties`를 씁니다.
  * Android `ShareActivity.kt`, iOS `ShareIntentStorage.swift`의 같은 함수와 값을 맞춥니다.
  */
 export type InstagramLinkShape =
@@ -144,6 +145,40 @@ export function getInstagramLinkShape(url: string): InstagramLinkShape {
   if (first === 'stories') return 'stories';
   if (first && !second && rest.length === 0) return 'profile';
   return 'other_instagram';
+}
+
+/** 경로 틀에 그대로 남기는 단어입니다. 나머지 경로는 모두 `{x}`로 가립니다. */
+const LINK_PATH_KEPT_WORDS = ['reel', 'reels', 'p', 'share', 'stories'];
+/** 경로 틀에 남기는 경로 칸 수입니다. 더 있으면 끝에 `...`을 붙입니다. */
+const LINK_PATH_MAX_PARTS = 4;
+
+/**
+ * 막힌 링크를 PostHog에 남길 속성으로 바꿉니다.
+ * `other_instagram`이면 어떤 모양인지 알 수 있게 `link_path_pattern`을 함께 남깁니다.
+ * 예: `https://www.instagram.com/someone/reel/abc/?igsh=1` → `/{x}/reel/{x}/`
+ * 허용한 단어 외에는 모두 `{x}`로 가리고 쿼리는 버리므로 아이디나 게시물 코드는 남지 않습니다.
+ * Android `ShareActivity.kt`, iOS `ShareIntentStorage.swift`의 같은 함수와 값을 맞춥니다.
+ */
+export function getInstagramLinkProperties(url: string): {
+  link_shape: InstagramLinkShape;
+  link_path_pattern?: string;
+} {
+  const linkShape = getInstagramLinkShape(url);
+  if (linkShape !== 'other_instagram') return {link_shape: linkShape};
+
+  const pathParts = new URL(url.trim()).pathname.split('/').filter(Boolean);
+  return {
+    link_shape: linkShape,
+    link_path_pattern: toLinkPathPattern(pathParts),
+  };
+}
+
+function toLinkPathPattern(pathParts: string[]): string {
+  const keptParts = pathParts
+    .slice(0, LINK_PATH_MAX_PARTS)
+    .map(part => (LINK_PATH_KEPT_WORDS.includes(part) ? part : '{x}'));
+  if (pathParts.length > LINK_PATH_MAX_PARTS) keptParts.push('...');
+  return `/${keptParts.map(part => `${part}/`).join('')}`;
 }
 
 /**

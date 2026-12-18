@@ -1,7 +1,7 @@
 {
   "ios": {
     "engine": "hot-updater/interface@1",
-    "hash": "7dcdd0b9b81cefa8ff73c6f198933664987199544b6a350cf15ef82462106c8f",
+    "hash": "1c11e0603a58f689de9725c49ab00a9792398f5781e2fae00c493f04ebe66421",
     "sources": [
       {
         "type": "contents",
@@ -889,7 +889,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "f86ac7edc886322dd21568f25a44b0c46ea9221c18d591a664bf9f268cba5ab3"
+        "hash": "4f60dd604b2143e41831b5c4b85d7bfc2caf91d8d95fb9734090f76dbc1a55cd"
       },
       {
         "type": "file",
@@ -897,7 +897,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "d853ca6cf5c4ea684b6b49bae7854155b96fcb9ac0c29c2e68d53d289cf1cb36"
+        "hash": "500fd906b982c862001b6e53e965653ec4c7344a7299be62367fee4c6dd69be9"
       },
       {
         "type": "file",
@@ -905,7 +905,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "9e617e66615b016c0c869ac9d2bbcc5a96bb4e77fb74d3a47a84d8f1a8a25f0b"
+        "hash": "e24d1063549d2daea75d0ce591de617bf1fd791bc457433df16ee141f8e1be6f"
       },
       {
         "type": "file",
@@ -919,7 +919,7 @@
   },
   "android": {
     "engine": "hot-updater/interface@1",
-    "hash": "9a171f6c2eb573dab87d3165f8b25c8179c0c84e03fbbe327feb0641171be034",
+    "hash": "b1bd6591ce53da4e763185d62eb0272017b850304fcb165cade63b55f28e498c",
     "sources": [
       {
         "type": "contents",
@@ -1169,7 +1169,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "353bbab8e3ab764d4b70373fbe419f88557c1b9b5798dfebb4b77a778cc59e35"
+        "hash": "118c82178527ce5eda3273624d141d46b7e580214cabec602721ee27c24204c0"
       },
       {
         "type": "file",
@@ -1177,7 +1177,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "cd48d8c752d3f25eed13f544394c48d1efd7446e93bce13226145d8373d8bc6b"
+        "hash": "8a45e9aef15f2074bb4ecd9d34cd265f6f041583608615b707d50017c27fd90e"
       },
       {
         "type": "file",
