@@ -20,8 +20,8 @@ import org.springframework.web.client.RestClientException;
 /**
  * /share/ 주소를 한 번 요청해 첫 응답(302)의 Location에서 원래 게시물 주소를 읽는다.
  * 리다이렉트를 따라가지 않는다. Location이 릴스나 게시물 주소인지는 InstagramUrl이 검증한다.
- * 받는 링크는 이미 게시물 공유 링크 모양이므로, Location이 게시물이 아니면(로그인, 다른 사이트 등)
- * 사용자의 잘못이 아닌 인스타그램 응답의 이상으로 보고 확인 실패로 알린다.
+ * 스토리도 /share/{임시코드} 모양으로 공유되므로 Location이 스토리 주소면 지원하지 않는 링크로 거절한다.
+ * 그 밖에 Location이 게시물이 아니면(로그인, 다른 사이트 등) 인스타그램 응답의 이상으로 보고 확인 실패로 알린다.
  */
 @Slf4j
 @Component
@@ -30,6 +30,7 @@ public class RedirectInstagramShareLinkResolver implements InstagramShareLinkRes
     // 실제 브라우저 값(Chrome, Firefox 등)으로 바꾸면 안 된다. 인스타그램이 정상 링크에도 302 대신 200을 줘서
     // 모든 /share/ 공유가 지원하지 않는 링크로 거절된다. 값을 비우면 다른 사이트로 보낸다. (2026-12-17 확인)
     private static final String USER_AGENT = "Mozilla/5.0";
+    private static final String STORY_PATH_PREFIX = "/stories/";
 
     private final RestClient restClient;
 
@@ -42,6 +43,9 @@ public class RedirectInstagramShareLinkResolver implements InstagramShareLinkRes
         URI requestUri = shareLink.toRequestUri();
         URI location = requestUri.resolve(readLocation(shareLink, requestUri));
         String locationWithoutQuery = location.getHost() + location.getPath();
+        if (isStory(location)) {
+            throw new MediaException(MediaErrorCode.UNSUPPORTED_LINK);
+        }
         try {
             return new InstagramUrl(location.getScheme() + "://" + locationWithoutQuery);
         } catch (MediaException exception) {
@@ -49,6 +53,11 @@ public class RedirectInstagramShareLinkResolver implements InstagramShareLinkRes
                     requestUri.getPath(), locationWithoutQuery);
             throw new MediaException(MediaErrorCode.SHARE_LINK_UNRESOLVED);
         }
+    }
+
+    private boolean isStory(URI location) {
+        String path = location.getPath();
+        return path != null && path.startsWith(STORY_PATH_PREFIX);
     }
 
     private URI readLocation(InstagramShareLink shareLink, URI requestUri) {

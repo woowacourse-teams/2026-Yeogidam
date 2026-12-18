@@ -93,6 +93,18 @@ class RedirectInstagramShareLinkResolverTest {
         );
     }
 
+    /** 스토리도 /share/{임시코드} 모양으로 공유된다. 2026-12-18에 받은 Location의 모양을 따른다. */
+    @Test
+    void 스토리_공유_링크라서_Location이_스토리_주소면_지원하지_않는_링크_예외가_발생한다() {
+        // given
+        respondWithLocation("https://www.instagram.com/stories/someone/3790000000000000000?igsh=abc");
+
+        // when & then
+        assertThatThrownBy(() -> resolver.resolve(SHARE_LINK))
+                .isInstanceOf(MediaException.class)
+                .hasMessage(MediaErrorCode.UNSUPPORTED_LINK.getMessage());
+    }
+
     @Test
     void 없는_공유_링크라서_404를_받으면_예외가_발생한다() {
         // given
