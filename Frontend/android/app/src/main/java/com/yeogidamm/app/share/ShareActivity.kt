@@ -210,7 +210,7 @@ class ShareActivity : AppCompatActivity() {
             ShareAnalyticsStore.record(this, "share_local_save_resolved", requestId,
                 JSONObject()
                     .put("outcome", "invalid_link")
-                    .put("link_shape", rawText?.let(::instagramLinkShape) ?: "not_url"))
+                    .putInvalidLinkProperties(rawText))
             showResultAndFinish(
                 "릴스·게시물만 공유할 수 있어요",
                 requestId, "invalid_link", ResultCard.FAILURE, outcome = "failed", reason = "invalid_link",
@@ -401,22 +401,40 @@ private fun saveFailedMessage(url: String): String = when {
     else -> "링크를 전달하지 못했어요"
 }
 
+/** 경로 틀에 그대로 남기는 단어. 나머지 경로는 모두 `{x}`로 가린다. */
+private val LINK_PATH_KEPT_WORDS = setOf("reel", "reels", "p", "share", "stories")
+/** 경로 틀에 남기는 경로 칸 수. 더 있으면 끝에 `...`을 붙인다. */
+private const val LINK_PATH_MAX_PARTS = 4
+
 /**
- * 막힌 링크가 어떤 모양인지 PostHog에 남길 값. 주소 전체나 게시물 코드는 남기지 않는다.
- * RN `getInstagramLinkShape`, iOS `instagramLinkShape`와 값을 맞춘다.
+ * 막힌 링크를 PostHog에 남길 속성으로 넣는다. 주소 전체나 게시물 코드는 남기지 않는다.
+ * `other_instagram`이면 어떤 모양인지 알 수 있게 `link_path_pattern`(예: `/{x}/reel/{x}/`)을 함께 넣는다.
+ * RN `getInstagramLinkProperties`, iOS `invalidLinkProperties`와 값을 맞춘다.
  */
-private fun instagramLinkShape(text: String): String {
+private fun JSONObject.putInvalidLinkProperties(text: String?): JSONObject {
+    val uris = text?.let(::findLinkUris).orEmpty()
+    if (uris.isEmpty()) return put("link_shape", "not_url")
+    val uri = uris.firstOrNull { it.host?.lowercase()?.removePrefix("www.") == "instagram.com" }
+        ?: return put("link_shape", "not_instagram")
+
+    val parts = uri.pathSegments.filter { it.isNotBlank() }
+    val shape = instagramLinkShape(parts)
+    put("link_shape", shape)
+    if (shape == "other_instagram") put("link_path_pattern", linkPathPattern(parts))
+    return this
+}
+
+private fun findLinkUris(text: String): List<Uri> {
     val uris = mutableListOf<Uri>()
     val matcher = Patterns.WEB_URL.matcher(text)
     while (matcher.find()) {
         val candidate = matcher.group().trimEnd('.', ',', ')', ']', '}')
         runCatching { Uri.parse(candidate) }.getOrNull()?.takeIf { it.host != null }?.let(uris::add)
     }
-    if (uris.isEmpty()) return "not_url"
-    val uri = uris.firstOrNull { it.host?.lowercase()?.removePrefix("www.") == "instagram.com" }
-        ?: return "not_instagram"
+    return uris
+}
 
-    val parts = uri.pathSegments.filter { it.isNotBlank() }
+private fun instagramLinkShape(parts: List<String>): String {
     val first = parts.getOrNull(0)
     val second = parts.getOrNull(1)
     return when {
@@ -430,6 +448,14 @@ private fun instagramLinkShape(text: String): String {
         parts.size == 1 -> "profile"
         else -> "other_instagram"
     }
+}
+
+private fun linkPathPattern(parts: List<String>): String {
+    val keptParts = parts.take(LINK_PATH_MAX_PARTS)
+        .map { if (it in LINK_PATH_KEPT_WORDS) it else "{x}" }
+        .toMutableList()
+    if (parts.size > LINK_PATH_MAX_PARTS) keptParts.add("...")
+    return "/" + keptParts.joinToString("") { "$it/" }
 }
 
 /** `/reels/{코드}`, `/share/{값}`, `/share/reel/{값}`, `/share/p/{값}` */

@@ -85,7 +85,7 @@ import {
 import { LIBRARY_GUTTER } from './components/libraryTheme';
 import { useSavedLibrarySearch } from './useSavedLibrarySearch';
 import {
-  getInstagramLinkShape,
+  getInstagramLinkProperties,
   getReelProcessingStatus,
   normalizeInstagramContentUrl,
   saveContent,
@@ -999,7 +999,7 @@ export function SavedPlacesScreen({
         failure_type: normalizedError.errorCode,
         // 앱이 막은 링크만 모양을 남깁니다. 어떤 모양의 링크가 막히는지 보려는 값입니다.
         ...(normalizedError.errorCode === 'REEL400_001'
-          ? {link_shape: getInstagramLinkShape(linkValue)}
+          ? getInstagramLinkProperties(linkValue)
           : {}),
       });
       setLastRequestId(normalizedError.requestId ?? null);

@@ -17,7 +17,7 @@ enum ShareIntake {
     let extensionItems = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
     // 공유 시트의 이번 호출에서 전달된 최신 항목 하나만 사용합니다.
     guard let item = extensionItems.last else {
-      throw ShareIntentStorageError.unsupportedContent(linkShape: "not_url")
+      throw ShareIntentStorageError.unsupportedContent(linkProperties: ["link_shape": "not_url"])
     }
     // 막혔을 때 PostHog에 링크 모양을 남기려고 처음 받은 내용을 기억합니다.
     var firstReceivedText: String?
@@ -73,7 +73,8 @@ enum ShareIntake {
     }
 
     throw ShareIntentStorageError.unsupportedContent(
-      linkShape: firstReceivedText.map(ShareIntentStorage.instagramLinkShape(in:)) ?? "not_url"
+      linkProperties: firstReceivedText.map(ShareIntentStorage.invalidLinkProperties(in:))
+        ?? ["link_shape": "not_url"]
     )
   }
 

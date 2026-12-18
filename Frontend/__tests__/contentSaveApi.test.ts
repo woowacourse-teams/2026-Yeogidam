@@ -1,4 +1,5 @@
 import {
+  getInstagramLinkProperties,
   getInstagramLinkShape,
   getLatestProcessingReel,
   getReelProcessingStatus,
@@ -184,4 +185,23 @@ test.each([
   ['맛집 저장', 'not_url'],
 ])('막힌 링크 %s의 모양은 %s다', (url, shape) => {
   expect(getInstagramLinkShape(url)).toBe(shape);
+});
+
+test.each([
+  [
+    'https://www.instagram.com/someone/reel/abc/?igsh=1',
+    {link_shape: 'other_instagram', link_path_pattern: '/{x}/reel/{x}/'},
+  ],
+  [
+    'https://www.instagram.com/',
+    {link_shape: 'other_instagram', link_path_pattern: '/'},
+  ],
+  [
+    'https://www.instagram.com/a/b/c/d/e/',
+    {link_shape: 'other_instagram', link_path_pattern: '/{x}/{x}/{x}/{x}/.../'},
+  ],
+  ['https://www.instagram.com/stories/someone/123/', {link_shape: 'stories'}],
+  ['맛집 저장', {link_shape: 'not_url'}],
+])('막힌 링크 %s는 %o로 남긴다', (url, properties) => {
+  expect(getInstagramLinkProperties(url)).toEqual(properties);
 });
