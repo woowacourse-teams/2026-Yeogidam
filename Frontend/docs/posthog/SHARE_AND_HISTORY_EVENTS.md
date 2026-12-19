@@ -35,14 +35,15 @@
 | 사용자가 보는 카드 | `feedback_type` | `outcome` / `reason` | 버튼 |
 | --- | --- | --- | --- |
 | "공유 완료!" | `received` | `accepted` | 앱에서 보기 |
-| "공유 완료!" (가입 전 체험 게시물) | `received` | 기록 안 함 | 앱에서 보기 |
+| "공유 완료!" (가입 전 체험 게시물) — 🆕 다음 스토어 빌드부터 없음. 체험 게시물도 다른 링크처럼 로그인 안내를 띄운다 | `received` | 기록 안 함 | 앱에서 보기 |
 | "로그인 해주세요" | `login_required` (🆕 Android) | `login_required` / `no_session`, `refresh_token_missing`, `refresh_token_invalid` | 로그인 |
-| "릴스·게시물만 공유할 수 있어요" | `invalid_link` | `failed` / `invalid_link` | 닫기 |
+| "릴스·게시물만 공유할 수 있어요" (로그인한 상태) | `invalid_link` | `failed` / `invalid_link` | 닫기 |
 | "릴스를/게시물을 전달하지 못했어요" | `save_failed` | `failed` / `save_failed` | 닫기 |
 | "링크를 확인하지 못했어요" (Android만) | `read_failed` | 🆕 `failed` / `read_failed` | 닫기 |
 
 - `no_session`은 로그인한 적이 없는 경우, `refresh_token_*`는 세션이 만료된 경우다.
-- `read_failed`는 Android에서 공유 데이터를 꺼내거나 URL을 파싱하다 예외가 난 경우다. iOS는 같은 상황을 `invalid_link`로 기록한다.
+- 🆕 로그인이 필요하면 링크 종류와 관계없이 "로그인 해주세요"를 먼저 보여 준다. 지원하지 않는 링크도 로그인 안 한 상태면 `login_required`로 남고, `failed` / `invalid_link`는 로그인한 사용자의 공유만 뜻한다. 그 전 스토어 빌드에서는 로그인 여부와 관계없이 `invalid_link`가 먼저 떴다. 지원하지 않는 링크였는지는 [3](#3-전송과-추출-처리-네이티브)의 `share_local_save_resolved.outcome=invalid_link`로 본다.
+- `read_failed`는 Android에서 공유 데이터를 꺼내거나 URL을 파싱하다 예외가 난 경우다. iOS는 같은 상황을 `invalid_link`로 기록한다. 이 경우는 로그인 여부와 관계없이 실패 카드를 보여 준다.
 - 링크만 기기에 저장되고 후속 전송 등록이 실패해도 "공유 완료!"를 보여 주며 `accepted`로 기록한다. 화면에 보인 안내 기준이기 때문이다.
 - `feedback_viewed`와 `outcome_viewed`는 공유 건당 **처음 표시된 카드 하나만** 기록한다. 로그인 카드 다음에 실패 카드로 바뀌어도 `login_required`로 남는다. 그 실패는 `action_clicked`의 `result`로 확인한다.
 
@@ -51,7 +52,7 @@
 | `action` | 버튼 | `result` |
 | --- | --- | --- |
 | `open_app` | 앱에서 보기 | `opened`, `open_failed` |
-| `login` | 로그인 | `opened`, `open_failed`, `save_failed`(앱에 넘길 링크 저장 실패) |
+| `login` | 로그인 | `opened`, `open_failed`, `save_failed`(앱에 넘길 링크 저장 실패. 지원하지 않는 링크는 로그인 화면으로 보낼 표시 저장 실패) |
 | `close` | 닫기 | 없음 |
 
 | `method` | 닫힌 방법 |
@@ -78,7 +79,7 @@
 
 | 이벤트 | 발생 기준 | 속성 |
 | --- | --- | --- |
-| `share_local_save_resolved` | 링크 검증과 기기 보관 결과 | `outcome` |
+| `share_local_save_resolved` | 링크 검증과 기기 보관 결과 | `outcome`, `invalid_link`일 때 `link_shape`, `other_instagram`일 때 `link_path_pattern` |
 | `share_delivery_status_changed` | 전송 대기 사유가 바뀌거나 작업이 등록됨 | `delivery_status=deferred/queued`, 대기일 때 `reason` |
 | `extraction_request_started` | 기기가 분석 API 요청 본문 전송을 시도함 | — |
 | `extraction_request_finished` | 응답을 확인했거나 최종 실패함 | `outcome`, 선택 `response_status`, `failure_type`, `content_id` |
@@ -88,9 +89,35 @@
 | 값 | 의미 |
 | --- | --- |
 | `saved` | 기기에 링크를 보관함 (일반 공유, 로그인 핸드오프) |
-| `invalid_link` | 릴스·게시물 링크가 아님 |
+| `invalid_link` | 릴스·게시물 링크가 아님. 🆕 로그인 확인 전, 링크를 판정한 시점에 기록하므로 로그인 안 한 상태(로그인 카드)도 포함한다. 이 공유는 로그인을 눌러도 링크를 보관하지 않아 `saved`가 뒤따르지 않는다 |
 | `storage_failed` | 기기 보관 실패 |
-| `guest_practice_success` | 가입 전 체험 게시물 공유 |
+| `guest_practice_success` | 가입 전 체험 게시물 공유. 🆕 다음 스토어 빌드부터 기록하지 않는다(체험 기능 제거). 이전 버전과 10월 기록에는 남아 있다 |
+
+**`share_local_save_resolved.link_shape`** 🆕 다음 스토어 빌드부터. `invalid_link`일 때 막힌 링크의 경로 모양을 남긴다. 주소 전체나 게시물 코드는 남기지 않는다.
+
+| 값 | 경로 |
+| --- | --- |
+| `reel`, `reels`, `p` | `/reel/…`, `/reels/…`, `/p/…`로 시작하지만 모양이 틀림 (예: 코드 뒤에 경로가 더 있음) |
+| `share`, `share_reel`, `share_p` | `/share/…`, `/share/reel/…`, `/share/p/…`로 시작하지만 모양이 틀림 |
+| `stories` | `/stories/…` |
+| `profile` | `/{아이디}` |
+| `other_instagram` | 그 밖의 인스타그램 주소. 인스타그램이 링크 모양을 또 바꾸면 이 값이 늘어난다 |
+| `not_instagram` | 인스타그램이 아닌 주소 |
+| `not_url` | 주소가 없음 |
+
+**`share_local_save_resolved.link_path_pattern`** 🆕 다음 스토어 빌드부터. `link_shape`가 `other_instagram`일 때만 남긴다. 어떤 모양의 링크인지 보려는 값이다.
+
+- `reel`, `reels`, `p`, `share`, `stories`만 그대로 두고 나머지 경로는 모두 `{x}`로 가린다. 아이디나 게시물 코드는 남지 않는다.
+- 쿼리(`?igsh=…`)와 `#` 뒤는 버린다.
+- 경로는 앞에서 4칸까지만 남기고, 더 있으면 끝에 `...`을 붙인다.
+
+| 링크 | `link_path_pattern` |
+| --- | --- |
+| `instagram.com/{아이디}/reel/{코드}/?igsh=…` | `/{x}/reel/{x}/` |
+| `instagram.com/` | `/` |
+| `instagram.com/a/b/c/d/e/` | `/{x}/{x}/{x}/{x}/.../` |
+
+링크 입력창의 `link_save_request` 실패(`failure_type=REEL400_001`)에도 `link_shape`와 `link_path_pattern`이 같은 값으로 붙는다. 링크 입력창은 JS라서 OTA로 바뀐다.
 
 전송 등록 전, 기기에 보관한 직후에 기록한다. 🆕 Android의 일반 공유 `saved`/`storage_failed`는 다음 스토어 빌드부터 기록된다. 그 이전 Android 버전에는 로그인 핸드오프의 `saved`, `invalid_link`, `guest_practice_success`만 있으므로, 플랫폼을 합쳐 보관 성공률을 계산할 때는 새 버전만 쓴다.
 

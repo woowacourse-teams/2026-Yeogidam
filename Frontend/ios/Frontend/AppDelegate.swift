@@ -96,6 +96,38 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 private final class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
+  private var launchScreenObserver: NSObjectProtocol?
+
+  // 첫 화면(LaunchScreen)이 사라진 뒤 JS 스플래시가 그려질 때까지 루트 뷰의 흰 배경이 보이지 않도록,
+  // 같은 첫 화면을 루트 뷰 위에 덮어 두었다가 JS가 처음 화면을 그리면 걷어 낸다.
+  // React Native의 loadingView는 JS가 아직 아무것도 그리지 않았을 때 먼저 사라져 흰 프레임이 남는다.
+  override func customize(_ rootView: RCTRootView) {
+    super.customize(rootView)
+    guard
+      let launchScreen = UIStoryboard(name: "LaunchScreen", bundle: nil)
+        .instantiateInitialViewController()?
+        .view
+    else {
+      return
+    }
+
+    launchScreen.frame = rootView.bounds
+    launchScreen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    rootView.addSubview(launchScreen)
+
+    launchScreenObserver = NotificationCenter.default.addObserver(
+      forName: NSNotification.Name.RCTContentDidAppear,
+      object: nil,
+      queue: .main
+    ) { [weak self, weak launchScreen] _ in
+      launchScreen?.removeFromSuperview()
+      if let observer = self?.launchScreenObserver {
+        NotificationCenter.default.removeObserver(observer)
+        self?.launchScreenObserver = nil
+      }
+    }
+  }
+
   override func sourceURL(for bridge: RCTBridge) -> URL? {
     self.bundleURL()
   }

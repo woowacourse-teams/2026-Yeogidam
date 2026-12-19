@@ -62,6 +62,8 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 
+jest.mock('../src/assets/illustrations/yeogidam-logo-lockup.svg', () => 'YeogidamLogoLockup');
+
 jest.mock('../src/app/configureDataSources', () => ({
   configureDataSources: jest.fn(),
 }));
@@ -399,6 +401,46 @@ test('비회원이 다른 게시물을 공유하면 로그인 화면으로 이�
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('지원하지 않는 링크로 공유 화면에서 로그인을 눌렀어도 앱에 세션이 있으면 로그인 화면으로 보내지 않는다', async () => {
+  restoreSpringSession();
+  (getShareResults as jest.Mock).mockResolvedValueOnce([{
+    requestId: 'invalid-link-login-request',
+    url: '',
+    status: 'PENDING',
+    transferStatus: 'GUEST_LOGIN_PROMPT',
+    authReason: 'refresh_token_invalid',
+    retryable: false,
+    updatedAt: Date.now(),
+  }]);
+
+  const renderer = await renderAfterSplash();
+
+  expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
+  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(false);
+  expect(clearShareResult).toHaveBeenCalledWith('invalid-link-login-request');
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('비회원이 지원하지 않는 링크로 공유 화면에서 로그인을 누르면 로그인 화면으로 이동한다', async () => {
+  (getShareResults as jest.Mock).mockResolvedValueOnce([{
+    requestId: 'guest-invalid-link-request',
+    url: '',
+    status: 'PENDING',
+    transferStatus: 'GUEST_LOGIN_PROMPT',
+    authReason: 'never_logged_in',
+    retryable: false,
+    updatedAt: Date.now(),
+  }]);
+
+  const renderer = await renderAfterSplash();
+  await completeOnboarding(renderer);
+
+  expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);
+  expect(clearShareResult).toHaveBeenCalledWith('guest-invalid-link-request');
+  expect(resumeWaitingShares).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('둘러보기 중 이전 공유가 열려 있어도 공유 화면에서 로그인을 누르고 넘어오면 로그인 화면을 유지하고 X로 둘러보기에 돌아온다', async () => {
   const renderer = await renderGuestMain();
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
@@ -620,6 +662,43 @@ test('보관함과 히스토리의 성공 게시물은 같은 릴스 상세 화�
     renderer.root.findByType(HistoryScreen).props.onOpenReel(completedReel);
   });
   expect(renderer.root.findByType(ReelDetailScreen).props.reel).toBe(completedReel);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('보관함에서 연 실패 상세는 앱의 뒤로 스와이프로 히스토리 목록 없이 보관함으로 돌아간다', async () => {
+  const failedReel: HistoryReel = {
+    id: '82',
+    instagram_url: 'https://www.instagram.com/reel/failed/',
+    instagram_title: null,
+    instagram_description: '실패한 공유',
+    instagram_author_username: 'yeogidam',
+    instagram_thumbnail_url: null,
+    processing_status: 'FAILED',
+    failure_reason: 'PLACE_NOT_MATCHED',
+    save_mode: null,
+    created_at: '2026-11-07T00:00:00Z',
+  };
+  const renderer = await renderGuestMain();
+
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedPlacesScreen).props.onOpenFailedReel(failedReel);
+  });
+  await ReactTestRenderer.act(async () => {
+    // 실패 상세가 열려 있으면 히스토리는 안쪽 뒤로가기가 있다고 알린다.
+    renderer.root.findByType(HistoryScreen).props.onNestedBackStateChange(true);
+  });
+
+  const stack = renderer.root.findByType(SwipeBackStack);
+  expect(renderer.root.findByType(HistoryScreen).props.initialFailureReel).toBe(failedReel);
+  expect(stack.props.activeKey).toBe('history');
+  expect(stack.props.backKey).toBe('saved');
+  expect(stack.props.enabled).toBe(true);
+
+  await ReactTestRenderer.act(async () => {
+    stack.props.onBack();
+  });
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('saved');
+  expect(renderer.root.findByType(HistoryScreen).props.initialFailureReel).toBeNull();
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 

@@ -1,4 +1,4 @@
 <resources>
-    <color name="splash_background">#DBE0F9</color>
-    <color name="splash_icon_background">#D7DEFE</color>
+    <!-- JS 스플래시(src/pages/splash/SplashScreen.tsx)의 SPLASH_BACKGROUND_COLOR와 같은 색이다. -->
+    <color name="splash_background">#F9F9FF</color>
 </resources>

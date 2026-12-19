@@ -9,7 +9,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import Config from 'react-native-config';
 
@@ -117,7 +121,10 @@ import { MyPageScreen } from './src/pages/my-page/MyPageScreen';
 import { TermsAgreementScreen } from './src/pages/my-page/TermsAgreementScreen';
 import { PlaceDetailScreen } from './src/pages/place-detail/PlaceDetailScreen';
 import { SavedPlacesScreen } from './src/pages/saved-places/SavedPlacesScreen';
-import { SplashScreen } from './src/pages/splash/SplashScreen';
+import {
+  SPLASH_BACKGROUND_COLOR,
+  SplashScreen,
+} from './src/pages/splash/SplashScreen';
 import {
   clearShareResult,
   getShareResults,
@@ -1150,13 +1157,31 @@ function App() {
             });
           }
           if (result.transferStatus === 'GUEST_LOGIN_PROMPT') {
-            loginEntryRef.current = {entry: 'share_login_handoff', shareId: result.requestId};
-            clearShareResult(result.requestId).catch(() => undefined);
-            setSharedSaveState(null);
-            setIsGuestLoginPromptVisible(false);
-            setMyPageOverlay(null);
-            guestReturnFlowRef.current = GUEST_MAIN_FLOW_STATE;
-            setFlowState(INITIAL_FLOW_STATE);
+            const showLoginForGuestPrompt = () => {
+              loginEntryRef.current = {entry: 'share_login_handoff', shareId: result.requestId};
+              clearShareResult(result.requestId).catch(() => undefined);
+              setSharedSaveState(null);
+              setIsGuestLoginPromptVisible(false);
+              setMyPageOverlay(null);
+              guestReturnFlowRef.current = GUEST_MAIN_FLOW_STATE;
+              setFlowState(INITIAL_FLOW_STATE);
+            };
+            // 주소가 비어 있으면 지원하지 않는 링크로 로그인을 누른 경우다. 세션이 끊긴 사용자에게도
+            // 이 상태로 남기므로, 앱에 세션이 있으면 로그인 화면으로 보내지 않고 정리만 한다.
+            if (result.url) {
+              showLoginForGuestPrompt();
+              return;
+            }
+            getSpringTokens().then(tokens => {
+              if (tokens) {
+                clearShareResult(result.requestId).catch(() => undefined);
+                return;
+              }
+              showLoginForGuestPrompt();
+            }).catch(() => {
+              captureShareLoginHandoffError('SHARE_LOGIN_STATE_READ_FAILED');
+              showLoginForGuestPrompt();
+            });
             return;
           }
           if (result.transferStatus === 'GUEST_PREVIEW' || result.transferStatus === 'LOGIN_REQUIRED') {
@@ -1971,12 +1996,15 @@ function App() {
   }
 
   if (!isAuthReady || isSplashVisible) {
+    // initialMetrics가 없으면 SafeAreaProvider가 네이티브 inset을 받을 때까지 스플래시를 그리지 않아,
+    // 네이티브 첫 화면과 JS 스플래시 사이에 빈 프레임이 낀다.
     return (
-      <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#DBE0F9" />
-        <SplashScreen
-          message={isOtaForceUpdating ? '새 버전을 준비하는 중' : undefined}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={SPLASH_BACKGROUND_COLOR}
         />
+        <SplashScreen isOtaUpdating={isOtaForceUpdating} />
       </SafeAreaProvider>
     );
   }
@@ -2035,6 +2063,7 @@ function App() {
           myPageOverlay !== 'guide' &&
           (!nestedBackStateRef.current ||
             currentScreen === 'detail' ||
+            (currentScreen === 'history' && historyFailureEntry !== null) ||
             myPageOverlay !== null ||
             reelDetail !== null ||
             detailLayers.length > 0)
@@ -2060,10 +2089,10 @@ function App() {
           setRecommendedUpdate(null);
         }}
       />
-      {/* 로그인·회원가입 화면 위에는 띄우지 않고, 메인 화면에 들어온 뒤에 안내한다. */}
+      {/* 온보딩이 끝난 뒤의 로그인·회원가입 화면과 메인 화면에서 띄운다. 공지마다 띄울 화면은 EVENT_NOTICES가 정한다. */}
       <EventNoticeModal
+        screen={flowState.kind}
         enabled={
-          flowState.kind === 'main' &&
           isUpdatePolicyChecked &&
           requiredUpdateStoreUrl === null &&
           recommendedUpdate === null &&
