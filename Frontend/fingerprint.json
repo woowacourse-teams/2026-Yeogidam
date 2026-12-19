@@ -1,7 +1,7 @@
 {
   "ios": {
     "engine": "hot-updater/interface@1",
-    "hash": "1c11e0603a58f689de9725c49ab00a9792398f5781e2fae00c493f04ebe66421",
+    "hash": "2857ab11fd3e0f5df4526f83c90b48265b9435371c4eab01f6a061804ec8d609",
     "sources": [
       {
         "type": "contents",
@@ -321,7 +321,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "723aeaa924cba25bac73513a3cb296821d7b9223d9075fe8fd0d0e1ad3ce6cbd"
+        "hash": "ea3147670696196e2fb2708a8c47e904754dfad2bad021f83857615307e97dd7"
       },
       {
         "type": "file",
@@ -369,7 +369,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "b6883bb0c4e84f41c72c10d7d8e40c77a09a5a18830551ce9fb25d49b5d270f4"
+        "hash": "ca304698a7c8472ba472526d0d05afa200b9bba6c1df3a822a076d8fbc72938c"
       },
       {
         "type": "file",
@@ -546,6 +546,38 @@
           "extra-source"
         ],
         "hash": "a213d24fdb471b4a938feeda2c1fc7227f3b7459425aaedb3d15af4b1a6992e7"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/Contents.json",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "95c9f130be5a849e15c52c9c0c4c5e72a0940bea4d333b05b7b891e3a676c2cf"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/splash-logo@1x.png",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "2c4de7cb3107a8c1bf184df9fb5732314c5676ccd9b3c7e8b24312be65e1fe0b"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/splash-logo@2x.png",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "ff2e11dd44b4c04703b0d26be176142aeb10b714f229d5d5e89d77f2f04480aa"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/splash-logo@3x.png",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "21ccd142edd2184719c6f6d5023631980a4847a3fce710c17de09ccc0c000c46"
       },
       {
         "type": "file",
@@ -729,7 +761,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "10dd16214278a1ebc68a85865a37567faff6e4bb89387aaa19b614d9d0932eb9"
+        "hash": "f9fb914deac02f523cae88cf17c82a623b43f61cc63fca7dc4ae0bba938daed1"
       },
       {
         "type": "file",
@@ -737,7 +769,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "f757dcc1f005e66120faa080fd4cbf6b06b7d5187354378ad462fbb7ef908aad"
+        "hash": "143126877dab24712ae7f998acb0289ab2477ec45557e14733ea6d740251aebe"
       },
       {
         "type": "file",
@@ -825,7 +857,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "94bf7153a2d90de53421a1f32c712acca26b84587058c9035f7c693d338480c9"
+        "hash": "94d26fc28c1e7d253fe8d864bb83303a18e73e38f1721585967f3775b8c91b50"
       },
       {
         "type": "file",
@@ -919,7 +951,7 @@
   },
   "android": {
     "engine": "hot-updater/interface@1",
-    "hash": "b1bd6591ce53da4e763185d62eb0272017b850304fcb165cade63b55f28e498c",
+    "hash": "b7d576dee0c682c65c8816554a162ff12077615e69444ed866928291bed43127",
     "sources": [
       {
         "type": "contents",
@@ -1121,7 +1153,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "cc1bd718ffe9f5d85a46660cb74552be43e5eb94ce5ed1df1c8159fe930997b6"
+        "hash": "972512c0cdb2c1b5704b8bc9cfa506ab39fa3b513de8f9410976aa71cac81af1"
       },
       {
         "type": "file",
@@ -1373,6 +1405,14 @@
       },
       {
         "type": "file",
+        "filePath": "android/app/src/main/res/drawable/splash_icon_empty.xml",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "c6273cb882f49ed325dac74190604d3e67a8e9b0869f049a64a1ea6e7a5578fe"
+      },
+      {
+        "type": "file",
         "filePath": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
         "reasons": [
           "extra-source"
@@ -1457,7 +1497,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "fcee19aadc034ac22093ed5375ddbc4b194e0796294f5587c94d7dd69a673188"
+        "hash": "df09f936ae8486b6568876f8c8252ddd53b4297280d571fa98d442897222a0db"
       },
       {
         "type": "file",
@@ -1473,7 +1513,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "0eb78c51658ef0c6b252e1bee7dee8190dcbd91e518b1d95bffcf218c6e73992"
+        "hash": "bf468a9e12e1208134dec3cac014bd97f9d58d75d310d0fa87b7002f8ed79fec"
       },
       {
         "type": "file",

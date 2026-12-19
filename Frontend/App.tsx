@@ -9,7 +9,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import Config from 'react-native-config';
 
@@ -117,7 +121,10 @@ import { MyPageScreen } from './src/pages/my-page/MyPageScreen';
 import { TermsAgreementScreen } from './src/pages/my-page/TermsAgreementScreen';
 import { PlaceDetailScreen } from './src/pages/place-detail/PlaceDetailScreen';
 import { SavedPlacesScreen } from './src/pages/saved-places/SavedPlacesScreen';
-import { SplashScreen } from './src/pages/splash/SplashScreen';
+import {
+  SPLASH_BACKGROUND_COLOR,
+  SplashScreen,
+} from './src/pages/splash/SplashScreen';
 import {
   clearShareResult,
   getShareResults,
@@ -1989,12 +1996,15 @@ function App() {
   }
 
   if (!isAuthReady || isSplashVisible) {
+    // initialMetrics가 없으면 SafeAreaProvider가 네이티브 inset을 받을 때까지 스플래시를 그리지 않아,
+    // 네이티브 첫 화면과 JS 스플래시 사이에 빈 프레임이 낀다.
     return (
-      <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#DBE0F9" />
-        <SplashScreen
-          message={isOtaForceUpdating ? '새 버전을 준비하는 중' : undefined}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={SPLASH_BACKGROUND_COLOR}
         />
+        <SplashScreen isOtaUpdating={isOtaForceUpdating} />
       </SafeAreaProvider>
     );
   }
