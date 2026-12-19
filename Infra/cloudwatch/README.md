@@ -24,7 +24,7 @@ sudo ENV_NAME=dev bash Infra/scripts/bootstrap-db-host.sh
 
 ## 이름이 콘솔과 맞아야 한다
 
-로그 그룹은 콘솔에서 태그(`Service=techcourse`, `Role=techcourse-etc`, `ProjectTeam=yeogidam`)를 달아 미리 만들어 두었고 보존 기간은 1개월이다.
+로그 그룹은 태그(`ProjectTeam=yeogidam`)를 달아 미리 만들어 두었고 보존 기간은 1개월이다.
 
 | 로그 그룹 | 스트림 |
 | --- | --- |
@@ -32,7 +32,7 @@ sudo ENV_NAME=dev bash Infra/scripts/bootstrap-db-host.sh
 | `/yeogidam/dev/nginx`, `/yeogidam/prod/nginx` | `access`, `error` |
 | `/yeogidam/dev/mysql` | `slow`, `error` |
 
-우테코 공용 계정에서는 태그 없는 리소스를 관리자가 지우고 에이전트는 로그 그룹이 없으면 태그 없이 만들어 버리므로, 템플릿의 `log_group_name`을 고칠 때는 콘솔에 고친 이름의 로그 그룹이 먼저 있어야 한다. 같은 이유로 `retention_in_days`를 템플릿에 넣지 않는데, 넣으면 에이전트가 보존 기간을 덮어쓴다.
+에이전트는 로그 그룹이 없으면 태그도 보존 기간도 없이 만들어 버리고 그렇게 생긴 그룹은 로그가 만료되지 않아 요금이 쌓이므로, 템플릿의 `log_group_name`을 고칠 때는 콘솔에 고친 이름의 로그 그룹이 먼저 있어야 한다. 같은 이유로 `retention_in_days`를 템플릿에 넣지 않는데, 넣으면 에이전트가 보존 기간을 덮어쓴다.
 
 지표 네임스페이스는 `Yeogidam/dev`, `Yeogidam/prod`다. 커스텀 지표는 개당 월 0.3달러라 서버당 `mem_used_percent`, `disk_used_percent` 두 개만 보낸다. `omit_hostname`이 true라 호스트 이름 차원은 빠지고 `mem_used_percent`에는 `InstanceId` 하나가 붙는다. `disk_used_percent`는 `drop_device`가 장치 이름(`device`) 차원만 빼므로 `InstanceId`에 `path`와 `fstype`이 더 붙는데, `resources`가 `/` 하나라 지표 수는 서버당 1개로 같다. 콘솔에서 지표를 고를 때 메모리는 「InstanceId」 묶음에, 디스크는 「InstanceId, fstype, path」 묶음에 따로 보인다.
 

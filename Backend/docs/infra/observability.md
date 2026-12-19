@@ -1,8 +1,10 @@
 # 운영 관찰과 대응
 
-스프린트 1 요구사항 「운영 관찰과 대응」을 CloudWatch로 채운다. 서버가 무엇을 어디로 보내는지, 서버와 콘솔에서 각각 무엇을 해야 하는지, 알람이 울리면 무엇을 남기는지 적는다. 서버 쪽 스크립트와 설정은 저장소에 있고 콘솔에서 만드는 것(지표 필터, 알람, 대시보드, SNS, Lambda)은 사람이 손으로 만든다. 우테코 공용 계정이라 IaC 도구를 붙일 권한이 없고, 누가 어떤 이름으로 무엇을 만들었는지 저장소에 남겨야 다음 사람이 같은 것을 또 만들지 않으므로 콘솔 절차를 여기에 적어 둔다.
+스프린트 1 요구사항 「운영 관찰과 대응」을 CloudWatch로 채운다. 서버가 무엇을 어디로 보내는지, 서버와 콘솔에서 각각 무엇을 해야 하는지, 알람이 울리면 무엇을 남기는지 적는다. 서버 쪽 스크립트와 설정은 저장소에 있고 콘솔에서 만드는 것(지표 필터, 알람, 대시보드, SNS, Lambda)은 사람이 손으로 만든다. IaC(Infrastructure as Code, 코드로 인프라 관리) 도구를 쓰지 않으므로(공용 계정 때는 붙일 권한이 없었고 2026-12에 팀 계정으로 옮길 때도 쓰지 않기로 했다), 누가 어떤 이름으로 무엇을 만들었는지 저장소에 남겨야 다음 사람이 같은 것을 또 만들지 않으므로 콘솔 절차를 여기에 적어 둔다.
 
-마지막 갱신 2026-11-11. Java Agent와 Alloy 항목은 PR #512의 코드와 준비 절차이며 앱 서버의 활성화와 실제 수집은 별도 확인이 필요하다. 모니터링 서버의 저장소 보존 기간은 같은 날 30일로 변경하고 실행 설정과 준비 상태를 확인했다.
+마지막 갱신 2026-12-19. 인프라를 팀 AWS 계정으로 옮기며 아래 리소스를 같은 이름으로 다시 만들었다. 2026-12-09보다 앞선 날짜가 붙은 기록은 공용 계정에서 한 일이고, 계정이 바뀌어 달라진 전제는 「전제」 절에 적었다. 새 계정에서 만든 날짜는 [current-state.md](current-state.md) 「AWS 리소스 목록」에 있다.
+
+2026-11-11 갱신 때 적은 것이다. Java Agent와 Alloy 항목은 PR #512의 코드와 준비 절차이며 앱 서버의 활성화와 실제 수집은 별도 확인이 필요하다. 모니터링 서버의 저장소 보존 기간은 같은 날 30일로 변경하고 실행 설정과 준비 상태를 확인했다.
 
 ## 무엇을 어디로 보내는가
 
@@ -20,7 +22,7 @@
 
 `<env>` 자리에는 `dev`나 `prod`가 들어가는데, 앱은 `SPRING_PROFILES_ACTIVE`의 프로필 이름을, 에이전트는 부트스트랩 스크립트에 넘기는 `ENV_NAME`을 쓴다. 두 이름이 같아서 `deploy.sh`는 환경 변수를 따로 받지 않고 검증을 마친 `EXPECTED_SPRING_PROFILE`로 그룹 이름을 만든다. 변수를 하나 더 두면 두 값이 어긋났을 때 로그가 엉뚱한 환경의 그룹으로 간다.
 
-**CloudWatch로 가는 앱 로그는 Docker가 보낸다.** 앱은 dev와 prod 프로필에서 logstash 형식의 JSON을 stdout으로 내고 컨테이너는 `--log-driver awslogs`로 떠서 JSON 줄을 CloudWatch로 바로 보낸다. 자격 증명은 EC2에 붙은 IAM 역할 `ec2-project`를 Docker 데몬이 쓰므로 서버에 키를 두지 않는다. Docker는 이중 로깅이 기본이라 서버에도 사본을 남기므로 `docker logs`도 그대로 쓸 수 있다. `BACKEND_LOG_MAX_SIZE`(기본 10m)와 `BACKEND_LOG_MAX_FILE`(기본 3)은 서버에 남는 사본(`cache-max-size`, `cache-max-file`)의 상한일 뿐 CloudWatch 보존 기간과는 관계없다. 서버마다 앱 컨테이너가 하나뿐이고 dev와 prod는 그룹이 달라서 스트림 이름을 `backend`로 고정했다.
+**CloudWatch로 가는 앱 로그는 Docker가 보낸다.** 앱은 dev와 prod 프로필에서 logstash 형식의 JSON을 stdout으로 내고 컨테이너는 `--log-driver awslogs`로 떠서 JSON 줄을 CloudWatch로 바로 보낸다. 자격 증명은 EC2에 붙은 IAM 역할 `yeogidam-ec2`를 Docker 데몬이 쓰므로 서버에 키를 두지 않는다. Docker는 이중 로깅이 기본이라 서버에도 사본을 남기므로 `docker logs`도 그대로 쓸 수 있다. `BACKEND_LOG_MAX_SIZE`(기본 10m)와 `BACKEND_LOG_MAX_FILE`(기본 3)은 서버에 남는 사본(`cache-max-size`, `cache-max-file`)의 상한일 뿐 CloudWatch 보존 기간과는 관계없다. 서버마다 앱 컨테이너가 하나뿐이고 dev와 prod는 그룹이 달라서 스트림 이름을 `backend`로 고정했다.
 
 **nginx와 MySQL 로그는 에이전트가 파일을 읽는다.** nginx는 호스트 systemd로 돌아 `/var/log/nginx/`에 파일로 남긴다. MySQL은 컨테이너 안에서 `/var/lib/mysql/slow.log`와 `error.log`로 남기는데 호스트에 깔린 에이전트가 컨테이너 안을 볼 수 없어 데이터 볼륨의 호스트 경로 `/var/lib/docker/volumes/yeogidam-mysql-data/_data/`로 읽어 간다. 느린 쿼리는 문장이 여러 줄이라 `# Time:`으로 시작하는 줄을 한 건의 시작으로 본다(`multi_line_start_pattern`).
 
@@ -98,6 +100,8 @@ Prometheus v3.15.1은 위 YAML의 `5GB`를 5GiB(5,368,709,120바이트)로 해�
 /opt/yeogidam/monitoring/backups/retention-30d-20261111T134023Z/
 ```
 
+이 디렉터리는 공용 계정의 모니터링 서버에 있었다. 2026-12에 팀 계정으로 옮길 때 `backups/`는 가져오지 않았으므로 새 서버에는 없다.
+
 Loki 3.7.9, Tempo 3.1.1과 Prometheus 3.15.1의 동일 버전 도구로 원본과 후보 설정을 검사했다.
 파일 단위 bind mount가 변경 내용을 보도록 기존 파일에 내용을 반영한 뒤 Prometheus는 `SIGHUP`으로
 재로딩하고 Loki와 Tempo는 순서대로 재시작했다. 세 서비스의 준비 상태 HTTP 200, 실행 설정의
@@ -122,10 +126,10 @@ Loki 3.7.9, Tempo 3.1.1과 Prometheus 3.15.1의 동일 버전 도구로 원본�
 
 ## 전제
 
-- **IAM 역할.** 세 EC2(`yeogidam-dev`, `yeogidam-dev-db`, `yeogidam-prod`) 모두 CloudWatch 쓰기 권한이 든 역할 `ec2-project`가 붙어 있고 Docker `awslogs` 드라이버와 에이전트가 같은 역할로 붙는다.
-- **태그 세 개.** 우테코 공용 계정은 태그 `Service=techcourse`, `Role=techcourse-etc`, `ProjectTeam=yeogidam`이 없는 리소스를 관리자가 지우므로 콘솔에서 만드는 모든 것에 세 태그를 단다.
-- **로그 그룹은 콘솔에서 먼저 만든다.** Docker `awslogs` 드라이버는 `awslogs-create-group`을 켜면, 에이전트는 없는 그룹을 만나면 그룹을 스스로 만드는데, 둘 다 태그를 달지 않아서 관리자가 그룹을 지우고 로그가 끊긴다. 그래서 `deploy.sh`에 `awslogs-create-group`을 넣지 않았고(그룹이 없으면 `docker run`이 실패해 롤백 경로를 탄다), 에이전트 템플릿의 그룹 이름은 콘솔에 만든 이름과 한 글자도 달라서는 안 된다. 같은 이유로 템플릿에 `retention_in_days`를 넣지 않는데, 넣으면 에이전트가 콘솔에서 정한 보존 기간을 덮어쓴다.
-- **삭제 권한이 없으므로 이름을 먼저 정한다.** 잘못 만든 리소스를 우리가 지울 수 없어 이름을 바꾸려면 관리자에게 부탁해야 한다. 아래 이름으로 만든다.
+- **IAM 역할.** 네 EC2(`yeogidam-dev`, `yeogidam-dev-db`, `yeogidam-prod`, `yeogidam-monitoring`) 모두 역할 `yeogidam-ec2`가 붙어 있다. 관리형 정책 `CloudWatchAgentServerPolicy`에 CloudWatch 쓰기 권한이 있고 Docker `awslogs` 드라이버와 에이전트가 같은 역할로 붙는다. 공용 계정 때는 여러 팀이 같이 쓰는 `ec2-project`였다.
+- **태그.** 팀 계정에서는 만드는 모든 것에 `ProjectTeam=yeogidam` 하나를 단다. 리소스를 지우는 관리자는 없고, 비용과 리소스를 찾기 쉽게 하려는 팀 규칙이다. 공용 계정 때는 `Service=techcourse`, `Role=techcourse-etc`, `ProjectTeam=yeogidam` 세 태그가 없는 리소스를 관리자가 지웠다. 아래 절차에 나오는 "세 태그"는 그때의 기록이다.
+- **로그 그룹은 콘솔에서 먼저 만든다.** Docker `awslogs` 드라이버는 `awslogs-create-group`을 켜면, 에이전트는 없는 그룹을 만나면 그룹을 스스로 만드는데, 그렇게 생긴 그룹은 태그가 없고 보존 기간이 "만료 없음"이라 로그가 지워지지 않고 요금이 쌓인다. 공용 계정 때는 태그 없는 그룹을 관리자가 지워 로그가 끊기는 문제이기도 했다. 그래서 `deploy.sh`에 `awslogs-create-group`을 넣지 않았고(그룹이 없으면 `docker run`이 실패해 롤백 경로를 탄다), 에이전트 템플릿의 그룹 이름은 콘솔에 만든 이름과 한 글자도 달라서는 안 된다. 같은 이유로 템플릿에 `retention_in_days`를 넣지 않는데, 넣으면 에이전트가 콘솔에서 정한 보존 기간을 덮어쓴다.
+- **이름을 먼저 정한다.** 알람, 대시보드, `deploy.sh`와 에이전트 템플릿이 아래 이름을 그대로 가리키므로 이름을 바꾸면 여러 곳을 함께 고쳐야 한다. 공용 계정 때는 삭제 권한이 없어 잘못 만든 리소스를 지우지도 못했다. 팀 계정에서도 아래 이름으로 만들었다.
 
 | 종류 | 이름 | 비고 |
 | --- | --- | --- |
@@ -136,7 +140,7 @@ Loki 3.7.9, Tempo 3.1.1과 Prometheus 3.15.1의 동일 버전 도구로 원본�
 | 지표 필터가 만드는 지표 | `Nginx5xx`, `AppError` | 환경마다 하나씩 |
 | 알람 | dev: `yeogidam-dev-nginx-5xx`, `yeogidam-dev-app-error`, `yeogidam-dev-disk-app`, `yeogidam-dev-disk-db`. prod: `yeogidam-prod-nginx-5xx`, `yeogidam-prod-app-error`, `yeogidam-prod-disk`, `yeogidam-prod-rds-storage` | 8개. 일곱 개는 2026-10-01, RDS 저장 공간은 2026-10-02 만듦. 디스크는 서버마다 하나씩이라 dev가 둘이다 |
 | SNS 토픽 | `yeogidam-alerts` | 표준 토픽 하나를 두 환경이 같이 쓴다. 2026-10-01 만들고 팀 메일 1건 구독 |
-| Lambda | `yeogidam-alerts-to-discord` | Python 3.13, 실행 역할 `techcourse-lambda-execution-role`. 2026-10-01 등록, Discord 도착 확인 |
+| Lambda | `yeogidam-alerts-to-discord` | Python 3.13, 실행 역할 `yeogidam-lambda`(공용 계정 때는 `techcourse-lambda-execution-role`). 2026-10-01 등록, Discord 도착 확인 |
 | 대시보드 | `yeogidam-observability` | 하나에 두 환경을 담는다. 2026-10-01 dev 위젯 6개로 만들고 같은 날 prod 줄을 더함. 2026-10-02 RDS 위젯 3개를 더해 9개 |
 
 ## 서버 절차
@@ -190,7 +194,7 @@ sudo ls -l /var/lib/docker/volumes/yeogidam-mysql-data/_data/slow.log /var/lib/d
 
 ## 콘솔 절차
 
-`ap-northeast-2` 리전에서 아래 순서대로 만들고 마지막에 태그를 한 번에 단다.
+`ap-northeast-2` 리전에서 아래 순서대로 만들고 마지막에 태그를 한 번에 단다. 팀 계정에서는 `ProjectTeam=yeogidam` 하나만 단다.
 
 ### 1. 지표 필터
 
@@ -252,14 +256,16 @@ CloudWatch > 대시보드 > `yeogidam-observability` 하나를 만들고 아래 
 ### 4. SNS와 Lambda
 
 1. SNS > 주제 > 주제 생성. 유형은 표준으로, 이름은 `yeogidam-alerts`로 만든다.
-2. Lambda 함수 등록은 `Infra/lambda/alerts_to_discord.py` 머리 docstring의 여섯 단계를 따른다. 함수 이름은 `yeogidam-alerts-to-discord`, 런타임은 Python 3.13, 실행 역할은 `techcourse-lambda-execution-role`로 정한다. 코드는 파일 내용을 콘솔 편집기에 붙여 넣고, 환경 변수 `DISCORD_WEBHOOK_URL`에 Discord 채널의 웹훅 URL을 넣은 뒤 트리거로 SNS `yeogidam-alerts`를 건다. 핸들러 이름은 콘솔 기본값 `lambda_function.lambda_handler` 그대로 두면 되고 표준 라이브러리만 쓰므로 배포 패키지가 필요 없다.
+2. Lambda 함수 등록은 `Infra/lambda/alerts_to_discord.py` 머리 docstring의 여섯 단계를 따른다. 함수 이름은 `yeogidam-alerts-to-discord`, 런타임은 Python 3.13, 실행 역할은 `yeogidam-lambda`로 정한다. 코드는 파일 내용을 콘솔 편집기에 붙여 넣고, 환경 변수 `DISCORD_WEBHOOK_URL`에 Discord 채널의 웹훅 URL을 넣은 뒤 트리거로 SNS `yeogidam-alerts`를 건다. 핸들러 이름은 콘솔 기본값 `lambda_function.lambda_handler` 그대로 두면 되고 표준 라이브러리만 쓰므로 배포 패키지가 필요 없다.
 3. 연결은 SNS 콘솔에서 `yeogidam-alerts`에 아무 문장이나 게시해 확인한다. 본문이 그대로 Discord에 오면 된 것이고 실제 알람은 색 있는 embed(ALARM 빨강, OK 초록)로 오며 시각은 KST로 바꿔 보여 준다.
 4. 알람을 만들 때 알림 대상으로 앞에서 만든 토픽을 고른다. 알람 생성 화면에서는 이미 있는 토픽만 고를 수 있으므로 토픽을 알람보다 먼저 만든다.
 5. 2026-10-01에 토픽과 메일 구독(팀 공용 주소 1건, 확인 완료)과 Lambda를 만들었고, 토픽에 시험 메시지를 게시해 메일과 Discord 양쪽에 도착하는 것을 확인했다. Discord 채널은 지금 하나를 두 환경이 같이 쓰고, 출시 뒤 개발 알람이 운영 알람을 묻으면 토픽 `yeogidam-alerts-prod`와 Lambda 하나를 더 만들어 다른 웹훅을 넣는다.
 
 ### 5. 태그를 한 번에 단다
 
-Resource Groups & Tag Editor > Tag Editor에서 리전 `ap-northeast-2`, 리소스 유형에 `CloudWatch::Alarm`, `SNS::Topic`, `Lambda::Function`, `Logs::LogGroup`을 고르고 검색한 뒤, 이름이 `yeogidam`으로 시작하는 것을 모두 선택해 「선택한 리소스의 태그 관리」에서 세 태그를 한 번에 단다. 만들 때 하나씩 달아도 되지만 빠뜨린 것이 없는지 마지막에 여기서 한 번 훑는 편이 안전하다. 대시보드와 지표 필터는 태그 항목이 없다. 2026-10-01에 dev 리소스 11개(알람 4, 토픽 1, Lambda 1, 로그 그룹 5)에 달았고, `ProjectTeam = yeogidam`으로 다시 검색해 11개가 나오는 것을 확인했다. 같은 날 저녁 prod 알람 3개까지 14개가 됐다. 2026-10-02 RDS 쪽은 인스턴스와 파라미터 그룹과 로그 그룹 2개는 만들 때 달았고 알람 `yeogidam-prod-rds-storage`만 Tag Editor로 달았다. Lambda가 첫 실행 때 스스로 만드는 `/aws/lambda/yeogidam-alerts-to-discord` 로그 그룹은 태그 없이 생기므로 2026-10-02에 따로 달았다. 팀이 만든 리소스 전체 목록은 [current-state.md](current-state.md) 「AWS 리소스 목록」에 있다.
+팀 계정에서는 `ProjectTeam=yeogidam` 하나만 달면 된다. 아래의 "세 태그"와 개수는 공용 계정에서 한 기록이다.
+
+Resource Groups & Tag Editor > Tag Editor에서 리전 `ap-northeast-2`, 리소스 유형에 `CloudWatch::Alarm`, `SNS::Topic`, `Lambda::Function`, `Logs::LogGroup`을 고르고 검색한 뒤, 이름이 `yeogidam`으로 시작하는 것을 모두 선택해 「선택한 리소스의 태그 관리」에서 세 태그를 한 번에 단다. 만들 때 하나씩 달아도 되지만 빠뜨린 것이 없는지 마지막에 여기서 한 번 훑는 편이 안전하다. 대시보드와 지표 필터는 태그 항목이 없다. 2026-10-01에 dev 리소스 11개(알람 4, 토픽 1, Lambda 1, 로그 그룹 5)에 달았고, `ProjectTeam = yeogidam`으로 다시 검색해 11개가 나오는 것을 확인했다. 같은 날 저녁 prod 알람 3개까지 14개가 됐다. 2026-10-02 RDS 쪽은 인스턴스와 파라미터 그룹과 로그 그룹 2개는 만들 때 달았고 알람 `yeogidam-prod-rds-storage`만 Tag Editor로 달았다. Lambda가 첫 실행 때 스스로 만드는 `/aws/lambda/yeogidam-alerts-to-discord` 로그 그룹은 태그 없이 생기므로 2026-10-02에 따로 달았다. 2026-12에 팀 계정으로 옮길 때는 리소스를 만들면서 `ProjectTeam=yeogidam` 하나를 달았다. 팀이 만든 리소스 전체 목록은 [current-state.md](current-state.md) 「AWS 리소스 목록」에 있다.
 
 ## 알아 둘 제약
 
@@ -267,7 +273,7 @@ Resource Groups & Tag Editor > Tag Editor에서 리전 `ap-northeast-2`, 리소�
 - **에이전트가 보내는 로그의 이벤트 시각은 줄을 읽은 시각이다.** 템플릿의 `collect_list`에 `timestamp_format`을 주지 않았으므로 nginx와 MySQL 로그의 `@timestamp`에는 로그 줄에 적힌 시각 대신 에이전트가 읽은 시각이 들어간다(`timezone` 키는 `timestamp_format`이 있을 때만 뜻이 있어 넣지 않았다). 실시간으로는 몇 초 차이라 상관없지만 에이전트가 멈췄다가 밀린 줄을 한꺼번에 올리면 전부 올린 시각으로 찍히므로 requestId로 시간순 대조할 때는 줄 안의 시각을 같이 본다. 앱 로그도 Docker가 줄을 받은 시각이 실리므로 두 쪽 기준이 같다.
 - **개발 DB의 `docker logs`에 MySQL 에러가 더 이상 안 나온다.** `observability.cnf`가 `log_error`를 파일로 돌렸기 때문이다. 서버에서 볼 때는 `/var/lib/docker/volumes/yeogidam-mysql-data/_data/error.log`를, 콘솔에서는 `/yeogidam/dev/mysql`의 `error` 스트림을 본다. 설정이 틀려 mysqld가 못 뜰 때도 이유는 같은 파일에 남는다.
 - **보존 기간은 콘솔에서 바꾼다.** 지금은 다섯 그룹 모두 1개월이고 출시 뒤 `prod` 두 그룹은 3개월로 늘린다. 템플릿에 `retention_in_days`가 없으므로 콘솔 값이 그대로 남는다.
-- **운영 DB 로그는 RDS 로그 내보내기가 보낸다(2026-10-02).** `/yeogidam/prod/mysql` 그룹은 없고 `bootstrap-db-host.sh`는 개발 서버 전용이다. RDS `yeogidam-prod-db`는 파라미터 그룹 `yeogidam-prod-mysql84`(`slow_query_log=1`, `long_query_time=0.5`)로 개발 DB와 같은 기준이고 로그 내보내기는 error와 slowquery만 켰다. general은 들어온 쿼리를 전부 남겨 부하 시험 때 요금이 바로 늘고 audit는 옵션 그룹에 플러그인을 더 넣어야 하는데 감사 요건이 없다. 그룹은 `/aws/rds/instance/yeogidam-prod-db/error`와 `/slowquery`이고 RDS가 스스로 만들면 태그가 없어 지워지므로 인스턴스보다 먼저 콘솔에서 태그와 함께 만들었다. 스트림 이름은 `yeogidam-prod-db`다. 느린 쿼리 경로는 앱 서버에서 `SELECT SLEEP(1)`을 보내 slowquery 그룹에 같은 문장이 들어오는 것으로 확인했다. Performance Insights는 micro 클래스에서 지원되지 않고 Enhanced Monitoring은 IAM 역할(`rds-monitoring-role`)을 만들 수 없어 켤 수 없다. RDS 기본 지표(`AWS/RDS`)는 1분 간격으로 무료라 대시보드와 알람에 그대로 쓴다.
+- **운영 DB 로그는 RDS 로그 내보내기가 보낸다(2026-10-02).** `/yeogidam/prod/mysql` 그룹은 없고 `bootstrap-db-host.sh`는 개발 서버 전용이다. RDS `yeogidam-prod-db`는 파라미터 그룹 `yeogidam-prod-mysql84`(`slow_query_log=1`, `long_query_time=0.5`)로 개발 DB와 같은 기준이고 로그 내보내기는 error와 slowquery만 켰다. general은 들어온 쿼리를 전부 남겨 부하 시험 때 요금이 바로 늘고 audit는 옵션 그룹에 플러그인을 더 넣어야 하는데 감사 요건이 없다. 그룹은 `/aws/rds/instance/yeogidam-prod-db/error`와 `/slowquery`이고 RDS가 스스로 만들면 태그가 없어 지워지므로 인스턴스보다 먼저 콘솔에서 태그와 함께 만들었다. 스트림 이름은 `yeogidam-prod-db`다. 느린 쿼리 경로는 앱 서버에서 `SELECT SLEEP(1)`을 보내 slowquery 그룹에 같은 문장이 들어오는 것으로 확인했다. Performance Insights는 micro 클래스에서 지원되지 않고 Enhanced Monitoring은 공용 계정에서 IAM 역할(`rds-monitoring-role`)을 만들 수 없어 켜지 못했고, 팀 계정에서는 비용 때문에 켜지 않았다. RDS 기본 지표(`AWS/RDS`)는 1분 간격으로 무료라 대시보드와 알람에 그대로 쓴다.
 - **`awslogs` 드라이버는 기본 blocking 모드다.** CloudWatch API가 오래 멈추면 앱의 stdout 쓰기가 막힐 수 있다. 같은 리전이고 IAM 역할로 붙으므로 우선 그대로 두고 응답이 이유 없이 느려지는 일이 보이면 `--log-opt mode=non-blocking`을 검토한다.
 - **`awslogs` 드라이버가 실패하면 배포가 롤백된다.** 그룹이 없거나 역할에 권한이 없으면 `docker run`이 컨테이너를 만들지 못하고 그때는 이미 기존 컨테이너를 rename한 뒤라 `deploy.sh`의 롤백 경로를 타서 배포 실패로 기록된다. 그룹 이름을 바꿀 때는 콘솔에 새 그룹을 먼저 만든다.
 
