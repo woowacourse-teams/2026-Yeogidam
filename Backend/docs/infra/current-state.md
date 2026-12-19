@@ -2,7 +2,36 @@
 
 지금 실제로 돌아가는 것과 ADR이 정했는데 아직 못 한 것을 적는다. **ADR은 결정 기록이라 함부로 고치지 않지만 현재 상태 문서는 바뀔 때마다 고친다.** 인프라를 건드리는 PR은 현재 상태 문서도 같이 고친다.
 
-마지막 갱신 2026-11-11. Flyway 관련 내용은 로컬 코드 변경을 반영한 것이며, 개발 서버와 운영 DB에 마이그레이션을 적용하지 않았다. Java Agent와 Alloy 항목은 PR #512의 코드와 준비 절차다. 모니터링 서버의 저장소 보존 기간은 30일로 변경하고 실행 설정과 준비 상태를 확인했으며, 앱 서버의 수집 활성화는 별도다.
+마지막 갱신 2026-12-19. 인프라를 우테코 공용 AWS 계정에서 팀 AWS 계정으로 옮겼다. 바뀐 것은 아래 「AWS 계정 이전」 절에 모았다.
+
+2026-11-11 갱신 때 적은 것이다. Flyway 관련 내용은 로컬 코드 변경을 반영한 것이며, 개발 서버와 운영 DB에 마이그레이션을 적용하지 않았다. Java Agent와 Alloy 항목은 PR #512의 코드와 준비 절차다. 모니터링 서버의 저장소 보존 기간은 30일로 변경하고 실행 설정과 준비 상태를 확인했으며, 앱 서버의 수집 활성화는 별도다.
+
+## AWS 계정 이전 (2026-12-19)
+
+우테코 공용 계정을 2026-12-20까지만 쓸 수 있어 서울 리전의 여기담 인프라를 팀 AWS 계정으로 옮겼다. 개발 환경은 2026-12-09에 먼저 옮기고 2026-12-10에 도메인을 돌려 공유 한 건으로 절차를 검증했고 운영은 2026-12-19 00:00(KST)에 옮겼다. 운영이 멈춘 시간은 약 8분이다. 단계별 순서와 결과를 적은 체크리스트는 저장소에 올리지 않았고 이전 담당자가 보관한다.
+
+**그대로인 것.** 리전, 서버 구성(운영 앱, 개발 앱, 개발 DB, 모니터링 서버 각 t4g.micro 한 대와 운영 RDS), 서버와 RDS와 로그 그룹과 알람의 이름, 배포 경로와 스크립트, 도메인, Docker Hub, GitHub variables와 secrets는 그대로다. 운영 앱 서버와 개발 앱 서버는 사설 IP도 전과 같게 만들어 DB 사용자의 허용 호스트를 고치지 않았다.
+
+**바뀐 것.**
+
+| 구분 | 공용 계정 | 팀 계정 |
+| --- | --- | --- |
+| VPC와 서브넷 | 우테코가 준비한 `TECHCOURSE-PROJECT`, `project-public-a`, `project-storage-a/b` | 팀이 만든 `yeogidam-vpc`, `yeogidam-public-a`, `yeogidam-private-a`, `yeogidam-private-c` |
+| 앱 서버 보안 그룹 | `project-public`. 8080이 모든 곳에 열려 있었고 닫을 수 없었다 | `yeogidam-app`. 80, 443, 22만 연다 |
+| DB 보안 그룹 | `project-db` | `yeogidam-rds`, `yeogidam-dev-db`. 3306을 앱 서버에서만 받는다 |
+| RDS 서브넷 그룹 | 우테코가 준비한 것 | `yeogidam-db-subnets` |
+| EC2 역할 | `ec2-project`(여러 팀 공용) | `yeogidam-ec2` |
+| Lambda 실행 역할 | `techcourse-lambda-execution-role` | `yeogidam-lambda` |
+| 썸네일 저장소 | 공용 버킷 `techcourse-project-2026`의 `yeogidam/` 접두어 | 전용 버킷 `yeogidam-thumbnails` |
+| 태그 | 세 태그가 없으면 관리자가 리소스를 지웠다 | `ProjectTeam=yeogidam` 하나를 팀 규칙으로 단다 |
+| 권한 | 일부 생성만 되고 삭제는 관리자에게 부탁했다 | 팀원 IAM 사용자가 관리자 권한을 갖는다 |
+| 비용 | 우테코가 정한 한도 | 팀이 부담한다. 예산 알람 `yeogidam-monthly-cost` |
+
+**데이터.** 운영 DB는 기존 앱을 멈춘 뒤 `mariadb105` 클라이언트의 `mysqldump --single-transaction`으로 떠서 새 RDS에 넣었고, 주요 테이블 6개의 행 수와 Flyway 버전이 같은 것을 확인했다. 개발 DB는 컨테이너를 잠시 멈추고 데이터 볼륨을 통째로 옮겼다. 썸네일은 `aws s3 sync`로 `yeogidam/dev/`와 `yeogidam/prod/`만 복사했다. DB에는 썸네일 키만 저장되어 있어 `MEDIA_THUMBNAIL_PUBLIC_BASE_URL`만 새 버킷 주소로 바꿨다.
+
+**옮기지 않은 것.** 부하 실험용 RDS `yeogidam-loadtest-db`와 S3 `yeogidam/perf-basecamp/`, 모니터링 서버에 쌓인 Loki, Tempo, Prometheus 데이터, 과거 CloudWatch 로그, 모니터링 서버의 nftables 방화벽 서비스는 옮기지 않았다.
+
+이 문서에서 2026-12-09보다 앞선 날짜가 붙은 기록은 공용 계정에서 한 일이다. 지금도 맞는 내용은 그대로 두었고, 계정이 바뀌어 달라진 곳에는 날짜와 함께 덧붙였다. 이전으로 새로 생긴 할 일은 「안 한 것」 14번부터 18번에 있다.
 
 ## 배포 경로
 
@@ -89,7 +118,7 @@ Loki와 Tempo는 `720h`, Prometheus는 `30d`이며 Prometheus의 5GiB 제한을 
 Prometheus는 30일 또는 5GiB 중 먼저 도달하는 기준으로 기록을 삭제한다.
 설정 백업과 동일 버전 검사 후 Prometheus를 재로딩하고 Loki와 Tempo를 순서대로 재시작했으며,
 실행 설정, 준비 상태 HTTP 200과 동일 데이터 볼륨 유지를 확인했다.
-모니터링 디스크는 19.93GiB 중 약 4.35GiB 사용, 약 15.58GiB 여유(사용률 22%)다. 앱 수집 활성화 후
+(아래 사용량과 백업 위치는 공용 계정의 모니터링 서버 기준이다. 2026-12에 옮긴 새 서버는 데이터 없이 시작했고 보존 기간 설정만 그대로 가져왔다.) 모니터링 디스크는 19.93GiB 중 약 4.35GiB 사용, 약 15.58GiB 여유(사용률 22%)다. 앱 수집 활성화 후
 새 데이터 생성량은 추가 확인이 필요하다. 설정 경로, 백업 위치와 검증 기록은
 [운영 관찰 문서](observability.md#로그와-트레이스-보존-기간)에 있다.
 
@@ -153,7 +182,7 @@ ARM64(Graviton)를 쓴다는 결정은 맞고 구현도 따라왔다. CI 러너�
 | 결정 요약 | t4g.small |
 | 결정 첫 줄 | t4g.micro |
 | 결정 둘째 줄 | 유형 t4g.small, 스토리지 gp3 20GB |
-| **실물** | **앱 서버 t4g.micro 두 대(디스크 운영 20GB, 개발 8GB, 스왑 각 2GB), 개발 DB 서버 t4g.micro 한 대(15GB), 운영 DB는 RDS db.t4g.micro(gp3 20GB)** |
+| **실물** | **앱 서버 t4g.micro 두 대(디스크 각 20GB, 스왑 각 2GB), 개발 DB 서버 t4g.micro 한 대(15GB), 모니터링 서버 t4g.micro 한 대(20GB), 운영 DB는 RDS db.t4g.micro(gp3 20GB). 2026-12-19 팀 계정 기준이다** |
 
 「결정」의 첫 줄에 적힌 `ARM 아키텍처의 t4g.micro 인스턴스를 채택한다`가 실물과 맞는다.
 
@@ -161,9 +190,11 @@ ARM64(Graviton)를 쓴다는 결정은 맞고 구현도 따라왔다. CI 러너�
 
 **개발 서버 사양은 정해졌고 구축까지 끝났다(2026-09-29).** 세 후보 중 **DB 인스턴스를 따로 띄우는 안**으로 갔다. 앱 서버를 키우지 않고 `yeogidam-dev`는 앱만 돌리며 `yeogidam-dev-db`가 MySQL을 맡는다. 새 ADR로 남겨야 한다.
 
-**개발 서버 앞단은 2026-09-30에 올렸다.** nginx 1.30이 호스트에 systemd 서비스로 돌고 443에서 Let's Encrypt 인증서(2026-12-29 만료)로 요청을 받아 `127.0.0.1:8080`으로 넘긴다. 80은 인증서 검증 경로만 열고 나머지는 443으로 보내며, 이름 없이 IP로 오는 요청은 거절하고 `/actuator`는 밖에서 404다. certbot은 dnf에 없어 `/opt/certbot` venv에 깔았고 `certbot-renew.timer`가 하루 두 번 확인해 갱신되면 nginx만 reload한다. 설정 원본은 `Infra/nginx/nginx.conf.template`이고 도메인은 `${SERVER_NAME}` 자리표라 저장소에 남지 않는다. 설치 절차는 `Infra/scripts/bootstrap-host.sh` 한 파일이라 서버가 늘면 스크립트 하나만 다시 돌린다. 앱 쪽은 `application.yml`에 `server.forward-headers-strategy: native`를 더해 톰캣이 루프백에서 온 `X-Forwarded-*`만 믿게 했다. 910Mi에서 컨테이너를 더 늘릴 여유가 없고 인증서 갱신이 앱과 분리되기 때문에 nginx를 컨테이너로 두지 않았다. 운영 서버에도 같은 날 같은 스크립트로 올렸고 밖에서 같은 다섯 가지(502, 인증서, http→https, `/actuator` 404, IP 직접 접속 거절)를 확인했다. 2026-10-01에는 요청 제한을 더해(#251) IP당 초당 10회(순간 30회), 로그인과 재발급 경로(`/api/v1/auth/`)는 분당 10회(순간 20회), 동시 연결 20개, 본문 16KB, 헤더와 본문 타임아웃 10초로 두었고 넘치면 429를 돌려준다. 거절된 요청은 앱까지 가지 않아 제공자 호출과 톰캣 스레드와 앱 로그가 생기지 않으며, 429는 access 로그에도 남기지 않아 폭주가 CloudWatch 요금으로 이어지지 않는다. 템플릿을 바꾼 것이라 서버에서 `bootstrap-host.sh`를 다시 돌려야 반영된다.
+**개발 서버 앞단은 2026-09-30에 올렸다.** nginx 1.30이 호스트에 systemd 서비스로 돌고 443에서 Let's Encrypt 인증서(2026-12-29 만료)로 요청을 받아 `127.0.0.1:8080`으로 넘긴다. 80은 인증서 검증 경로만 열고 나머지는 443으로 보내며, 이름 없이 IP로 오는 요청은 거절하고 `/actuator`는 밖에서 404다. certbot은 dnf에 없어 `/opt/certbot` venv에 깔았고 `certbot-renew.timer`가 하루 두 번 확인해 갱신되면 nginx만 reload한다. 설정 원본은 `Infra/nginx/nginx.conf.template`이고 도메인은 `${SERVER_NAME}` 자리표라 저장소에 남지 않는다. 설치 절차는 `Infra/scripts/bootstrap-host.sh` 한 파일이라 서버가 늘면 스크립트 하나만 다시 돌린다. 앱 쪽은 `application.yml`에 `server.forward-headers-strategy: native`를 더해 톰캣이 루프백에서 온 `X-Forwarded-*`만 믿게 했다. 910Mi에서 컨테이너를 더 늘릴 여유가 없고 인증서 갱신이 앱과 분리되기 때문에 nginx를 컨테이너로 두지 않았다. 운영 서버에도 같은 날 같은 스크립트로 올렸고 밖에서 같은 다섯 가지(502, 인증서, http→https, `/actuator` 404, IP 직접 접속 거절)를 확인했다. 2026-10-01에는 요청 제한을 더해(#251) IP당 초당 10회(순간 30회), 로그인과 재발급 경로(`/api/v1/auth/`)는 분당 10회(순간 20회), 동시 연결 20개, 본문 16KB, 헤더와 본문 타임아웃 10초로 두었고 넘치면 429를 돌려준다. 거절된 요청은 앱까지 가지 않아 제공자 호출과 톰캣 스레드와 앱 로그가 생기지 않으며, 429는 access 로그에도 남기지 않아 폭주가 CloudWatch 요금으로 이어지지 않는다. 템플릿을 바꾼 것이라 서버에서 `bootstrap-host.sh`를 다시 돌려야 반영된다. 2026-12 계정 이전 때는 기존 서버의 `/etc/letsencrypt`를 새 서버로 옮긴 뒤 같은 스크립트를 돌렸다. 스크립트는 인증서가 이미 있으면 발급을 건너뛴다. 도메인을 새 서버로 돌린 뒤 두 서버에서 `certbot renew --dry-run`이 통과했다. 위의 만료일은 그 뒤 갱신되어 2026-12-19 기준 개발과 운영 모두 2027-02-27이다.
 
 **운영 DB는 2026-10-02에 RDS로 올렸다(#272).** 식별자 `yeogidam-prod-db`, MySQL 8.4.11, `db.t4g.micro`(2 vCPU, 1GiB), gp3 20GiB다. 저장 공간 자동 확장은 껐다. 켜 두면 차오를 때 AWS가 저장 공간을 늘리고 그만큼 요금이 붙는데 삭제 권한이 없는 계정이라 되돌리지도 못하므로, 대신 남은 공간 알람(`yeogidam-prod-rds-storage`, 2GiB 미만)을 둔다. 앱 서버와 같은 단일 AZ `ap-northeast-2a`에 두어 둘 사이 전송 요금이 없다. 공개 접근은 없고 보안 그룹은 `project-db`다. 서브넷 그룹은 팀이 만들면 `techcourse-project-rds` 정책이 명시적으로 거부하므로 우테코가 준비한 것을 썼다. 파라미터 그룹 `yeogidam-prod-mysql84`에 `slow_query_log=1`, `long_query_time=0.5`를 주어 개발 DB의 `observability.cnf`와 같은 기준으로 두었다. `time_zone`은 기본값 UTC라 `DB_URL`의 `connectionTimeZone=UTC`와 맞는다. 로그 내보내기는 error와 slowquery만 켰다. 백업은 자동 7일에 스냅샷으로 태그 복사, 암호화는 기본 키 `aws/rds`, 삭제 방지 켬, 유지보수 창은 일요일 18:00 UTC(월요일 새벽 3시 KST) 30분이다. Performance Insights는 micro 클래스가 지원하지 않고 Enhanced Monitoring은 IAM 역할(`rds-monitoring-role`)을 만들 수 없어 둘 다 껐다. 마스터 사용자는 스키마 적용용으로만 쓰고 앱은 `yeogidam.*`에 SELECT, INSERT, UPDATE, DELETE만 가진 `yeogidam_app`으로 붙는다. 초기 스키마는 운영 앱 서버에 `dnf install mariadb105`로 클라이언트를 깔고 `be-release`의 `schema.sql`을 넣어 테이블 10개를 만들었다. `caching_sha2_password` 때문에 접속할 때 `--ssl`이 필요하다. env를 바꾸고 컨테이너를 다시 만든 뒤 `/actuator/health`가 DB 포함 `UP`인 것과 `SELECT SLEEP(1)`이 slowquery 로그 그룹에 도착하는 것을 확인했다. 월 비용은 약 20달러(인스턴스 약 18, 저장 약 2.6, 백업은 20GB까지 무료)로 전체 약 60달러가 되어 한도 70달러 안이다. 개발 DB를 EC2 Docker로 둔 이유는 아래 「확인이 필요한 것」 4번에 있다.
+
+**2026-12-19에 팀 계정의 새 RDS로 옮겼다.** 식별자, 클래스, 저장 공간, 단일 AZ, 백업, 유지보수 창, 로그 내보내기, 삭제 방지는 위와 같게 만들었고 엔진은 8.4.13이다. 보안 그룹은 `yeogidam-rds`로 3306을 앱 서버 보안 그룹에서만 받고, 서브넷 그룹은 팀이 만든 `yeogidam-db-subnets`다. 파라미터 그룹 `yeogidam-prod-mysql84`에는 위 두 값과 함께 기존 그룹에 있던 `innodb_print_all_deadlocks=1`을 넣었다. 마스터 비밀번호는 Parameter Store의 SecureString `/yeogidam/prod/rds-master-password`에 있다. 앱 계정 `yeogidam_app`과 Flyway 계정 `yeogidam_migrator`는 같은 권한과 같은 허용 호스트로 다시 만들었다. 팀 계정에서는 리소스를 지울 수 있고 IAM 역할도 만들 수 있으므로, 저장 공간 자동 확장은 기존 설정을 그대로 옮겨 꺼 두었고 Enhanced Monitoring은 비용 때문에 켜지 않았다. 둘 다 이제 권한 때문은 아니다.
 
 **DB 계정 접속 범위(2026-10-26 확인).** 개발 앱 계정 `yeogidam`은 개발 앱 서버의 사설 IP만 허용한다. 운영 앱 계정 `yeogidam_app`도 2026-10-26에 `RENAME USER`로 Host를 `%`에서 운영 앱 서버의 사설 IP로 변경했다. 비밀번호와 `yeogidam.*`의 SELECT, INSERT, UPDATE, DELETE 권한은 유지했다. 운영 앱 서버에서 새 연결을 만들어 제한된 계정으로 인증되는 것과 실제 테이블 조회를 확인했고, `/actuator/health`는 `UP`이었다.
 
@@ -254,29 +285,59 @@ PR #226이 `be-dev`에 머지되어 `Backend CD`가 처음 돌았고 같은 날 
 
 ## AWS 리소스 목록
 
-우테코 공용 계정(서울 리전)에 팀이 만든 리소스를 적는다. 모두 태그 `Service=techcourse`, `Role=techcourse-etc`, `ProjectTeam=yeogidam`이 있어야 하고 2026-10-02에 전부 확인했다. 태그 칸이 없는 종류는 비고에 적었다. 리소스를 만들거나 지우면 아래 표와 팀 노션 Infra 페이지의 같은 표를 함께 고친다. 삭제 권한이 없으므로 이름을 바꾸거나 지우려면 관리자에게 부탁한다. IP와 도메인은 공개 저장소 규칙에 따라 적지 않는다.
+팀 AWS 계정(서울 리전)에 만든 리소스를 적는다. 2026-12-09부터 2026-12-19까지 공용 계정에서 옮기며 새로 만들었다. 모든 리소스에 태그 `ProjectTeam=yeogidam`을 달고 이름을 `yeogidam-`으로 시작한다. 태그 칸이 없는 종류는 비고에 적었다. 리소스를 만들거나 지우면 아래 표와 팀 노션 Infra 페이지의 같은 표를 함께 고친다. IP, 도메인, 계정 번호, 인스턴스 ID는 공개 저장소 규칙에 따라 적지 않는다.
+
+네트워크와 권한
 
 | 종류 | 이름 | 만든 날 | 비고 |
 | --- | --- | --- | --- |
-| EC2 | `yeogidam-prod` | 2026-08 | t4g.micro, 운영 앱, EIP |
-| EC2 | `yeogidam-dev` | 2026-09-29 | t4g.micro, 개발 앱, EIP |
-| EC2 | `yeogidam-dev-db` | 2026-09-29 | t4g.micro, 개발 DB, 공인 IP 없음 |
-| EBS | 위 세 대의 루트 볼륨 | 인스턴스와 같이 | 운영 20GB(2026-10-25에 8GB에서 늘렸다), 개발 8GB, 개발 DB 15GB. 인스턴스와 별개 리소스라 볼륨에도 태그를 달았다(2026-10-02 확인) |
-| EIP | 운영, 개발 각 1개 | 인스턴스와 같이 | 태그 있음(2026-10-02 확인) |
-| 키 페어 | 서버 접속용 | 인스턴스와 같이 | 태그 있음(2026-10-02 확인) |
-| RDS 인스턴스 | `yeogidam-prod-db` | 2026-10-02 | db.t4g.micro, gp3 20GB. 자동 백업과 스냅샷에 태그 복사 |
-| RDS 파라미터 그룹 | `yeogidam-prod-mysql84` | 2026-10-02 | mysql8.4 패밀리 |
-| 로그 그룹 | `/yeogidam/dev/backend`, `/yeogidam/dev/nginx`, `/yeogidam/dev/mysql`, `/yeogidam/prod/backend`, `/yeogidam/prod/nginx` | 2026-10-01 | 보존 1개월 |
-| 로그 그룹 | `/aws/rds/instance/yeogidam-prod-db/error`, `/aws/rds/instance/yeogidam-prod-db/slowquery` | 2026-10-02 | 보존 1개월. RDS보다 먼저 태그와 함께 만들었다 |
-| 로그 그룹 | `/aws/lambda/yeogidam-alerts-to-discord` | Lambda 첫 실행 때 자동 | Lambda가 태그 없이 만든 것이라 2026-10-02에 태그를 달았다 |
-| 지표 필터 | `nginx-5xx`, `app-error` × dev, prod | 2026-10-01 | 태그 칸 없음. 로그 그룹에 속한다 |
-| 알람 | `yeogidam-dev-nginx-5xx`, `yeogidam-dev-app-error`, `yeogidam-dev-disk-app`, `yeogidam-dev-disk-db`, `yeogidam-prod-nginx-5xx`, `yeogidam-prod-app-error`, `yeogidam-prod-disk` | 2026-10-01 | Tag Editor로 태그 |
-| 알람 | `yeogidam-prod-rds-storage` | 2026-10-02 | Tag Editor로 태그(2026-10-02 확인) |
-| 대시보드 | `yeogidam-observability` | 2026-10-01 | 태그 칸 없음. 이름에 팀 이름이 들어가면 된다 |
-| SNS 토픽 | `yeogidam-alerts` | 2026-10-01 | 구독 2건(메일, Lambda)은 토픽에 속한다 |
-| Lambda | `yeogidam-alerts-to-discord` | 2026-10-01 | Python 3.13, 실행 역할 `techcourse-lambda-execution-role` |
+| VPC | `yeogidam-vpc` | 2026-12-09 | 10.0.0.0/16, DNS 호스트 이름 켬 |
+| 인터넷 게이트웨이 | `yeogidam-igw` | 2026-12-09 | NAT 게이트웨이는 쓰지 않는다 |
+| 서브넷 | `yeogidam-public-a` | 2026-12-09 | 2a, 공인 IP 자동 할당. 서버 4대가 모두 여기 있다 |
+| 서브넷 | `yeogidam-private-a`, `yeogidam-private-c` | 2026-12-09 | 2a와 2c. RDS 서브넷 그룹용이다 |
+| 라우팅 테이블 | `yeogidam-public-rt`, `yeogidam-private-rt` | 2026-12-09 | 퍼블릭만 인터넷 게이트웨이로 나간다 |
+| 보안 그룹 | `yeogidam-app` | 2026-12-09 | 운영 앱, 개발 앱 서버. 80, 443, 22를 모든 곳에서 허용(22는 「안 한 것」 14번) |
+| 보안 그룹 | `yeogidam-monitoring` | 2026-12-09 | 80, 4317, 22를 `yeogidam-app`에서만 허용 |
+| 보안 그룹 | `yeogidam-dev-db` | 2026-12-09 | 3306, 22를 `yeogidam-app`에서만 허용 |
+| 보안 그룹 | `yeogidam-rds` | 2026-12-09 | 3306을 `yeogidam-app`에서만 허용 |
+| IAM 역할과 인스턴스 프로필 | `yeogidam-ec2` | 2026-12-09 | `AmazonSSMManagedInstanceCore`, `CloudWatchAgentServerPolicy`, 인라인 `yeogidam-thumbnails-rw`. 서버 4대가 같이 쓴다 |
+| IAM 역할 | `yeogidam-lambda` | 2026-12-09 | `AWSLambdaBasicExecutionRole` |
+| 키 페어 | `yeogidam` | 2026-12-09 | 공용 계정에서 쓰던 운영 키의 공개키를 가져왔다(「안 한 것」 14번) |
+| 예산 | `yeogidam-monthly-cost` | 2026-12-09 | 월 70 USD 임시 기준. 실제 85%, 실제 100%, 예상 100%에 메일 알림 |
 
-우테코가 준비해 둔 것으로는 VPC `TECHCOURSE-PROJECT`, 서브넷 `project-public-a`와 `project-storage-a/b`, 보안 그룹 `project-public`과 `project-db`, RDS 서브넷 그룹, IAM 역할 `ec2-project`와 `techcourse-lambda-execution-role`, S3 버킷 `techcourse-project-2026`을 쓴다. 팀이 만든 것이 아니어서 태그 책임도 없다.
+서버와 저장소
+
+| 종류 | 이름 | 만든 날 | 비고 |
+| --- | --- | --- | --- |
+| EC2 | `yeogidam-prod` | 2026-12-18 | t4g.micro, 운영 앱, EIP |
+| EC2 | `yeogidam-dev` | 2026-12-09 | t4g.micro, 개발 앱, EIP |
+| EC2 | `yeogidam-dev-db` | 2026-12-09 | t4g.micro, 개발 DB. SSH는 개발 앱 서버를 거친다 |
+| EC2 | `yeogidam-monitoring` | 2026-12-09 | t4g.micro, Loki, Tempo, Prometheus, Grafana. SSH는 개발 앱 서버를 거친다 |
+| EBS | 위 네 대의 루트 볼륨 | 인스턴스와 같이 | gp3 암호화. 운영 20GB, 개발 20GB, 개발 DB 15GB, 모니터링 20GB |
+| EIP | 운영, 개발 각 1개 | 인스턴스와 같이 | 도메인이 가리키는 주소다 |
+| RDS 인스턴스 | `yeogidam-prod-db` | 2026-12-18 | MySQL 8.4.13, db.t4g.micro, gp3 20GB. 자동 백업 7일과 스냅샷에 태그 복사 |
+| RDS 서브넷 그룹 | `yeogidam-db-subnets` | 2026-12-18 | `yeogidam-private-a`, `yeogidam-private-c` |
+| RDS 파라미터 그룹 | `yeogidam-prod-mysql84` | 2026-12-18 | mysql8.4 패밀리. `slow_query_log=1`, `long_query_time=0.5`, `innodb_print_all_deadlocks=1` |
+| Parameter Store | `/yeogidam/prod/rds-master-password` | 2026-12-18 | SecureString. RDS 마스터 비밀번호 |
+| S3 버킷 | `yeogidam-thumbnails` | 2026-12-09 | 썸네일. `yeogidam/` 아래만 공개 읽기, 쓰기는 `yeogidam-ec2` 역할만. 객체 소유권 `BucketOwnerEnforced` |
+
+관측
+
+| 종류 | 이름 | 만든 날 | 비고 |
+| --- | --- | --- | --- |
+| 로그 그룹 | `/yeogidam/dev/backend`, `/yeogidam/dev/nginx`, `/yeogidam/dev/mysql`, `/yeogidam/prod/backend`, `/yeogidam/prod/nginx` | 2026-12-09 | 보존 30일 |
+| 로그 그룹 | `/aws/rds/instance/yeogidam-prod-db/error`, `/aws/rds/instance/yeogidam-prod-db/slowquery` | 2026-12-09 | 보존 30일. RDS보다 먼저 만들었다 |
+| 로그 그룹 | `/aws/lambda/yeogidam-alerts-to-discord` | 2026-12-09 | 보존 30일. 다른 로그 그룹과 함께 미리 만들었다 |
+| 지표 필터 | `nginx-5xx`, `app-error` x dev, prod | 2026-12-09 | 태그 칸 없음. 로그 그룹에 속한다 |
+| 알람 | `yeogidam-dev-nginx-5xx`, `yeogidam-dev-app-error`, `yeogidam-dev-disk-app`, `yeogidam-dev-disk-db` | 2026-12-09 | 공용 계정의 정의를 읽어 같은 조건으로 만들었다 |
+| 알람 | `yeogidam-prod-nginx-5xx`, `yeogidam-prod-app-error`, `yeogidam-prod-disk`, `yeogidam-prod-rds-storage` | 2026-12-18 | 위와 같다 |
+| 대시보드 | `yeogidam-observability` | 2026-12-18 | 태그 칸 없음. 공용 계정의 정의에서 인스턴스 ID와 계정 번호만 바꿨다 |
+| SNS 토픽 | `yeogidam-alerts` | 2026-12-09 | 구독 2건(팀 메일, Lambda)은 토픽에 속한다 |
+| Lambda | `yeogidam-alerts-to-discord` | 2026-12-09 | Python 3.13, 실행 역할 `yeogidam-lambda` |
+
+AWS 밖에 있는 것은 그대로다. 이미지는 Docker Hub에 있고 도메인은 Duck DNS 서브도메인이다. self-hosted 러너는 새 서버에 다시 등록했다. 개발은 `yeogidam-backend-development`, 운영은 `yeogidam-backend-production-new`이고 라벨은 전과 같은 `backend-development`, `backend-production`이다.
+
+공용 계정에 남은 리소스(EC2 4대, RDS 2개, 로그 그룹 10개, 알람 8개, 대시보드, SNS 토픽, Lambda, S3 `techcourse-project-2026`의 `yeogidam/` 접두어)는 팀에 삭제 권한이 없다. 사용 기한인 2026-12-20에 맞춰 관리자에게 삭제를 요청한다.
 
 ## 안 한 것
 
@@ -292,11 +353,16 @@ PR #226이 `be-dev`에 머지되어 `Backend CD`가 처음 돌았고 같은 날 
 8. **디스크가 다시 차지 않게 하는 장치가 없다.** 운영은 2026-10-24 18:26(KST)에 사용률이 85% 알람을 넘었다. 10-19 data migration 때 서버에 남긴 SQL 백업 8개가 79.7%를 82.9%로 올렸고, 10-24 러너 자동 업데이트(2.337.0에서 2.338.0)가 남긴 옛 버전이 83.5%를 89.1%로 올렸다. 2026-10-25에 journal을 100MB로 줄여 388MB를 비우고 dnf 캐시(169MB), 러너 옛 버전과 설치 파일(582MB), data migration 백업, `/opt/yeogidam/loadtest`(370MB)를 지워 사용률을 90%에서 68%로 낮췄다. 같은 날 루트 볼륨을 ADR-03의 값인 20GB로 늘리고 `growpart`와 `xfs_growfs`로 파티션과 파일 시스템까지 넓혀 사용률이 28%(20GB 중 5.5GB)로 내려갔다. 그래도 러너는 자동 업데이트 때마다 옛 버전을 남겨 2026-09-29와 10-25에 손으로 지웠는데 자동으로 지우는 장치가 없고, journal에는 상한(`SystemMaxUse`)이 없으며, 배포 작업이 저장소 전체를 받아 `_work`가 481MB를 쓴다(checkout을 `Infra/scripts`로 좁히면 줄어든다). 개발 앱 서버도 같은 날 대시보드 기준 83% 근처라 같은 정리가 필요하다.
 9. **린터와 커버리지가 없다.** Gradle에는 checkstyle도 spotless도 jacoco도 없고, checkstyle은 IDEA 설정에만 있다. CI가 `./gradlew build`라 `check`까지 도므로, 붙이기만 하면 PR 단계에서 걸린다.
 10. **CODEOWNERS와 dependabot이 없다.**
-11. **`project-public`에 8080이 `0.0.0.0/0`으로 열려 있다.** 공용 보안 그룹이라 우리가 닫을 수 없다. 2026-09-30에 `deploy.sh`의 바인드 주소를 `127.0.0.1` 상수로 박고 `backend-cd.yml`에서 `BACKEND_BIND_ADDRESS` 변수를 지웠다. 이전에는 repository variable 하나로 앱이 TLS 없이 인터넷에 노출될 수 있었는데, 이제 앱은 언제나 로컬에만 바인드하고 밖에서 들어오는 길은 nginx 443뿐이다. 8080이 열려 있다는 사실은 그대로라서, 서버에서 다른 프로세스가 8080을 `0.0.0.0`으로 열면 여전히 노출된다.
+11. **(2026-12-19 해소) 앱 서버 보안 그룹에 8080이 열려 있었다.** 공용 계정의 `project-public`은 8080을 `0.0.0.0/0`으로 열어 두었고 공용 보안 그룹이라 닫을 수 없었다. 팀 계정의 `yeogidam-app`은 80, 443, 22만 열므로 8080은 밖에서 닿지 않는다. 아래는 공용 계정 때의 기록이고 `deploy.sh`의 바인드 주소 상수는 그대로 둔다. 2026-09-30에 `deploy.sh`의 바인드 주소를 `127.0.0.1` 상수로 박고 `backend-cd.yml`에서 `BACKEND_BIND_ADDRESS` 변수를 지웠다. 이전에는 repository variable 하나로 앱이 TLS 없이 인터넷에 노출될 수 있었는데, 이제 앱은 언제나 로컬에만 바인드하고 밖에서 들어오는 길은 nginx 443뿐이다. 당시에는 8080이 열려 있다는 사실이 그대로여서, 서버에서 다른 프로세스가 8080을 `0.0.0.0`으로 열면 노출될 수 있었다.
 12. **`backend-cd.yml`이 한 파일에 환경 둘을 담고 있다.** 307줄이고 `github.ref_name == 'be-release'` 삼항이 네 줄에 흩어져 있다(러너 라벨, concurrency group, 표시 이름, Spring 프로필). 환경이 늘면 네 줄을 다 고쳐야 하고 하나만 빠뜨리면 개발 브랜치가 운영 러너로 간다. 개발 브랜치가 운영 러너로 가는 경우를 잡으려고 `deploy.sh`에 프로필 대조를 두었다. 나누는 방안은 아래 「나눌 때 참고」에 있다.
 13. **nginx 설정의 도메인이 어디에도 관리되지 않는다.** `bootstrap-host.sh`는 사람이 서버에서 `SERVER_NAME`을 명령줄에 쳐서 돌리고 값은 렌더된 `/etc/nginx/nginx.conf`와 `/etc/letsencrypt/live/<도메인>/`에만 남는다. 서버가 날아가면 값을 알아야 하고 재실행 때마다 다시 쳐야 한다. 도메인은 DNS로 누구나 조회할 수 있어 비밀이 아니고, 저장소에는 우테코 공개 저장소 규칙 때문에 적지 않을 뿐이므로 팀 노션에는 적어도 된다. 최종 모습은 GitHub Environments(`development`, `production`)에 `BACKEND_DOMAIN`을 두고 deploy 잡이 브랜치에 따라 환경을 골라 템플릿을 렌더해 서버에 반영하고 nginx를 reload하는 것이며, 2번(`environment:` 도입)과 같은 작업이다. 다만 스크립트는 사람이 sudo로 돌리는 것이라 GitHub 변수를 읽을 수 없고, CD가 nginx 설정을 쓰고 reload하려면 러너에 sudo가 필요하다. 비비디는 러너에 `NOPASSWD: ALL`을 줬는데 그러면 `be-release`에 머지할 수 있는 사람이 서버 root를 갖는 것이라 그렇게 하지 않는다. 두 단계로 간다.
     - **지금.** 첫 설치는 사람이 값을 쳐서 돌리고 스크립트가 `/opt/yeogidam/host.env`(root 600)에 저장해 재실행 때는 안 쳐도 되게 한다. 러너 권한 없이 할 수 있는데 아직 안 했다.
     - **다음 PR.** `environment:`를 도입하고 `BACKEND_DOMAIN` 변수를 두어 CD가 템플릿을 렌더해 서버에 반영하게 한다. sudoers에는 `nginx -t`, `systemctl reload nginx`, 설정 파일 복사 세 명령만 허용한다. 여기까지 가면 사람이 도메인을 치는 일은 서버를 처음 만들 때 인증서 발급 한 번뿐이고 이후로는 GitHub 변수가 유일한 원본이 된다.
+14. **앱 서버의 SSH(22번)가 모든 곳에 열려 있고 키가 예전 것이다.** 계정 이전 작업을 SSH로 하려고 `yeogidam-app`에 22번을 모든 곳에서 허용했다. 비밀번호 로그인은 꺼져 있어(2026-12-19 두 앱 서버의 `sshd` 설정 확인) 키 파일이 있어야 들어오지만, 키 페어 `yeogidam`은 공용 계정에서 쓰던 운영 키의 공개키를 그대로 가져온 것이라 그 파일을 가진 사람은 새 서버에도 들어올 수 있다. 서버 역할에 Session Manager 권한이 있으므로 22번을 닫고 Session Manager만 쓰거나, 새 키로 바꾸고 접속 위치를 좁힌다. 개발 DB 서버와 모니터링 서버는 SSH로는 앱 서버를 거쳐야만 닿는다.
+15. **모니터링 서버의 nftables 방화벽을 옮기지 않았다.** 공용 계정의 모니터링 서버에는 `/etc/yeogidam-monitoring/firewall.nft`를 읽는 방화벽 서비스가 있었는데 받아 둔 설정 묶음에 없어 새 서버에는 없다. 지금은 보안 그룹 `yeogidam-monitoring`과 nginx 허용 목록이 막고, 저장소 포트는 `127.0.0.1`에만 열려 있다. 서버 안에서 한 겹 더 막을지 정한다.
+16. **콘솔과 CloudShell로 만든 리소스가 코드로 남아 있지 않다.** 계정 이전 때 IaC(Infrastructure as Code, 코드로 인프라 관리) 도구를 쓰지 않기로 했다. 만든 리소스와 설정값은 위 「AWS 리소스 목록」과 이전 담당자가 보관하는 체크리스트에만 있으므로, 같은 환경을 다시 만들려면 문서를 보고 손으로 만들어야 한다.
+17. **팀 계정 예산이 임시 값이다.** `yeogidam-monthly-cost`는 공용 계정 때의 한도였던 월 70 USD를 그대로 쓴다. 한 달 치 실제 비용을 본 뒤 값을 정한다.
+18. **개발과 운영이 EC2 역할 하나를 같이 쓴다.** 서버 4대가 모두 `yeogidam-ec2`를 쓰므로 개발 앱 서버와 그 러너도 운영 썸네일 경로(`yeogidam/prod/`)에 쓸 수 있고 Parameter Store의 운영 RDS 마스터 비밀번호를 읽을 수 있다. 공용 계정 때도 역할 하나를 같이 썼지만 이제는 팀이 나눌 수 있다. 운영용 역할을 따로 만들어 운영 경로와 운영 비밀값을 그 역할에만 허용한다.
 
 ## `backend-cd.yml`을 나눌 때 참고
 
@@ -323,7 +389,7 @@ backend-common-cd.yml  on: workflow_call, 실제 일을 전부 여기서 한다
 ADR을 고치거나 새로 쓰려면 이유를 알아야 하는데 어디에도 기록이 없어 정콩에게 물어서 채운다.
 
 1. **왜 t4g.small이 아니라 t4g.micro로 만들었나.** 비용 때문이면 새 ADR로 남길 결정이고, 문서를 t4g.small로 적어 놓고 콘솔에서 micro를 고른 것이면 문서 오기다.
-2. **디스크를 왜 8GB로 했나.** ADR-03은 gp3 20GB로 적었다. 생성 화면 기본값을 그대로 둔 것인지 확인한다. 운영은 2026-10-25에 20GB로 늘려 ADR-03과 맞췄고(「안 한 것」 8번), 개발 앱 서버는 8GB 그대로다.
+2. **디스크를 왜 8GB로 했나.** ADR-03은 gp3 20GB로 적었다. 생성 화면 기본값을 그대로 둔 것인지 확인한다. 운영은 2026-10-25에 20GB로 늘려 ADR-03과 맞췄고(「안 한 것」 8번), 개발 앱 서버는 2026-12-09에 확인했을 때 이미 20GB였고 팀 계정의 새 서버도 20GB로 만들었다.
 3. **개발 서버를 언제 왜 만들었나.** ADR-03은 운영 인스턴스 한 대만 다루고, 개발 서버를 다룬 결정 기록은 어디에도 없다.
 4. **개발은 Docker MySQL, 운영은 RDS로 가른 이유가 무엇인가.** 2026-09-28에 정콩은 운영만 관리형으로 두어 백업과 시점 복원 부담을 덜고 개발은 비용 때문에 EC2에 얹기로 정했다. 둘 다 만들었으니(2026-09-29, 2026-10-02) 새 ADR에 이유를 적는다.
 5. **운영의 `/home`이 개발보다 1.25GB 큰 이유를 개발 서버와 비교해 끝내야 한다.** 2026-09-29에 러너 옛 버전 디렉터리 448MB를 찾아 지웠고 `ec2-user`의 `~/.warp`가 196MB를 쓰는 것도 확인했다. 2026-10-25에는 운영 러너 디렉터리에서 설치 때 받은 `actions-runner-linux-arm64-2.336.0.tar.gz` 133MB(지웠다)와 배포 작업이 받아 둔 저장소 `_work` 481MB를 더 찾았고, `/home/ec2-user`가 data migration 백업 폴더와 같은 327MB라 `~/.warp`는 이미 지워진 것으로 보인다. 넷을 더하면 1.26GB로 차이와 거의 같지만, 개발 서버에도 같은 설치 파일이나 `_work`가 있으면 차이를 설명하지 못한다. 개발 서버에서 `sudo du -h --max-depth=1 /home/github-runner/actions-runner`로 같은 자리를 재어 비교하면 끝난다.

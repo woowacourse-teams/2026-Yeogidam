@@ -5,12 +5,12 @@
 
 콘솔 등록 절차
 1. Lambda > 함수 생성 > 새로 작성. 함수 이름 yeogidam-alerts-to-discord, 런타임 Python 3.13,
-   실행 역할은 "기존 역할 사용"으로 techcourse-lambda-execution-role.
+   실행 역할은 "기존 역할 사용"으로 yeogidam-lambda.
 2. 코드 탭의 lambda_function.py 내용을 이 파일로 바꾸고 Deploy.
    핸들러는 기본값 lambda_function.lambda_handler 그대로 두면 된다(아래에 같은 이름을 열어 두었다).
 3. 구성 > 환경 변수에 DISCORD_WEBHOOK_URL = Discord 채널 설정 > 연동 > 웹훅에서 만든 URL.
 4. 구성 > 트리거 추가 > SNS, 토픽 yeogidam-alerts.
-5. 태그 Service=techcourse, Role=techcourse-etc, ProjectTeam=yeogidam 세 개. 없으면 관리자가 지운다.
+5. 태그 ProjectTeam=yeogidam.
 6. 확인은 SNS 콘솔에서 yeogidam-alerts 토픽에 아무 문장이나 게시한다. 본문이 그대로 Discord에
    오면 연결이 된 것이고, 알람이 실제로 울리면 색 있는 embed로 온다.
 
