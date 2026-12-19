@@ -6,9 +6,10 @@ readonly CONTAINER_PORT="8080"
 readonly OBSERVABILITY_NETWORK="yeogidam-observability"
 
 # 앱은 서버 안에서만 듣는다. 밖에서 오는 요청은 nginx가 443에서 받아 여기로 넘긴다.
-# project-public이 8080을 0.0.0.0/0으로 열어 두고 있어서(공용 보안 그룹이라 못 닫는다)
-# 0.0.0.0을 허용하면 앱이 TLS 없이 인터넷에 그대로 노출된다. 변수로 두면 repository
-# variable 하나로 그 상태가 되므로 상수로 박는다.
+# 0.0.0.0을 허용하면 보안 그룹이 8080을 여는 순간 앱이 TLS 없이 인터넷에 그대로 노출된다.
+# 공용 계정을 쓰던 때에는 보안 그룹이 8080을 0.0.0.0/0으로 열어 두고 있었고 닫을 수 없었다.
+# 지금 보안 그룹(yeogidam-app)은 8080을 열지 않지만 보안 그룹 설정 하나에만 기대지 않으려고,
+# 그리고 변수로 두면 repository variable 하나로 그 상태가 되므로 상수로 박는다.
 readonly BIND_ADDRESS="127.0.0.1"
 readonly DEPLOY_LOCK_DIR="/tmp/yeogidam-deploy-${UID}"
 readonly DEPLOY_LOCK_FILE="${DEPLOY_LOCK_DIR}/backend.lock"
@@ -18,7 +19,7 @@ readonly DEPLOY_LOCK_FILE="${DEPLOY_LOCK_DIR}/backend.lock"
 # liveness가 통과한 뒤에만 nginx를 그쪽으로 돌리고, 이전 컨테이너는 하던 분석 작업이 끝난 뒤 내린다.
 # 새 컨테이너가 뜨지 않으면 nginx를 건드리지 않으므로 요청은 이전 컨테이너가 계속 받는다.
 # 포트와 경로는 bootstrap-host.sh, switch-backend-upstream.sh, restart-backend.sh와 같은 값이어야 해서
-# 변수로 받지 않고 상수로 박는다. 8081도 127.0.0.1에만 열리므로 공용 보안 그룹과 무관하다.
+# 변수로 받지 않고 상수로 박는다. 8081도 127.0.0.1에만 열리므로 밖에서 닿지 않는다.
 readonly BLUE_PORT="8080"
 readonly GREEN_PORT="8081"
 readonly UPSTREAM_FILE="/etc/nginx/yeogidam/backend-upstream.conf"
@@ -39,8 +40,8 @@ readonly ROLE_CURRENT="current"
 readonly ROLE_PREVIOUS="previous"
 readonly ROLE_CANDIDATE="candidate"
 
-# 컨테이너 로그는 awslogs 드라이버가 CloudWatch로 보낸다. 우테코 공용 계정은 리전이
-# ap-northeast-2 하나뿐이라 상수로 박는다. 로그 그룹 이름은 이 접두사 뒤에 환경과 backend를
+# 컨테이너 로그는 awslogs 드라이버가 CloudWatch로 보낸다. 인프라가 모두 ap-northeast-2
+# 한 리전에 있어 상수로 박는다. 로그 그룹 이름은 이 접두사 뒤에 환경과 backend를
 # 붙여 만들고(LOG_GROUP), 스트림은 컨테이너마다 나눠(backend-blue, backend-green) 전환하는 동안 겹쳐
 # 도는 두 컨테이너의 로그가 섞이지 않게 한다.
 readonly AWS_REGION="ap-northeast-2"
@@ -270,9 +271,9 @@ wait_for_drain() {
 # 로그는 awslogs 드라이버가 CloudWatch 로그 그룹으로 바로 보낸다. 도커는 이중 로깅이
 # 기본이라 서버에도 사본을 남겨 docker logs가 계속 되고, BACKEND_LOG_MAX_SIZE와
 # BACKEND_LOG_MAX_FILE은 그 로컬 사본의 상한이지 CloudWatch 보존과는 무관하다.
-# awslogs-create-group은 넣지 않는다. 우테코 계정은 태그 없는 리소스를 관리자가 지우므로
-# 로그 그룹은 콘솔에서 태그를 달아 미리 만들어 두고, 그룹이 없으면 docker run이 실패해
-# 전환 전에 멈춘다.
+# awslogs-create-group은 넣지 않는다. 드라이버가 만든 그룹은 태그도 보존 기간도 없어
+# 로그가 만료되지 않으므로, 로그 그룹은 태그와 보존 기간을 정해 미리 만들어 두고,
+# 그룹이 없으면 docker run이 실패해 전환 전에 멈춘다.
 start_container() {
   local image="$1"
   local container_name="$2"
