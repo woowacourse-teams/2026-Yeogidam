@@ -130,7 +130,7 @@
 | `logout` | `App.tsx` | `server_confirmed`, 실패 시 `failure_type` |
 | `account_deletion` | `App.tsx` | `server_side_failure`, 실패 시 `failure_type` |
 | `profile_edit` | 프로필 수정 | 현재 앱 흐름에서 열리지 않음 |
-| `link_save_request` | 보관함 링크 입력 | `source`, `status`, `reused`, 실패 시 `failure_type` |
+| `link_save_request` | 보관함 링크 입력 | `source`, `status`, `reused`, 실패 시 `failure_type`, 앱이 막은 링크(`REEL400_001`)면 `link_shape`, 그중 `other_instagram`이면 `link_path_pattern` |
 | `saved_places_delete` | 보관함 | `count`, 실패 시 `failure_type` |
 | `saved_place_delete` | 장소 상세, 지도 시트 | `source`(`place_detail`/`map`) |
 | `folder_create`, `folder_rename`, `folder_delete` | 지도 | `screen_name` |

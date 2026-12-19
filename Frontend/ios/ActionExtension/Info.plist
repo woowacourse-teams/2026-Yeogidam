@@ -45,5 +45,7 @@
 	<string>$(POSTHOG_PROJECT_TOKEN)</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 </dict>
 </plist>

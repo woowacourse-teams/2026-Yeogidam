@@ -62,6 +62,8 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 
+jest.mock('../src/assets/illustrations/yeogidam-logo-lockup.svg', () => 'YeogidamLogoLockup');
+
 jest.mock('../src/app/configureDataSources', () => ({
   configureDataSources: jest.fn(),
 }));
@@ -396,6 +398,46 @@ test('비회원이 다른 게시물을 공유하면 로그인 화면으로 이�
     renderer.root.findByType(LoginScreen).props.onBrowseAsGuest();
   });
   expect(renderer.root.findByType(SavedPlacesScreen).props.places).toEqual([]);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('지원하지 않는 링크로 공유 화면에서 로그인을 눌렀어도 앱에 세션이 있으면 로그인 화면으로 보내지 않는다', async () => {
+  restoreSpringSession();
+  (getShareResults as jest.Mock).mockResolvedValueOnce([{
+    requestId: 'invalid-link-login-request',
+    url: '',
+    status: 'PENDING',
+    transferStatus: 'GUEST_LOGIN_PROMPT',
+    authReason: 'refresh_token_invalid',
+    retryable: false,
+    updatedAt: Date.now(),
+  }]);
+
+  const renderer = await renderAfterSplash();
+
+  expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(0);
+  expect(renderer.root.findByType(SavedPlacesScreen).props.isGuest).toBe(false);
+  expect(clearShareResult).toHaveBeenCalledWith('invalid-link-login-request');
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('비회원이 지원하지 않는 링크로 공유 화면에서 로그인을 누르면 로그인 화면으로 이동한다', async () => {
+  (getShareResults as jest.Mock).mockResolvedValueOnce([{
+    requestId: 'guest-invalid-link-request',
+    url: '',
+    status: 'PENDING',
+    transferStatus: 'GUEST_LOGIN_PROMPT',
+    authReason: 'never_logged_in',
+    retryable: false,
+    updatedAt: Date.now(),
+  }]);
+
+  const renderer = await renderAfterSplash();
+  await completeOnboarding(renderer);
+
+  expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);
+  expect(clearShareResult).toHaveBeenCalledWith('guest-invalid-link-request');
+  expect(resumeWaitingShares).not.toHaveBeenCalled();
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
