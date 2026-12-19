@@ -44,19 +44,6 @@ export const EVENT_NOTICES: readonly EventNotice[] = [
     screens: ['auth', 'main'],
     dismissal: 'session',
   },
-  {
-    // #787이 스토어에 나가기 전에 이 공지를 지운다.
-    id: 'instagram-share-link-2026-12',
-    title: '인스타그램 공유 안내',
-    body: [
-      { kind: 'text', text: '인스타그램 링크 형식이 바뀌어\n일부 계정에서 릴스 공유가 안 되고 있어요.' },
-      { kind: 'text', text: '업데이트로 고치는 중이니\n조금만 기다려 주세요.' },
-    ],
-    startsAt: new Date('2026-12-18T00:00:00+09:00'),
-    endsAt: null,
-    screens: ['main'],
-    dismissal: 'once',
-  },
 ];
 
 type EventNoticeModalProps = {

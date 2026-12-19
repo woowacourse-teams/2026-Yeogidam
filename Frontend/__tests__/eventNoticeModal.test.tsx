@@ -213,21 +213,21 @@ describe('실제 공지 목록', () => {
     expect(visibleTitle(renderer)).toBeNull();
   });
 
-  test('점검 시간에 메인 화면에서는 점검 안내 다음에 인스타그램 공유 안내를 보여준다', async () => {
+  test('점검 시간에 메인 화면에서도 점검 안내를 보여준다', async () => {
     const renderer = await render({notices: EVENT_NOTICES, screen: 'main'});
     expect(visibleTitle(renderer)).toBe('서비스 점검 안내');
 
     await pressConfirm(renderer);
-    expect(visibleTitle(renderer)).toBe('인스타그램 공유 안내');
+    expect(visibleTitle(renderer)).toBeNull();
   });
 
-  test('점검이 끝나면 메인 화면에서 인스타그램 공유 안내만 보여준다', async () => {
+  test('점검이 끝나면 어느 화면에도 공지를 보여주지 않는다', async () => {
     const main = await render({
       notices: EVENT_NOTICES,
       now: AFTER_MAINTENANCE,
       screen: 'main',
     });
-    expect(visibleTitle(main)).toBe('인스타그램 공유 안내');
+    expect(visibleTitle(main)).toBeNull();
 
     const auth = await render({
       notices: EVENT_NOTICES,
