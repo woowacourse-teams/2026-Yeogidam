@@ -1,4 +1,4 @@
-import React, {type RefObject} from 'react';
+import React, {type RefObject, useEffect, useState} from 'react';
 import {
   Animated,
   Platform,
@@ -27,9 +27,9 @@ function formatSharedDate(createdAt: string) {
 }
 
 type ReelCaptionOverlayProps = {
-  /** 펼쳐진 상태인지. 접히는 애니메이션 동안에는 false로 그려집니다. */
+  /** 펼쳐진 상태인지. 접히는 애니메이션 동안에는 false로 그려지고, 끝나면 그리지 않습니다. */
   isOpen: boolean;
-  /** 펼침 진행도(0 접힘 ~ 1 펼침). 막의 투명도로 씁니다. */
+  /** 펼침 진행도(0 접힘 ~ 1 펼침). 막의 투명도로 쓰고, 0에 닿으면 접기가 끝난 것으로 봅니다. 애니메이션은 Screen이 돌립니다. */
   progress: Animated.Value;
   author: string | null;
   authorAccessibilityLabel: string | null;
@@ -61,6 +61,26 @@ export function ReelCaptionOverlay({
   onClose,
 }: ReelCaptionOverlayProps) {
   const sharedDate = formatSharedDate(createdAt);
+  // 접히는 동안에도 페이드가 보이도록 애니메이션이 끝날 때까지 펼친 캡션을 그려 둡니다.
+  const [isRendered, setIsRendered] = useState(isOpen);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsRendered(true);
+      return;
+    }
+    // 접는 애니메이션이 0에 닿으면 그리지 않습니다. 끝나기 전에 다시 펼치면 isOpen이 true가 되어 리스너가 빠집니다.
+    const id = progress.addListener(({value}) => {
+      if (value === 0) {
+        setIsRendered(false);
+      }
+    });
+    return () => progress.removeListener(id);
+  }, [isOpen, progress]);
+
+  if (!isOpen && !isRendered) {
+    return null;
+  }
 
   return (
     <Animated.View
