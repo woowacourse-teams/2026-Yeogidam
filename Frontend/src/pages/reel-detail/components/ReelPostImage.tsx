@@ -15,7 +15,7 @@ const TALL_POST_MIN_RATIO = 1.6;
 // 짧은 사진 위아래로 남는 공간 중 위쪽이 차지하는 비율. 가운데(0.5)보다 살짝 아래에 둡니다.
 const POST_IMAGE_TOP_RATIO = 0.6;
 
-type ReelMediaSectionProps = {
+type ReelPostImageProps = {
   reel: HistoryReel;
   /** 접힌 시트의 윗선 y 위치. 게시물 이미지는 이 위쪽 공간에 놓습니다. */
   collapsedTop: number;
@@ -27,12 +27,12 @@ type ReelMediaSectionProps = {
  * 시트 뒤에 깔리는 게시물 이미지 영역입니다. 흐린 배경, 게시물 이미지, 캡션 아래 그늘을 그리고,
  * 불러온 이미지의 비율에 맞춰 위치를 정합니다.
  */
-export function ReelMediaSection({
+export function ReelPostImage({
   reel,
   collapsedTop,
   windowWidth,
   windowHeight,
-}: ReelMediaSectionProps) {
+}: ReelPostImageProps) {
   const [postImageRatio, setPostImageRatio] = useState<number | null>(null);
   const thumbnail = reel.local_thumbnail_source
     ? reel.local_thumbnail_source

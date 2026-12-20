@@ -26,9 +26,9 @@ import type {HistoryReel} from '../../entities/content/types';
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
 import {ReelCaptionOverlay} from './components/ReelCaptionOverlay';
-import {ReelCollapsedCaptionSection} from './components/ReelCollapsedCaptionSection';
-import {ReelMediaSection} from './components/ReelMediaSection';
+import {ReelCollapsedCaption} from './components/ReelCollapsedCaption';
 import {ReelPlacesSection} from './components/ReelPlacesSection';
+import {ReelPostImage} from './components/ReelPostImage';
 import {ReelTopBar} from './components/ReelTopBar';
 import {
   CAPTION_DISMISS_DISTANCE,
@@ -282,14 +282,14 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   return (
     <CopyToastProvider bottomOffset={insets.bottom + 16} notice={notice}>
       <View style={styles.container} {...panResponder.panHandlers}>
-        <ReelMediaSection
+        <ReelPostImage
           collapsedTop={collapsedTop}
           reel={reel}
           windowHeight={windowHeight}
           windowWidth={windowWidth}
         />
 
-        <ReelCollapsedCaptionSection
+        <ReelCollapsedCaption
           author={author}
           authorAccessibilityLabel={authorAccessibilityLabel}
           bottom={overlayBottom}

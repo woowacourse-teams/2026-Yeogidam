@@ -24,7 +24,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 동작은 바꾸지 않는다. 데이터 로직 위치(기준 2)와 `ReelPlacesSection` 300줄 넘는 문제는 다루지 않는다.
 
 ## 계획
-- [ ] 1. `ReelMediaSection` → `ReelPostImage`, `ReelCollapsedCaptionSection` → `ReelCollapsedCaption`으로 이름 바꾸기(로직 변경 없음)
+- [x] 1. `ReelMediaSection` → `ReelPostImage`, `ReelCollapsedCaptionSection` → `ReelCollapsedCaption`으로 이름 바꾸기(로직 변경 없음)
 - [ ] 2. `isCaptionRendered`를 `ReelCaptionOverlay` 안으로 내리기(`captionProgress`는 접힌 캡션 투명도와 같이 쓰니 Screen에 둠)
 - [ ] 3. `ReelPlacesSection`, `ReelReportSection`이 Section으로 맞는지 확인하기
 - [ ] 4. `ReelPlacesSection`이 `ReelReportSection`으로 넘기는 props를 이름으로 세기
@@ -49,3 +49,4 @@ Screen의 useState | useState[(<] | src/pages/reel-detail/ReelDetailScreen.tsx
 ## 결정 기록
 <!-- YYYY-MM-DD · 결정 · 이유. 중요한 선택을 할 때마다 한 줄씩 -->
 - 2026-12-20 · 새 이름은 `ReelPostImage`, `ReelCollapsedCaption` · 사용자 결정. 뒤의 Section만 뺀 `ReelMedia`보다 이미지 영역을 그리는 일이 이름에 드러남
+- 2026-12-20 · `ReelMediaSection` → `ReelPostImage`, `ReelCollapsedCaptionSection` → `ReelCollapsedCaption`으로 이름만 바꿈 · 둘이 가진 상태는 불러온 이미지 비율(`postImageRatio`)과 줄바꿈을 재서 만든 말줄임 글(`captionPreview`) 하나씩이고, 둘 다 보여지는 것에 대한 상태임. API 호출과 effect가 없어 새 기준에서 표시 컴포넌트. 로직은 바꾸지 않고 파일 이름, 컴포넌트 이름, props 타입 이름과 Screen import만 바꿈
