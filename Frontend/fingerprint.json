@@ -1,7 +1,7 @@
 {
   "ios": {
     "engine": "hot-updater/interface@1",
-    "hash": "bf02fe710a9d6218d4f82a3ecef0a80ccab8186358b47f81c3f356cd485f2fab",
+    "hash": "2857ab11fd3e0f5df4526f83c90b48265b9435371c4eab01f6a061804ec8d609",
     "sources": [
       {
         "type": "contents",
@@ -321,7 +321,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "723aeaa924cba25bac73513a3cb296821d7b9223d9075fe8fd0d0e1ad3ce6cbd"
+        "hash": "ea3147670696196e2fb2708a8c47e904754dfad2bad021f83857615307e97dd7"
       },
       {
         "type": "file",
@@ -369,7 +369,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "b6883bb0c4e84f41c72c10d7d8e40c77a09a5a18830551ce9fb25d49b5d270f4"
+        "hash": "ca304698a7c8472ba472526d0d05afa200b9bba6c1df3a822a076d8fbc72938c"
       },
       {
         "type": "file",
@@ -546,6 +546,38 @@
           "extra-source"
         ],
         "hash": "a213d24fdb471b4a938feeda2c1fc7227f3b7459425aaedb3d15af4b1a6992e7"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/Contents.json",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "95c9f130be5a849e15c52c9c0c4c5e72a0940bea4d333b05b7b891e3a676c2cf"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/splash-logo@1x.png",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "2c4de7cb3107a8c1bf184df9fb5732314c5676ccd9b3c7e8b24312be65e1fe0b"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/splash-logo@2x.png",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "ff2e11dd44b4c04703b0d26be176142aeb10b714f229d5d5e89d77f2f04480aa"
+      },
+      {
+        "type": "file",
+        "filePath": "ios/Frontend/Images.xcassets/SplashLogo.imageset/splash-logo@3x.png",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "21ccd142edd2184719c6f6d5023631980a4847a3fce710c17de09ccc0c000c46"
       },
       {
         "type": "file",
@@ -729,7 +761,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "10dd16214278a1ebc68a85865a37567faff6e4bb89387aaa19b614d9d0932eb9"
+        "hash": "f9fb914deac02f523cae88cf17c82a623b43f61cc63fca7dc4ae0bba938daed1"
       },
       {
         "type": "file",
@@ -737,7 +769,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "f757dcc1f005e66120faa080fd4cbf6b06b7d5187354378ad462fbb7ef908aad"
+        "hash": "143126877dab24712ae7f998acb0289ab2477ec45557e14733ea6d740251aebe"
       },
       {
         "type": "file",
@@ -825,7 +857,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "94bf7153a2d90de53421a1f32c712acca26b84587058c9035f7c693d338480c9"
+        "hash": "94d26fc28c1e7d253fe8d864bb83303a18e73e38f1721585967f3775b8c91b50"
       },
       {
         "type": "file",
@@ -889,7 +921,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "d7aa22ed3a9cb9ff9a7443a2f1bd9cf6e6d88ca37534c52ae82e0c039fa49005"
+        "hash": "4f60dd604b2143e41831b5c4b85d7bfc2caf91d8d95fb9734090f76dbc1a55cd"
       },
       {
         "type": "file",
@@ -897,7 +929,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "9338fd69bfcdefc8d42a2fc3b693962253093b5d7741f81c63943af8a2a4bc2c"
+        "hash": "500fd906b982c862001b6e53e965653ec4c7344a7299be62367fee4c6dd69be9"
       },
       {
         "type": "file",
@@ -905,7 +937,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "c59740c6293218e6068342342cbe57fd9f50affb99e19264f57425e0640905eb"
+        "hash": "e24d1063549d2daea75d0ce591de617bf1fd791bc457433df16ee141f8e1be6f"
       },
       {
         "type": "file",
@@ -919,7 +951,7 @@
   },
   "android": {
     "engine": "hot-updater/interface@1",
-    "hash": "a95a790b436d0358444563d82989bb16a5687851ef52e66054b9e05f60dbbccc",
+    "hash": "b7d576dee0c682c65c8816554a162ff12077615e69444ed866928291bed43127",
     "sources": [
       {
         "type": "contents",
@@ -1121,7 +1153,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "cc1bd718ffe9f5d85a46660cb74552be43e5eb94ce5ed1df1c8159fe930997b6"
+        "hash": "972512c0cdb2c1b5704b8bc9cfa506ab39fa3b513de8f9410976aa71cac81af1"
       },
       {
         "type": "file",
@@ -1169,7 +1201,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "202d828406912f2933559201ef5c83b464acf3f8446a9b5c3dae49f4c487594d"
+        "hash": "118c82178527ce5eda3273624d141d46b7e580214cabec602721ee27c24204c0"
       },
       {
         "type": "file",
@@ -1177,7 +1209,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "f5c60bdc04f281dd63f5f8c3b60bb2ac61f3232d9f4540b1de2f4222fba5a70a"
+        "hash": "8a45e9aef15f2074bb4ecd9d34cd265f6f041583608615b707d50017c27fd90e"
       },
       {
         "type": "file",
@@ -1373,6 +1405,14 @@
       },
       {
         "type": "file",
+        "filePath": "android/app/src/main/res/drawable/splash_icon_empty.xml",
+        "reasons": [
+          "extra-source"
+        ],
+        "hash": "c6273cb882f49ed325dac74190604d3e67a8e9b0869f049a64a1ea6e7a5578fe"
+      },
+      {
+        "type": "file",
         "filePath": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
         "reasons": [
           "extra-source"
@@ -1457,7 +1497,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "fcee19aadc034ac22093ed5375ddbc4b194e0796294f5587c94d7dd69a673188"
+        "hash": "df09f936ae8486b6568876f8c8252ddd53b4297280d571fa98d442897222a0db"
       },
       {
         "type": "file",
@@ -1473,7 +1513,7 @@
         "reasons": [
           "extra-source"
         ],
-        "hash": "0eb78c51658ef0c6b252e1bee7dee8190dcbd91e518b1d95bffcf218c6e73992"
+        "hash": "bf468a9e12e1208134dec3cac014bd97f9d58d75d310d0fa87b7002f8ed79fec"
       },
       {
         "type": "file",

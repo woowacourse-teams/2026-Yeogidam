@@ -84,6 +84,47 @@ describe('native share event forwarding', () => {
     expect(payload.properties).not.toHaveProperty('instagram_url');
   });
 
+  it('forwards the blocked link shape with the local save result', () => {
+    const payload = buildShareExtractionCapture({
+      name: 'share_local_save_resolved',
+      share_id: 'share-456',
+      occurred_at: Date.UTC(2026, 11, 15),
+      properties: {
+        platform: 'ios',
+        release: '2.5.3',
+        outcome: 'invalid_link',
+        link_shape: 'stories',
+        instagram_url: 'https://www.instagram.com/stories/someone/1/',
+      },
+    });
+
+    expect(payload.properties).toMatchObject({
+      outcome: 'invalid_link',
+      link_shape: 'stories',
+    });
+    expect(payload.properties).not.toHaveProperty('instagram_url');
+  });
+
+  it('forwards the masked path pattern of an unknown instagram link', () => {
+    const payload = buildShareExtractionCapture({
+      name: 'share_local_save_resolved',
+      share_id: 'share-457',
+      occurred_at: Date.UTC(2026, 11, 19),
+      properties: {
+        platform: 'android',
+        release: '2.5.3',
+        outcome: 'invalid_link',
+        link_shape: 'other_instagram',
+        link_path_pattern: '/{x}/reel/{x}/',
+      },
+    });
+
+    expect(payload.properties).toMatchObject({
+      link_shape: 'other_instagram',
+      link_path_pattern: '/{x}/reel/{x}/',
+    });
+  });
+
   it('forwards share card button clicks and dismissals with only their allowed properties', () => {
     expect(isShareExtractionEventName('reel_share_action_clicked')).toBe(true);
     expect(isShareExtractionEventName('reel_share_card_dismissed')).toBe(true);
