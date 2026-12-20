@@ -526,6 +526,27 @@ jobs:
           echo "SENTRY_URL=https://sentry.io/" >> "$GITHUB_ENV"
           printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+      # 자동 서명은 키체인에 개발 인증서가 없으면 실행마다 새로 만들어 계정 인증서 한도를 채운다.
+      # 시크릿에 넣어 둔 개발 인증서 하나를 임시 키체인에 넣어 매번 같은 인증서를 쓰게 한다.
+      - name: Import iOS development certificate
+        env:
+          IOS_DEV_CERT_P12_BASE64: ${{ secrets.IOS_DEV_CERT_P12_BASE64 }}
+          IOS_DEV_CERT_PASSWORD: ${{ secrets.IOS_DEV_CERT_PASSWORD }}
+        run: |
+          if [[ -z "$IOS_DEV_CERT_P12_BASE64" || -z "$IOS_DEV_CERT_PASSWORD" ]]; then
+            echo "Missing beta build setting: IOS_DEV_CERT_P12_BASE64 or IOS_DEV_CERT_PASSWORD" >&2
+            exit 1
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -base64 32)
+          printf '%s' "$IOS_DEV_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dev-cert.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/dev-cert.p12" -k "$keychain" -P "$IOS_DEV_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/dev-cert.p12"
       - name: Install CocoaPods
         run: bundle exec pod install --project-directory=ios
       # iOS Release 빌드는 fingerprint를 빌드 시점에 다시 계산해 앱에 넣는다.
