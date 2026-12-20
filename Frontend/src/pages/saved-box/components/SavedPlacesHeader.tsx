@@ -65,7 +65,7 @@ export function SavedPlacesHeader({
 }
 
 const styles = StyleSheet.create({
-  // 검색창 위아래로 SEARCH_BAR_TOP_GAP씩 띄운 높이입니다. 보관함 화면의 SAVED_HEADER_HEIGHT와 같아야 합니다.
+  // 검색창 위아래로 SEARCH_BAR_TOP_GAP씩 띄운 높이입니다. SavedBoxStickyLayout의 SAVED_HEADER_HEIGHT와 같아야 합니다.
   container: {
     height: SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2,
     paddingHorizontal: 24,

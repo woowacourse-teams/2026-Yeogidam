@@ -8,11 +8,6 @@ import {
 import { clearShareResult } from '../../lib/share-intent';
 import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
 import { useIsGuest } from '../../lib/auth/session';
-
-import {
-  SEARCH_BAR_HEIGHT,
-  SEARCH_BAR_TOP_GAP,
-} from '../../components/SearchBar';
 import React, {
   useCallback,
   useEffect,
@@ -21,9 +16,7 @@ import React, {
   useState,
 } from 'react';
 import {
-  Animated,
   BackHandler,
-  Easing,
   Keyboard,
   Platform,
   RefreshControl,
@@ -66,10 +59,7 @@ import {
 import type { SavedPlacesEmptyResultVariant } from './components/SavedPlacesEmptyResult';
 import { SavedPlacesSearchPanel } from './components/SavedPlacesSearchPanel';
 import { SavedPlacesSkeleton } from './components/SavedPlacesSkeleton';
-import {
-  useScreenReaderEnabled,
-  visuallyHiddenTextStyle,
-} from '../../lib/accessibility';
+import { visuallyHiddenTextStyle } from '../../lib/accessibility';
 import { RecentSharesSection } from './components/RecentSharesSection';
 import {
   type SavedLibraryView,
@@ -79,11 +69,9 @@ import { SavedBoxList } from './components/SavedBoxList';
 import { EditActionBar } from './components/EditActionBar';
 import { ErrorBanner } from './components/ErrorBanner';
 import {
-  INITIAL_BAR_REVEAL,
-  INITIAL_BAR_SCROLL_STATE,
-  reduceBarScroll,
-  SavedPlacesStickyBar,
-} from './components/SavedPlacesStickyBar';
+  SAVED_HEADER_HEIGHT,
+  SavedBoxStickyLayout,
+} from './components/SavedBoxStickyLayout';
 import { LIBRARY_GUTTER } from './components/libraryTheme';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
@@ -139,7 +127,6 @@ const REEL_POLL_FAILURE_LIMIT = 3;
 const COMPLETED_SAVE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
 const MAX_RECENT_SEARCHES = 10;
 // 검색 헤더 높이(SearchBar header 레이아웃과 같음). 목록이 있을 때 헤더를 내용 위에 겹쳐 둡니다.
-const SAVED_HEADER_HEIGHT = SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2;
 // 공용 폴러는 구독자 중 가장 짧은 주기를 따릅니다. 최근 공유 행은 하단 탭 바(5초)나
 // 링크 처리 폴링(3초)이 읽은 결과를 받아 쓰면 되므로, 자체 주기는 길게 잡아 요청을 늘리지 않습니다.
 const RECENT_SHARES_INTERVAL_MS = 60_000;
@@ -333,20 +320,6 @@ export function SavedBoxScreen({
     );
   }, []);
   const scrollViewRef = useRef<ScrollView>(null);
-  // 토글·카테고리 칩 바를 고정하기 위한 스크롤 위치와 바의 원래 y 위치입니다.
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const screenReaderEnabled = useScreenReaderEnabled();
-  // 스크롤 안 바의 위치와 높이(배치 상태). 고정 바, 자리 확보용 바, 헤더가 함께 씁니다.
-  const [libraryBarLayout, setLibraryBarLayout] = useState<{
-    top: number;
-    height: number;
-  } | null>(null);
-  // 바는 아래로 스크롤하면 가려지고, 위로 살짝만 올리면 바로 다시 나타납니다(1=보임, 0=숨김).
-  const barReveal = useRef(new Animated.Value(INITIAL_BAR_REVEAL)).current;
-  const barScrollStateRef = useRef(INITIAL_BAR_SCROLL_STATE);
-  const barRevealTargetRef = useRef(INITIAL_BAR_REVEAL);
-  // 화면이 사라진 뒤에 바 숨김/표시 애니메이션이 남아 돌지 않게 멈춥니다.
-  useEffect(() => () => barReveal.stopAnimation(), [barReveal]);
   const hasCapturedViewRef = useRef(false);
   const isRefreshingRef = useRef(false);
   const isLoadingMorePostsRef = useRef(false);
@@ -1662,25 +1635,6 @@ export function SavedBoxScreen({
     isSearching,
     onNestedBackStateChange,
   ]);
-  const updateBarVisibility = (
-    offsetY: number,
-    metrics: { contentHeight?: number; viewportHeight?: number },
-  ) => {
-    const next = reduceBarScroll(barScrollStateRef.current, offsetY, metrics);
-    barScrollStateRef.current = next;
-    const target = next.visible ? 1 : 0;
-    if (barRevealTargetRef.current === target) {
-      return;
-    }
-    barRevealTargetRef.current = target;
-    Animated.timing(barReveal, {
-      toValue: target,
-      duration: 180,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  };
-
   // 장소/게시물 토글과 카테고리 칩. 스크롤 내용 안에 한 번(자리 확보), 위에 겹쳐 한 번 그립니다.
   const libraryBar = (
     <View style={styles.libraryBar}>
@@ -1707,10 +1661,6 @@ export function SavedBoxScreen({
       ) : null}
     </View>
   );
-  const stickOffset = error || deleteError ? 0 : SAVED_HEADER_HEIGHT;
-  // 검색 헤더와 바는 붙은 채로 함께 숨고 나타나므로, 둘 다 헤더와 바를 더한 높이만큼 숨깁니다.
-  const libraryHideDistance =
-    stickOffset + (libraryBarLayout?.height ?? 0);
   const savedPlacesHeader = (
     <SavedPlacesHeader
       query={librarySearch.query}
@@ -1731,27 +1681,9 @@ export function SavedBoxScreen({
     />
   );
 
-  const renderListContent = () => (
-    <View style={styles.container}>
-      {/* 배너가 있을 때는 헤더가 사라지면 배너 위가 비므로 고정합니다. */}
-      {hasSavedPlaces && stickOffset > 0 && libraryBarLayout !== null ? (
-        <SavedPlacesStickyBar
-          hideDistance={libraryHideDistance}
-          naturalTop={0}
-          reveal={barReveal}
-          scrollY={scrollY}
-          stickOffset={0}
-          style={[styles.header, styles.headerOverlay]}
-        >
-          {savedPlacesHeader}
-        </SavedPlacesStickyBar>
-      ) : (
-        <View
-          style={[styles.header, hasSavedPlaces && styles.headerOverlay]}
-        >
-          {savedPlacesHeader}
-        </View>
-      )}
+  // 헤더 아래 오류 띠입니다. 장소가 있으면 헤더가 내용 위에 떠 있으므로 첫 띠를 헤더 높이만큼 내립니다.
+  const banners = (
+    <>
       {error && hasSavedPlaces ? (
         <ErrorBanner
           message={error.message}
@@ -1785,53 +1717,18 @@ export function SavedBoxScreen({
           }
         />
       ) : null}
-      {isLoading && !hasSavedPlaces ? (
-        <SavedPlacesSkeleton />
-      ) : hasSavedPlaces ? (
-        <View style={styles.listArea}>
-          <ScrollView
-            ref={scrollViewRef}
-            alwaysBounceVertical
-            contentContainerStyle={[
-              styles.scrollContent,
-              // 헤더가 내용 위에 떠 있으므로, 배너가 없을 때만 헤더 높이만큼 비워 둡니다.
-              !(error || deleteError) && { paddingTop: SAVED_HEADER_HEIGHT },
-              emptyResult !== null && styles.scrollContentFill,
-            ]}
-            onScroll={event => {
-              const { contentOffset, contentSize, layoutMeasurement } =
-                event.nativeEvent;
-              scrollY.setValue(contentOffset.y);
-              onScrollOffsetChange?.(contentOffset.y);
-              updateBarVisibility(contentOffset.y, {
-                contentHeight: contentSize?.height,
-                viewportHeight: layoutMeasurement?.height,
-              });
-              const isNearBottom =
-                contentSize.height - (contentOffset.y + layoutMeasurement.height) < 240;
-              if (libraryView === 'posts' && isNearBottom) {
-                if (isSearching) {
-                  if (librarySearch.loadMoreReels()) {
-                    analytics.gesture('load_more', { list: 'search_posts' });
-                  }
-                } else if (postCursor && !isLoadingMorePostsRef.current) {
-                  analytics.gesture('load_more', { list: 'posts' });
-                  loadPostPage(postCursor).catch(() => undefined);
-                }
-              }
-            }}
-            refreshControl={
-              <RefreshControl
-                colors={[colors.primary[500]]}
-                onRefresh={refreshSavedPlaces}
-                progressBackgroundColor={colors.bg.screen}
-                refreshing={isRefreshing}
-                tintColor={colors.primary[500]}
-              />
-            }
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-          >
+    </>
+  );
+
+  const renderListContent = () => (
+    <View style={styles.container}>
+      {hasSavedPlaces ? (
+        <SavedBoxStickyLayout
+          header={savedPlacesHeader}
+          banners={banners}
+          hasBanner={Boolean(error || deleteError)}
+          bar={libraryBar}
+          aboveBar={
             <RecentSharesSection
               reels={recentRowReels}
               onPressReel={handleOpenRecentReel}
@@ -1839,121 +1736,120 @@ export function SavedBoxScreen({
               onPressAdd={openDialog}
               focusRequest={recentShareFocusRequest}
             />
-            {/*
-              스크린 리더는 이 스크롤 안의 바를 읽습니다(읽는 순서가 화면 순서와 같고, 스크롤로 따라갈 수 있어요).
-              눈에 보이고 터치를 받는 것은 위에 겹쳐 그린 바라서, 버튼은 두 번 탭을 위치와 관계없이 바로 처리합니다.
-            */}
-            <View
-              onLayout={event =>
-                setLibraryBarLayout({
-                  top: event.nativeEvent.layout.y,
-                  height: event.nativeEvent.layout.height,
-                })
-              }
-              pointerEvents={libraryBarLayout !== null ? 'none' : 'auto'}
-              // 평소에는 위에 겹친 바와 겹쳐 보이지 않도록 투명하게 둡니다. VoiceOver는 투명도 0인 요소를 건너뛰므로
-              // 스크린 리더가 켜져 있으면 보이게 둡니다(겹친 바와 헤더가 같은 자리를 덮어 화면은 거의 같아요).
-              style={
-                libraryBarLayout !== null &&
-                !screenReaderEnabled &&
-                styles.libraryBarPlaceholder
-              }
-            >
-              {libraryBar}
-            </View>
-            <SavedBoxList
-              view={libraryView}
-              emptyResult={emptyResult}
-              isEditing={isEditing}
-              selectedIds={selectedIds}
-              onLongPressItem={enterEditMode}
-              onToggleSelection={toggleSelection}
-              places={filteredPlaces}
-              onPressPlace={(place, position) =>
-                isSearching
-                  ? openPlaceDetail(
-                      place,
-                      'saved_places_search',
-                      position,
-                      activeSearchIdRef.current ?? undefined,
-                    )
-                  : openPlaceDetail(place, 'saved_places_grid', position)
-              }
-              placeStatus={
-                isSearching
-                  ? {
-                      isLoading: librarySearch.isLoadingPlaces,
-                      loadingText: '검색하고 있어요.',
-                      error: librarySearch.placeError,
-                      onRetry: () => {
-                        analytics.button('retry_search_places');
-                        librarySearch.retryPlaces();
-                      },
-                    }
-                  : null
-              }
-              reels={visiblePostReels}
-              onPressReel={handleOpenReel}
-              postStatus={
-                isSearching
-                  ? {
-                      isLoading: librarySearch.isLoadingReels,
-                      loadingText: '검색하고 있어요.',
-                      error: librarySearch.reelError,
-                      onRetry: () => {
-                        analytics.button('retry_search_posts');
-                        librarySearch.retryReels();
-                      },
-                    }
-                  : {
-                      isLoading: isLoadingPosts,
-                      loadingText: '게시물을 불러오고 있어요.',
-                      error: postError,
-                      onRetry: () => {
-                        analytics.button('retry_load_posts');
-                        loadPostPage(postCursor ?? undefined);
-                      },
-                    }
-              }
+          }
+          fillContent={emptyResult !== null}
+          scrollViewRef={scrollViewRef}
+          refreshControl={
+            <RefreshControl
+              colors={[colors.primary[500]]}
+              onRefresh={refreshSavedPlaces}
+              progressBackgroundColor={colors.bg.screen}
+              refreshing={isRefreshing}
+              tintColor={colors.primary[500]}
             />
-          </ScrollView>
-          {libraryBarLayout !== null ? (
-            <SavedPlacesStickyBar
-              hideDistance={libraryHideDistance}
-              naturalTop={libraryBarLayout.top}
-              reveal={barReveal}
-              scrollY={scrollY}
-              stickOffset={stickOffset}
-            >
-              <View
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                {libraryBar}
-              </View>
-            </SavedPlacesStickyBar>
-          ) : null}
-        </View>
-      ) : error ? (
-        <SavedPlacesErrorState
-          error={error}
-          onRetry={() => {
-            analytics.button('retry_load');
-            loadSavedPlaces();
+          }
+          onScroll={event => {
+            const { contentOffset, contentSize, layoutMeasurement } =
+              event.nativeEvent;
+            onScrollOffsetChange?.(contentOffset.y);
+            const isNearBottom =
+              contentSize.height - (contentOffset.y + layoutMeasurement.height) < 240;
+            if (libraryView === 'posts' && isNearBottom) {
+              if (isSearching) {
+                if (librarySearch.loadMoreReels()) {
+                  analytics.gesture('load_more', { list: 'search_posts' });
+                }
+              } else if (postCursor && !isLoadingMorePostsRef.current) {
+                analytics.gesture('load_more', { list: 'posts' });
+                loadPostPage(postCursor).catch(() => undefined);
+              }
+            }
           }}
-        />
+        >
+          <SavedBoxList
+            view={libraryView}
+            emptyResult={emptyResult}
+            isEditing={isEditing}
+            selectedIds={selectedIds}
+            onLongPressItem={enterEditMode}
+            onToggleSelection={toggleSelection}
+            places={filteredPlaces}
+            onPressPlace={(place, position) =>
+              isSearching
+                ? openPlaceDetail(
+                    place,
+                    'saved_places_search',
+                    position,
+                    activeSearchIdRef.current ?? undefined,
+                  )
+                : openPlaceDetail(place, 'saved_places_grid', position)
+            }
+            placeStatus={
+              isSearching
+                ? {
+                    isLoading: librarySearch.isLoadingPlaces,
+                    loadingText: '검색하고 있어요.',
+                    error: librarySearch.placeError,
+                    onRetry: () => {
+                      analytics.button('retry_search_places');
+                      librarySearch.retryPlaces();
+                    },
+                  }
+                : null
+            }
+            reels={visiblePostReels}
+            onPressReel={handleOpenReel}
+            postStatus={
+              isSearching
+                ? {
+                    isLoading: librarySearch.isLoadingReels,
+                    loadingText: '검색하고 있어요.',
+                    error: librarySearch.reelError,
+                    onRetry: () => {
+                      analytics.button('retry_search_posts');
+                      librarySearch.retryReels();
+                    },
+                  }
+                : {
+                    isLoading: isLoadingPosts,
+                    loadingText: '게시물을 불러오고 있어요.',
+                    error: postError,
+                    onRetry: () => {
+                      analytics.button('retry_load_posts');
+                      loadPostPage(postCursor ?? undefined);
+                    },
+                  }
+            }
+          />
+        </SavedBoxStickyLayout>
       ) : (
-        <SavedPlacesEmptyState
-          isGuest={isGuest}
-          onLogin={() => {
-            analytics.button('empty_login');
-            onAuthenticationRequired?.();
-          }}
-          onOpenGuide={() => {
-            analytics.button('empty_open_guide');
-            onOpenGuide?.();
-          }}
-        />
+        <>
+          <View style={styles.header}>{savedPlacesHeader}</View>
+          {banners}
+          {isLoading ? (
+            <SavedPlacesSkeleton />
+          ) : error ? (
+            <SavedPlacesErrorState
+              error={error}
+              onRetry={() => {
+                analytics.button('retry_load');
+                loadSavedPlaces();
+              }}
+            />
+          ) : (
+            <SavedPlacesEmptyState
+              isGuest={isGuest}
+              onLogin={() => {
+                analytics.button('empty_login');
+                onAuthenticationRequired?.();
+              }}
+              onOpenGuide={() => {
+                analytics.button('empty_open_guide');
+                onOpenGuide?.();
+              }}
+            />
+          )}
+        </>
       )}
       {isEditing ? (
         <EditActionBar
@@ -2013,35 +1909,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 20,
   },
-  // 스크롤 내용 위에 떠 있는 헤더입니다. 흰 배경으로 내용이 뒤에 비치지 않게 합니다.
-  headerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    backgroundColor: colors.bg.screen,
-  },
   bannerBelowHeader: {
     marginTop: SAVED_HEADER_HEIGHT,
-  },
-  scrollContent: {
-    gap: 16,
-    paddingTop: 0,
-  },
-  scrollContentFill: {
-    flexGrow: 1,
-  },
-  listArea: {
-    flex: 1,
   },
   libraryBar: {
     gap: 16,
     paddingBottom: 8,
     backgroundColor: colors.bg.screen,
-  },
-  libraryBarPlaceholder: {
-    opacity: 0,
   },
   // 칩 목록의 기본 좌우 여백(24)을 시안의 20에 맞춥니다.
   categoryChips: {
