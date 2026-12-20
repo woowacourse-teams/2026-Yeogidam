@@ -3,6 +3,7 @@ import {Image, StyleSheet, View} from 'react-native';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
+import {SavedPlacesGuideNotice} from './SavedPlacesGuideNotice';
 
 export type SavedPlacesEmptyResultVariant = 'search' | 'category' | 'empty';
 
@@ -32,6 +33,8 @@ type SavedPlacesEmptyResultProps = {
   variant: SavedPlacesEmptyResultVariant;
   title: string;
   description: string;
+  /** 주면 안내 아래에 "저장 방법 알아보기"를 둡니다. 아무것도 담지 않은 보관함에서만 줍니다. */
+  onOpenGuide?: () => void;
 };
 
 /** 보관함 그리드에 보여 줄 항목이 없을 때 그리드 대신 남은 화면 가운데에 보여 줍니다. */
@@ -39,6 +42,7 @@ export function SavedPlacesEmptyResult({
   variant,
   title,
   description,
+  onOpenGuide,
 }: SavedPlacesEmptyResultProps) {
   const {source, size} = ILLUSTRATIONS[variant];
   return (
@@ -53,6 +57,9 @@ export function SavedPlacesEmptyResult({
         style={styles.description}>
         {description}
       </Text>
+      {onOpenGuide ? (
+        <SavedPlacesGuideNotice onOpenGuide={onOpenGuide} style={styles.guide} />
+      ) : null}
     </View>
   );
 }
@@ -76,5 +83,8 @@ const styles = StyleSheet.create({
   description: {
     textAlign: 'center',
     marginTop: 4,
+  },
+  guide: {
+    marginTop: 24,
   },
 });

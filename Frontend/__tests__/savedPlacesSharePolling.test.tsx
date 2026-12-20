@@ -105,6 +105,11 @@ async function render(onEditModeChange?: (isEditing: boolean) => void) {
 }
 
 async function saveLink(renderer: ReactTestRenderer.ReactTestRenderer) {
+  // 사용자처럼 최근 공유 줄의 "+ 링크 추가"를 눌러 입력창을 연 뒤 저장합니다.
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '링크 추가'}).props.onPress();
+  });
+  expect(renderer.root.findByType(SavedPlacesLinkDialog).props.visible).toBe(true);
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesLinkDialog).props.onChangeValue(LINK);
   });
@@ -347,9 +352,8 @@ test('목록 조회가 연속으로 실패하면 세 번째에 처리 상태 확
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 기존 빈 화면을 유지한다', async () => {
+test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 최근 공유 줄이 있는 보관함 모양을 유지한다', async () => {
   const {SavedPlacesSkeleton} = require('../src/pages/saved-box/components/SavedPlacesSkeleton');
-  const {SavedPlacesEmptyState} = require('../src/pages/saved-box/components/SavedPlacesEmptyState');
   const {SavedPlacesErrorState} = require('../src/pages/saved-box/components/SavedPlacesErrorState');
   const renderer = await render();
   const onOpenDetail = renderer.root.findByType(SavedBoxScreen).props.onOpenDetail;
@@ -362,11 +366,11 @@ test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 기�
     renderer.update(<SavedBoxScreen isActive onOpenDetail={onOpenDetail} />);
   });
   expect(renderer.root.findAllByType(SavedPlacesSkeleton)).toHaveLength(0);
-  expect(renderer.root.findAllByType(SavedPlacesEmptyState)).toHaveLength(1);
+  expect(renderer.root.findAllByType(RecentSharesSection)).toHaveLength(1);
   await ReactTestRenderer.act(async () => {
     rejectQuery({status: 500, errorCode: 'SERVER500_001', message: '일시적인 오류', retryable: true});
   });
-  expect(renderer.root.findAllByType(SavedPlacesEmptyState)).toHaveLength(1);
+  expect(renderer.root.findAllByType(RecentSharesSection)).toHaveLength(1);
   expect(renderer.root.findAllByType(SavedPlacesErrorState)).toHaveLength(0);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
@@ -455,7 +459,7 @@ test('장소 편집은 북마크 해제를 안내하고 저장 장소 ID로 해�
 });
 
 describe('장소 찾기 상태 안내', () => {
-  test('보관함이 비어 최근 공유 줄이 없으면 장소를 찾는 중이라고 읽고, 끝나면 찾은 장소 수를 한 번만 읽는다', async () => {
+  test('빈 보관함에서 저장해도 방금 추가한 공유로 포커스를 옮기고, 끝나면 찾은 장소 수를 한 번만 읽는다', async () => {
     jest
       .mocked(getHistoryReels)
       .mockResolvedValueOnce({reels: [historyReel('8', 'PROCESSING')], nextCursor: null})
@@ -464,17 +468,22 @@ describe('장소 찾기 상태 안내', () => {
     const renderer = await render();
 
     await saveLink(renderer);
-    expect(announce).toHaveBeenCalledWith('링크를 받았어요. 장소를 찾는 중이에요.');
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(SavedPlacesLinkDialog).props.onDismiss();
+    });
+    expect(renderer.root.findByType(SavedPlacesLinkDialog).props.visible).toBe(false);
+    expect(focusAccessibility).toHaveBeenCalledWith({current: expect.anything()}, 300);
+    expect(announce).not.toHaveBeenCalled();
 
     await tick(3000);
-    expect(announce).toHaveBeenCalledTimes(1);
-
     await tick(3000);
     expect(getHistoryReelPlaceCount).toHaveBeenCalledWith('8');
     expect(announce).toHaveBeenLastCalledWith('장소 3곳을 찾았어요.');
 
     await tick(9000);
-    expect(announce).toHaveBeenCalledTimes(2);
+    expect(
+      jest.mocked(announce).mock.calls.filter(([message]) => message === '장소 3곳을 찾았어요.'),
+    ).toHaveLength(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
@@ -493,14 +502,11 @@ describe('장소 찾기 상태 안내', () => {
     await saveLink(renderer);
 
     // 닫히는 중에는 아직 옮기지 않는다.
-    const recentShares = () => renderer.root.findByType(RecentSharesSection);
-    expect(recentShares().props.focusRequest).toBeNull();
     expect(focusAccessibility).not.toHaveBeenCalled();
 
     await ReactTestRenderer.act(async () => {
       renderer.root.findByType(SavedPlacesLinkDialog).props.onDismiss();
     });
-    expect(recentShares().props.focusRequest).toEqual({reelId: '8', requestId: expect.any(Number)});
     expect(focusAccessibility).toHaveBeenCalledWith({current: expect.anything()}, 300);
     expect(announce).not.toHaveBeenCalled();
     await ReactTestRenderer.act(async () => renderer.unmount());
@@ -623,15 +629,23 @@ describe('장소 찾기 상태 안내', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  test('바로 완료된 링크는 접수 안내 없이 결과를 읽고, 장소 수를 못 읽으면 끝났다는 것만 읽는다', async () => {
+  test('바로 완료된 링크는 따로 읽지 않고 방금 추가한 공유로 포커스를 옮긴다', async () => {
     jest.mocked(saveContent).mockResolvedValue({reelId: '8', status: 'COMPLETED', reused: true});
-    jest.mocked(getHistoryReelPlaceCount).mockRejectedValue(new Error('network'));
+    jest.mocked(getHistoryReels).mockResolvedValue({
+      reels: [historyReel('8', 'COMPLETED')],
+      nextCursor: null,
+    });
     const renderer = await render();
 
     await saveLink(renderer);
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(SavedPlacesLinkDialog).props.onDismiss();
+    });
+    await tick(3000);
 
-    expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('장소 찾기가 끝났어요.');
+    // 썸네일 label이 "완료"와 찾은 장소 수를 읽어 주므로 결과를 따로 알리지 않는다.
+    expect(focusAccessibility).toHaveBeenCalledWith({current: expect.anything()}, 300);
+    expect(announce).not.toHaveBeenCalled();
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

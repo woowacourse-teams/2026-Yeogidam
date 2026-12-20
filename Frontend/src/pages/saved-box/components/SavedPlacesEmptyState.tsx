@@ -6,13 +6,15 @@ import {colors} from '@design-system/tokens';
 import {SavedPlacesGuideNotice} from './SavedPlacesGuideNotice';
 
 type SavedPlacesEmptyStateProps = {
-  isGuest?: boolean;
   onLogin?: () => void;
   onOpenGuide?: () => void;
 };
 
+/**
+ * 비회원의 빈 보관함입니다. 로그인하고 담아 보라고 안내합니다.
+ * 회원은 비어 있어도 검색 헤더, 최근 공유 줄, 토글이 있는 보관함 모양에 탭별 빈 안내를 봅니다.
+ */
 export function SavedPlacesEmptyState({
-  isGuest = false,
   onLogin,
   onOpenGuide,
 }: SavedPlacesEmptyStateProps) {
@@ -34,41 +36,25 @@ export function SavedPlacesEmptyState({
       <Text variant="title3">아직 저장된 장소가 없어요</Text>
       <Text
         testID="saved-places-empty-description"
-        onLayout={
-          isGuest
-            ? undefined
-            : event => positionGuideAfter(event, 24)
-        }
         variant="body2"
         color={colors.text.secondary}
         style={styles.description}>
-        {isGuest ? (
-          <>
-            로그인하고 마음에 드는 장소를{'\n'}
-            나만의 보관함에 담아보세요.
-          </>
-        ) : (
-          <>
-            인스타그램 릴스를 공유하고{'\n'}
-            마음에 드는 장소를 나만의 보관함에 담아보세요.
-          </>
-        )}
+        로그인하고 마음에 드는 장소를{'\n'}
+        나만의 보관함에 담아보세요.
       </Text>
-      {isGuest ? (
-        <Pressable
-          accessibilityLabel="보관함 로그인"
-          accessibilityRole="button"
-          onPress={onLogin}
-          onLayout={event => positionGuideAfter(event, 12)}
-          style={({pressed}) => [
-            styles.loginButton,
-            pressed && styles.loginButtonPressed,
-          ]}>
-          <Text variant="body1Strong">
-            로그인하기
-          </Text>
-        </Pressable>
-      ) : null}
+      <Pressable
+        accessibilityLabel="보관함 로그인"
+        accessibilityRole="button"
+        onPress={onLogin}
+        onLayout={event => positionGuideAfter(event, 12)}
+        style={({pressed}) => [
+          styles.loginButton,
+          pressed && styles.loginButtonPressed,
+        ]}>
+        <Text variant="body1Strong">
+          로그인하기
+        </Text>
+      </Pressable>
       {guideTopOffset !== null && onOpenGuide ? (
         <SavedPlacesGuideNotice
           topOffset={guideTopOffset}

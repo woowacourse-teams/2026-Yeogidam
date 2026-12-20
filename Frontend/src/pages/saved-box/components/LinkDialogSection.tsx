@@ -9,13 +9,13 @@ import { SavedPlacesLinkDialog } from './SavedPlacesLinkDialog';
 export type SaveLinkResult =
   | {
       status: 'saved';
-      /** 입력창이 닫힌 뒤 스크린 리더 포커스를 옮길 최근 공유입니다. 없으면 null입니다. */
-      focusReelId: string | null;
+      /** 입력창이 닫힌 뒤 스크린 리더 포커스를 옮길 최근 공유입니다. */
+      focusReelId: string;
     }
   | { status: 'failed'; message: string; requiresLogin: boolean };
 
 type LinkDialogSectionProps = {
-  /** 최근 공유 줄의 + 버튼이 열고 이 입력창이 닫으므로, 열림 여부는 화면이 갖습니다. */
+  /** 최근 공유 줄의 + 버튼이 열고 이 입력창이 닫으므로, 열림 여부는 최근 공유 줄이 갖습니다. */
   visible: boolean;
   /** 입력창을 닫습니다. 닫기 버튼 기록은 이 Section이 남깁니다. */
   onHide: () => void;
@@ -29,7 +29,7 @@ type LinkDialogSectionProps = {
 /**
  * 링크를 붙여 넣어 공유를 시작하는 입력창 영역입니다.
  * 입력 중인 글자·오류·저장 중 상태를 여기서만 들고 있어, 한 글자 칠 때마다 보관함 목록이 다시 그려지지 않게 합니다.
- * 빈 보관함에서도 공유 결과를 받을 수 있도록 화면 맨 바깥에 항상 마운트합니다.
+ * 입력창을 여는 최근 공유 줄 안에 항상 마운트해 두어, iOS에서 다 닫힌 뒤(onDismiss)에도 포커스를 옮길 수 있게 합니다.
  */
 export function LinkDialogSection({
   visible,
@@ -66,12 +66,10 @@ export function LinkDialogSection({
     try {
       const result = await onSaveLink(linkValue);
       if (result.status === 'saved') {
-        if (result.focusReelId) {
-          if (Platform.OS === 'ios') {
-            pendingFocusReelIdRef.current = result.focusReelId;
-          } else {
-            onFocusRecentShare(result.focusReelId);
-          }
+        if (Platform.OS === 'ios') {
+          pendingFocusReelIdRef.current = result.focusReelId;
+        } else {
+          onFocusRecentShare(result.focusReelId);
         }
         onHide();
         setLinkValue('');

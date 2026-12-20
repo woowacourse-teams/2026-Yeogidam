@@ -302,14 +302,17 @@ test(`링크 저장 창에 링크를 한 글자씩 ${LINK_TEXT.length}번 입력
   await act(async () => {
     // 최근 공유 줄을 컴포넌트 이름이 아니라 props로 찾는다. 리팩토링 효과 측정이 이 테스트를 기준 커밋 코드에도 돌리므로,
     // 그 사이 파일·컴포넌트 이름이 바뀌어도(RecentShares → RecentSharesSection) 양쪽에서 같은 동작을 잴 수 있다.
-    renderer.root
-      .find(
-        node =>
-          typeof node.type === 'function' &&
+    // #816부터는 입력창을 최근 공유 줄이 직접 열어 onPressAdd가 없으므로 "링크 추가" 버튼을 누른다.
+    const [opener] = renderer.root.findAll(
+      node =>
+        (typeof node.type === 'function' &&
           typeof node.props.onPressAdd === 'function' &&
-          typeof node.props.onPressViewAll === 'function',
-      )
-      .props.onPressAdd();
+          typeof node.props.onPressViewAll === 'function') ||
+        (node.props.accessibilityLabel === '링크 추가' &&
+          typeof node.props.onPress === 'function'),
+    );
+    if (typeof opener.props.onPressAdd === 'function') opener.props.onPressAdd();
+    else opener.props.onPress();
   });
   reset();
 
