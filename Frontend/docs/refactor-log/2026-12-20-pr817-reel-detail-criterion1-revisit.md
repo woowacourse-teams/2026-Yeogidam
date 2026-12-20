@@ -35,7 +35,6 @@ date: 2026-12-20
 - 리스너 쪽은 새 로직이라 엇나가기 쉬운 두 경우를 `reelDetailScreen.test.tsx`에 테스트로 더했다.
   - 접는 중에 다시 펼치는 경우
   - 펼치자마자 접는 경우
-- 펼친 캡션의 리스너는 Screen이 애니메이션을 시작하기 전에 붙는다. 자식 effect가 부모 effect보다 먼저 돌기 때문이다.
 - Screen에 남은 상태와 ref는 쓰는 곳을 하나씩 찾아봤고, 모두 그대로 뒀다.
   - `isCaptionOpen`, `isSheetExpanded`, `notice`, `sheetTop`, `captionProgress`, `captionScrollYRef`, 캡션 포커스 ref 2개는 두 곳 이상이 쓴다.
   - 나머지 ref 9개는 화면 전체 `View`에 붙은 끌기 제스처의 것이다. 제스처가 캡션 열림과 캡션 스크롤까지 읽어서, 한 영역으로 뺄 묶음이 없었다.
@@ -90,7 +89,7 @@ date: 2026-12-20
 - **리팩토링 직전 기준선**: `src/pages/reel-detail`를 건드린 fe-dev 기능, 버그 PR 14개
   - PR당 앱 코드 파일 평균 12개(중앙값 9.5)를 고쳤다.
   - 79%가 화면 2곳 이상을 함께 고쳤다.
-  - 12/14 기록(#786)과 같은 PR 14개다. 그 뒤로 이 폴더를 건드린 fe-dev 기능 PR이 없다.
+  - 12/14 기록(#786)의 기준선과 값이 같다. `git log bcc36dd5..origin/fe-dev -- Frontend/src/pages/reel-detail`로 보면 12/20까지 그 뒤에 이 폴더를 고친 fe-dev 커밋은 없다.
 - **머지 뒤 효과**: 통합 브랜치가 fe-dev에 머지된 뒤 `churn --after`로 잰다.
 
 ## 흐름

@@ -28,7 +28,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 3. `ReelPlacesSection`, `ReelReportSection`이 Section으로 맞는지 확인하기
 - [x] 4. `ReelPlacesSection`이 `ReelReportSection`으로 넘기는 props를 이름으로 세기
 - [x] 5. Screen에 남은 상태와 ref를 쓰는 곳마다 확인해 남길 이유 적기
-- [x] 6. 실기기에서 캡션 펼치고 접기, 시트 끌기, 스크린 리더 포커스 이동 확인
+- [x] 6. 실기기에서 캡션 접을 때 페이드, 아래로 당겨 닫기, 시트 끌기 확인(스크린 리더 포커스 이동은 확인하지 않음, 결정 기록 참고)
 
 ## 비교 기준
 - 기준 커밋: `bcc36dd5`
