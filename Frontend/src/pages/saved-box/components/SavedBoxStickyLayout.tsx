@@ -33,9 +33,9 @@ type SavedBoxStickyLayoutProps = {
   hasBanner: boolean;
   /** 장소/게시물 토글과 카테고리 칩 줄입니다. 스크롤 안에 한 번(자리 확보), 위에 겹쳐 한 번 그립니다. */
   bar: React.ReactNode;
-  /** 스크롤 안에서 토글·칩 줄 위에 그릴 내용입니다. */
+  /** 스크롤 안에서 토글과 칩 줄 위에 그릴 내용입니다. */
   aboveBar: React.ReactNode;
-  /** 스크롤 안에서 토글·칩 줄 아래에 그릴 내용입니다. */
+  /** 스크롤 안에서 토글과 칩 줄 아래에 그릴 내용입니다. */
   children: React.ReactNode;
   /** 스크롤 내용을 화면 높이까지 늘릴지입니다. 빈 결과 안내를 가운데 둘 때 씁니다. */
   fillContent: boolean;
@@ -46,9 +46,9 @@ type SavedBoxStickyLayoutProps = {
 };
 
 /**
- * 보관함 목록의 배치입니다. 검색 헤더와 토글·칩 줄을 스크롤 내용 위에 겹쳐 그리고,
+ * 보관함 목록의 배치입니다. 검색 헤더와 토글과 칩 줄을 스크롤 내용 위에 겹쳐 그리고,
  * 아래로 스크롤하면 둘을 함께 숨기고 위로 살짝만 올려도 다시 보여 줍니다.
- * 이 일에만 쓰는 스크롤 위치, 바의 보임 정도, 토글·칩 줄의 원래 위치는 여기서 갖습니다.
+ * 이 일에만 쓰는 스크롤 위치, 바의 보임 정도, 토글과 칩 줄의 원래 위치는 여기서 갖습니다.
  */
 export function SavedBoxStickyLayout({
   header,
@@ -66,7 +66,7 @@ export function SavedBoxStickyLayout({
   const {top: topInset} = useSafeAreaInsets();
   // 바를 고정하기 위한 스크롤 위치입니다.
   const scrollY = useRef(new Animated.Value(0)).current;
-  // 스크롤 안 토글·칩 줄의 위치와 높이. 고정 바, 자리 확보용 줄, 헤더가 함께 씁니다.
+  // 스크롤 안 토글과 칩 줄의 위치와 높이. 고정 바, 자리 확보용 줄, 헤더가 함께 씁니다.
   const [barLayout, setBarLayout] = useState<{
     top: number;
     height: number;
