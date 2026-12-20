@@ -17,7 +17,6 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 12/16 회의에서 기준 1을 보완했다(#794, #795). 릴스 상세는 12/14 옛 기준으로 나눴다(#786).
 - `ReelMediaSection`(이미지 비율)과 `ReelCollapsedCaptionSection`(말줄임 글)은 가진 상태가 자기 측정값 하나뿐인데 Section 이름이다. #786에서 "기준을 정할 때 함께 본다"고 미뤄 둔 것이다.
 - 펼친 캡션을 닫히는 애니메이션 동안 남겨 두는 `isCaptionRendered`는 펼친 캡션만 쓰는 보여지는 상태인데 Screen에 있다.
-- 새로 생긴 "props를 넘기는 기준"으로 `ReelPlacesSection` → `ReelReportSection` 사이를 세어 본 적이 없다.
 
 ## 범위
 - `src/pages/reel-detail/` (Screen과 components)

@@ -11,7 +11,7 @@ date: 2026-12-20
 12/16에 보완한 기준 1(#794, #795)을 릴스 상세에 다시 적용한 작업이다. 이슈 #799, 상위 #763. PR은 통합 브랜치 `refactor/#756`으로 올렸다. 이 문서는 머지 전 PR 커밋(`be2b7001`)으로 쟀다.
 
 ## 문제
-릴스 상세는 12/14에 그 전 기준으로 나눴다(#786). 기준이 바뀌면서 다시 볼 곳이 셋 생겼다.
+릴스 상세는 12/14에 그 전 기준으로 나눴다(#786). 기준이 바뀌면서 다시 볼 곳이 둘 생겼다.
 
 - `ReelMediaSection`과 `ReelCollapsedCaptionSection`은 Section 이름이지만 가진 상태가 하나씩뿐이었다.
   - 앞의 것은 불러온 이미지 비율(`postImageRatio`), 뒤의 것은 줄바꿈을 재서 만든 말줄임 글(`captionPreview`)이다.
@@ -20,7 +20,6 @@ date: 2026-12-20
 - 펼친 캡션을 닫히는 애니메이션 동안 그려 두는 `isCaptionRendered`가 `ReelDetailScreen`에 있었다.
   - 이 값을 읽는 곳은 펼친 캡션을 그릴지 정하는 Screen JSX 한 곳뿐이었다.
   - 그런데 Screen에 있어서, 값이 바뀔 때마다(펼친 뒤 true, 접기가 끝난 뒤 false) Screen 전체와 장소 행 10개가 다시 그려졌다.
-- `ReelPlacesSection`이 `ReelReportSection`으로 넘기는 props를 새 "props를 넘기는 기준"으로 세어 본 적이 없었다.
 
 ## 선택지와 결정
 
@@ -30,7 +29,7 @@ date: 2026-12-20
 | `isCaptionRendered` 위치 | `ReelCaptionOverlay` 안의 `isRendered`로 옮김 | Screen에 둠 | 읽는 곳이 펼친 캡션 하나뿐이다. 펼친 캡션은 늘 마운트해 두고, 접혀 있으면서 애니메이션도 끝났으면 `null`을 돌려준다 |
 | 접기가 끝난 때를 아는 방법 | 펼친 캡션이 `progress`에 리스너를 달아 값이 0에 닿을 때 | `Animated.timing` effect를 펼친 캡션으로 통째로 옮겨 `.start` 콜백 그대로 쓰기 | `captionProgress`는 접힌 캡션 투명도도 쓴다. effect를 옮기면 Screen이 가진 값을 표시 컴포넌트가 움직이게 되고, 접힌 캡션 모습이 펼친 캡션에 매인다 |
 | `ReelPlacesSection`, `ReelReportSection` 이름 | Section 유지 | 표시 컴포넌트로 바꿈 | 장소 영역은 장소 조회와 북마크 API를 부르고 장소 목록, 북마크 중인 장소, 다른 화면 북마크 구독을 가진다. 제보 영역은 제보 API를 부르고 제보 완료, 제보 중 상태를 가진다 |
-| 장소 영역에서 제보 영역으로 가는 props | 그대로 둠 | 제보 영역을 `children`으로 받기 | 받는 11개 중 그대로 지나가는 것은 `onReported`, `trackModal` 2개다. `reel`과 `trackButton`은 장소 영역도 직접 쓴다. 한 단계만 지나가고 절반에 못 미친다 |
+| 장소 영역에서 제보 영역으로 가는 props | 그대로 둠 | 제보 영역을 `children`으로 받기 | 이슈 #799에서 확인하기로 한 곳이다. 받는 11개 중 그대로 지나가는 것은 `onReported`, `trackModal` 2개다. `reel`과 `trackButton`은 장소 영역도 직접 쓴다. 한 단계만 지나가고 절반에 못 미친다 |
 
 결정:
 - 리스너 쪽은 새 로직이라 엇나가기 쉬운 두 경우를 `reelDetailScreen.test.tsx`에 테스트로 더했다.
