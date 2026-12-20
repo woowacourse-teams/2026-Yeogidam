@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {colors} from '@design-system/tokens';
 
 import {SEARCH_BAR_HEIGHT, SEARCH_BAR_TOP_GAP} from '../../../components/SearchBar';
@@ -62,6 +63,7 @@ export function SavedBoxStickyLayout({
   onScroll,
 }: SavedBoxStickyLayoutProps) {
   const screenReaderEnabled = useScreenReaderEnabled();
+  const {top: topInset} = useSafeAreaInsets();
   // 바를 고정하기 위한 스크롤 위치입니다.
   const scrollY = useRef(new Animated.Value(0)).current;
   // 스크롤 안 토글·칩 줄의 위치와 높이. 고정 바, 자리 확보용 줄, 헤더가 함께 씁니다.
@@ -183,6 +185,16 @@ export function SavedBoxStickyLayout({
           </SavedPlacesStickyBar>
         ) : null}
       </View>
+      {/*
+        숨은 헤더와 바는 목록 영역 바로 위, 상태 표시줄 자리까지 올라가 멈춥니다. 이 자리는 잘라 내지 않아
+        그대로 두면 시계와 겹쳐 보이므로, 화면 배경색으로 덮어 그 밑으로 들어가 사라지게 합니다.
+      */}
+      {topInset > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[styles.statusBarCover, {top: -topInset, height: topInset}]}
+        />
+      ) : null}
     </>
   );
 }
@@ -213,5 +225,13 @@ const styles = StyleSheet.create({
   },
   barPlaceholder: {
     opacity: 0,
+  },
+  // 검색 헤더(zIndex 10)와 바보다 위에 그립니다.
+  statusBarCover: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 11,
+    backgroundColor: colors.bg.screen,
   },
 });
