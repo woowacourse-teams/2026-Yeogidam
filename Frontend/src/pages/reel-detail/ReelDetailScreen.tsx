@@ -26,9 +26,9 @@ import type {HistoryReel} from '../../entities/content/types';
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
 import {ReelCaptionOverlay} from './components/ReelCaptionOverlay';
-import {ReelCollapsedCaptionSection} from './components/ReelCollapsedCaptionSection';
-import {ReelMediaSection} from './components/ReelMediaSection';
+import {ReelCollapsedCaption} from './components/ReelCollapsedCaption';
 import {ReelPlacesSection} from './components/ReelPlacesSection';
+import {ReelPostImage} from './components/ReelPostImage';
 import {ReelTopBar} from './components/ReelTopBar';
 import {
   CAPTION_DISMISS_DISTANCE,
@@ -105,25 +105,16 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const layoutRef = useRef({collapsedTop, expandedTop});
   layoutRef.current = {collapsedTop, expandedTop};
   const dragStartTopRef = useRef(collapsedTop);
-  // 접히는 동안에도 페이드가 보이도록 애니메이션이 끝날 때까지 펼친 캡션을 유지합니다.
-  const [isCaptionRendered, setIsCaptionRendered] = useState(false);
   // 🤝 캡션 펼침 진행도. 펼친 캡션의 막 투명도와 접힌 캡션을 숨기는 투명도가 함께 씁니다.
   const captionProgress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (isCaptionOpen) {
-      setIsCaptionRendered(true);
-    }
     // sheetTop과 함께 접힌 캡션의 투명도를 계산하므로 같은 JS 드라이버를 씁니다.
     Animated.timing(captionProgress, {
       toValue: isCaptionOpen ? 1 : 0,
       duration: CAPTION_TRANSITION_DURATION_MS,
       useNativeDriver: false,
-    }).start(({finished}) => {
-      if (finished && !isCaptionOpen) {
-        setIsCaptionRendered(false);
-      }
-    });
+    }).start();
   }, [captionProgress, isCaptionOpen]);
 
   const snapSheet = useCallback(
@@ -282,14 +273,14 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   return (
     <CopyToastProvider bottomOffset={insets.bottom + 16} notice={notice}>
       <View style={styles.container} {...panResponder.panHandlers}>
-        <ReelMediaSection
+        <ReelPostImage
           collapsedTop={collapsedTop}
           reel={reel}
           windowHeight={windowHeight}
           windowWidth={windowWidth}
         />
 
-        <ReelCollapsedCaptionSection
+        <ReelCollapsedCaption
           author={author}
           authorAccessibilityLabel={authorAccessibilityLabel}
           bottom={overlayBottom}
@@ -301,24 +292,22 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
           windowWidth={windowWidth}
         />
 
-        {isCaptionOpen || isCaptionRendered ? (
-          <ReelCaptionOverlay
-            author={author}
-            authorAccessibilityLabel={authorAccessibilityLabel}
-            caption={caption}
-            collapsedTop={collapsedTop}
-            createdAt={reel.created_at}
-            fullCaptionRef={fullCaptionRef}
-            isOpen={isCaptionOpen}
-            onClose={() => toggleCaption(false)}
-            onScrollY={y => {
-              captionScrollYRef.current = y;
-            }}
-            progress={captionProgress}
-            topInset={insets.top}
-            windowHeight={windowHeight}
-          />
-        ) : null}
+        <ReelCaptionOverlay
+          author={author}
+          authorAccessibilityLabel={authorAccessibilityLabel}
+          caption={caption}
+          collapsedTop={collapsedTop}
+          createdAt={reel.created_at}
+          fullCaptionRef={fullCaptionRef}
+          isOpen={isCaptionOpen}
+          onClose={() => toggleCaption(false)}
+          onScrollY={y => {
+            captionScrollYRef.current = y;
+          }}
+          progress={captionProgress}
+          topInset={insets.top}
+          windowHeight={windowHeight}
+        />
 
         <ReelTopBar
           onPressBack={() => {

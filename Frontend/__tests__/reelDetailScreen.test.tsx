@@ -207,6 +207,31 @@ test('접힌 캡션을 누르면 펼치고 접기로 닫는다', async () => {
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('캡션을 접는 중에 다시 펼치면 남고, 펼치자마자 접어도 접기가 끝나면 사라진다', async () => {
+  const {renderer} = await render();
+  const press = (label: string) =>
+    ReactTestRenderer.act(async () =>
+      renderer.root.findByProps({accessibilityLabel: label}).props.onPress(),
+    );
+  const wait = (ms: number) =>
+    ReactTestRenderer.act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
+
+  await press('캡션 전체 보기');
+  await wait(300);
+  await press('캡션 접기');
+  await wait(80);
+  await press('캡션 전체 보기');
+  await wait(400);
+  expect(texts(renderer)).toContain('접기');
+
+  await press('캡션 접기');
+  await press('캡션 전체 보기');
+  await press('캡션 접기');
+  await wait(400);
+  expect(texts(renderer)).not.toContain('접기');
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('찾은 장소를 누르면 장소 상세로 넘기고, 북마크 버튼은 이동하지 않는다', async () => {
   const onOpenPlace = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;

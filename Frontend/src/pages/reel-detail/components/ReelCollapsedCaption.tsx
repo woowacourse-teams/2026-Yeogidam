@@ -12,7 +12,7 @@ import {
 // 둘째 줄이 줄바꿈으로 끝나면 기본 말줄임이 붙지 않아 직접 붙입니다.
 const CAPTION_ELLIPSIS = '...';
 
-type ReelCollapsedCaptionSectionProps = {
+type ReelCollapsedCaptionProps = {
   author: string | null;
   authorAccessibilityLabel: string | null;
   caption: string;
@@ -28,7 +28,7 @@ type ReelCollapsedCaptionSectionProps = {
 };
 
 /** 이미지 위, 시트 바로 위에 놓이는 작성자와 두 줄로 접힌 캡션입니다. 누르면 전체 캡션을 펼칩니다. */
-export function ReelCollapsedCaptionSection({
+export function ReelCollapsedCaption({
   author,
   authorAccessibilityLabel,
   caption,
@@ -38,7 +38,7 @@ export function ReelCollapsedCaptionSection({
   windowWidth,
   collapsedCaptionRef,
   onOpen,
-}: ReelCollapsedCaptionSectionProps) {
+}: ReelCollapsedCaptionProps) {
   const [captionPreview, setCaptionPreview] = useState<string | null>(null);
 
   return (
