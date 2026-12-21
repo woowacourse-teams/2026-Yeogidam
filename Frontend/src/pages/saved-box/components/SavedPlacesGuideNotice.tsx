@@ -1,5 +1,11 @@
 import React from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 import Svg, {Path} from 'react-native-svg';
 
@@ -21,19 +27,26 @@ function OpenBookIcon() {
 }
 
 type SavedPlacesGuideNoticeProps = {
-  topOffset: number;
+  /** 주면 이 높이에 겹쳐 띄우고, 없으면 놓인 자리에 그대로 그립니다. */
+  topOffset?: number;
   onOpenGuide: () => void;
+  style?: StyleProp<ViewStyle>;
 };
 
 export function SavedPlacesGuideNotice({
   topOffset,
   onOpenGuide,
+  style,
 }: SavedPlacesGuideNoticeProps) {
   return (
     <View
       testID="saved-places-guide-overlay"
       pointerEvents="box-none"
-      style={[styles.overlay, {top: topOffset}]}>
+      style={[
+        topOffset === undefined ? styles.inline : styles.overlay,
+        topOffset === undefined ? null : {top: topOffset},
+        style,
+      ]}>
       <Pressable
         testID="saved-places-guide-card"
         accessibilityRole="button"
@@ -58,6 +71,9 @@ export function SavedPlacesGuideNotice({
 }
 
 const styles = StyleSheet.create({
+  inline: {
+    alignSelf: 'stretch',
+  },
   overlay: {
     position: 'absolute',
     left: 24,

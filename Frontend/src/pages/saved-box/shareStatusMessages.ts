@@ -1,11 +1,5 @@
 import type {HistoryReel} from '../../entities/content/types';
 
-/**
- * 링크 저장 요청을 서버가 받아 장소 찾기를 시작했을 때 읽어 줍니다.
- * 최근 공유 줄이 보이면 그 썸네일로 포커스를 옮기고, 줄이 없을 때만 이 문구를 읽습니다.
- */
-export const SHARE_ACCEPTED_MESSAGE = '링크를 받았어요. 장소를 찾는 중이에요.';
-
 /** Instagram 공유 시트로 보낸 링크를 앱에서 처리하기 시작했을 때 읽어 줍니다. */
 export const SHARE_PROCESSING_MESSAGE = '공유한 링크에서 장소를 찾는 중이에요.';
 

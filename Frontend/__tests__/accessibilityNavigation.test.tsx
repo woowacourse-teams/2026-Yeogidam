@@ -7,6 +7,7 @@ import {CategoryFilterChips} from '../src/components/CategoryFilterChips';
 import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {PlaceTabs} from '../src/pages/place-detail/components/PlaceTabs';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
+import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {getRecentShareAccessibilityLabel} from '../src/pages/saved-box/shareStatusMessages';
 import type {HistoryReel} from '../src/entities/content/types';
@@ -95,12 +96,11 @@ describe('최근 공유', () => {
   } as HistoryReel;
 
   test('제목은 제목으로 읽히고, 링크 추가·전체보기 동작을 바로 실행할 수 있다', async () => {
-    const onPressAdd = jest.fn();
     const onPressViewAll = jest.fn();
     const renderer = await render(
       <RecentSharesSection
-        onPressAdd={onPressAdd}
         onPressViewAll={onPressViewAll}
+        onSaveLink={jest.fn()}
         reels={[reel]}
       />,
     );
@@ -113,10 +113,35 @@ describe('최근 공유', () => {
       {name: 'addLink', label: '링크 추가'},
       {name: 'viewAll', label: '전체보기'},
     ]);
-    title.props.onAccessibilityAction(action('addLink'));
-    expect(onPressAdd).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByType(SavedPlacesLinkDialog).props.visible).toBe(false);
+    await ReactTestRenderer.act(async () => {
+      title.props.onAccessibilityAction(action('addLink'));
+    });
+    expect(renderer.root.findByType(SavedPlacesLinkDialog).props.visible).toBe(true);
     title.props.onAccessibilityAction(action('viewAll'));
     expect(onPressViewAll).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('공유한 것이 없으면 전체보기 없이 링크 추가만 둔다', async () => {
+    const renderer = await render(
+      <RecentSharesSection
+        onPressViewAll={jest.fn()}
+        onSaveLink={jest.fn()}
+        reels={[]}
+      />,
+    );
+
+    const title = renderer.root.findByProps({accessibilityRole: 'header'});
+    expect(title.props.accessibilityActions).toEqual([
+      {name: 'addLink', label: '링크 추가'},
+    ]);
+    expect(
+      renderer.root.findAllByProps({accessibilityLabel: '최근 공유 전체보기'}),
+    ).toHaveLength(0);
+    const addButton = renderer.root.findByProps({accessibilityLabel: '링크 추가'});
+    await ReactTestRenderer.act(async () => addButton.props.onPress());
+    expect(renderer.root.findByType(SavedPlacesLinkDialog).props.visible).toBe(true);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });

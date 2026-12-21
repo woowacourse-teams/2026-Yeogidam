@@ -22,6 +22,8 @@ type SavedBoxListProps = {
     title: string;
     description: string;
   } | null;
+  /** 빈 결과 안내 아래 "저장 방법 알아보기"를 눌렀을 때입니다. 아무것도 담지 않은 보관함에서만 줍니다. */
+  onOpenGuide?: () => void;
   isEditing: boolean;
   selectedIds: ReadonlySet<string>;
   onLongPressItem: () => void;
@@ -43,6 +45,7 @@ type SavedBoxListProps = {
 export function SavedBoxList({
   view,
   emptyResult,
+  onOpenGuide,
   isEditing,
   selectedIds,
   onLongPressItem,
@@ -60,6 +63,7 @@ export function SavedBoxList({
         description={emptyResult.description}
         title={emptyResult.title}
         variant={emptyResult.variant}
+        onOpenGuide={onOpenGuide}
       />
     );
   }

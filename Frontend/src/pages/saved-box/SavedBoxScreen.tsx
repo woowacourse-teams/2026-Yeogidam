@@ -6,7 +6,6 @@ import {
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
 import { clearShareResult } from '../../lib/share-intent';
-import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
 import { useIsGuest } from '../../lib/auth/session';
 import React, {
   useCallback,
@@ -52,10 +51,7 @@ import type { SavedPlacesApiError } from '../../entities/info/types';
 import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
-import {
-  LinkDialogSection,
-  type SaveLinkResult,
-} from './components/LinkDialogSection';
+import type { SaveLinkResult } from './components/LinkDialogSection';
 import type { SavedPlacesEmptyResultVariant } from './components/SavedPlacesEmptyResult';
 import { SavedPlacesSearchPanel } from './components/SavedPlacesSearchPanel';
 import { SavedPlacesSkeleton } from './components/SavedPlacesSkeleton';
@@ -86,7 +82,6 @@ import { getHistoryReelPlaceCount } from '../../entities/content/history-api';
 import { announce } from '../../lib/accessibility';
 import {
   getShareCompletedMessage,
-  SHARE_ACCEPTED_MESSAGE,
   SHARE_FAILED_MESSAGE,
   SHARE_PROCESSING_MESSAGE,
   SHARE_STILL_PROCESSING_MESSAGE,
@@ -224,8 +219,6 @@ export function SavedBoxScreen({
   const initialScrollOffsetRef = useRef(initialScrollOffset);
   const hasRestoredInitialScrollRef = useRef(false);
   const { bottom: bottomInset } = useSafeAreaInsets();
-  // 🤝 링크 입력창 열림. 최근 공유 줄(+ 버튼)이 열고 LinkDialogSection이 닫습니다.
-  const [isDialogVisible, setIsDialogVisible] = useState(false);
   // 🤝 장소/게시물 탭. 토글·그리드·편집·무한 스크롤이 함께 씁니다.
   const [libraryView, setLibraryView] = useState<SavedLibraryView>('posts');
   // 🤝 편집 중인지와 고른 항목입니다. 탭을 바꾸면 편집이 끝나므로, 편집하는 것은 늘 지금 탭(libraryView)의 항목입니다.
@@ -334,11 +327,6 @@ export function SavedBoxScreen({
   // 이 화면에서 장소 찾기를 시작한 공유입니다. 상태 확인 폴링이 90초 뒤 멈춰도
   // 최근 공유 목록에서 끝난 것을 보고 결과를 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
-  // 🤝 최근 공유 줄에서 초점을 옮길 공유. 링크 입력창이 저장 뒤 요청하고 최근 공유 줄이 받습니다.
-  const [recentShareFocusRequest, setRecentShareFocusRequest] = useState<{
-    reelId: string;
-    requestId: number;
-  } | null>(null);
   const shareAnnounceTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const timers = shareAnnounceTimersRef.current;
@@ -365,6 +353,11 @@ export function SavedBoxScreen({
   );
   const hasSavedPlaces =
     places.length > 0 || postReels.length > 0 || sharedReels.length > 0 || postError !== null;
+  // 검색 헤더, 최근 공유 줄, 토글이 있는 보관함 모양으로 그릴지입니다. 회원은 한 번 불러온 뒤로는 비어 있어도 이 모양을 지켜,
+  // 공유가 끝나 목록을 다시 읽거나 다시 읽기가 실패해도 최근 공유 줄과 링크 입력창이 사라지지 않게 합니다.
+  // 비회원은 빈 보관함에서 로그인 안내를 봅니다.
+  const showsLibrary =
+    hasSavedPlaces || (!isGuest && hasLoadedPlacesRef.current);
   // 🤝 고른 카테고리. 카테고리 칩, 장소 그리드 필터, 빈 결과 안내가 함께 씁니다.
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const activeCategory = selectedCategory;
@@ -811,22 +804,6 @@ export function SavedBoxScreen({
     };
   }, [isGuest, loadPostPage, loadSavedPlaces, queueCompletedRefresh]);
 
-  const openDialog = () => {
-    if (isGuest) {
-      showGuestLoginPrompt();
-      return;
-    }
-    analytics.button('add_link');
-    analytics.modal('link_dialog');
-    setIsDialogVisible(true);
-  };
-
-  const hideDialog = useCallback(() => setIsDialogVisible(false), []);
-
-  const focusRecentShare = useCallback((reelId: string) => {
-    setRecentShareFocusRequest({reelId, requestId: Date.now()});
-  }, []);
-
   // 진행 카드와 공유 상태만 바꾸고, 입력창을 닫거나 오류를 보여 주는 일은 LinkDialogSection이 결과를 보고 합니다.
   const saveLink = async (value: string): Promise<SaveLinkResult> => {
     const normalizedUrl =
@@ -879,18 +856,10 @@ export function SavedBoxScreen({
       const {status} = response;
       const isFinished = status === 'COMPLETED' || status === 'FAILED';
       if (!isFinished) watchedReelIdsRef.current.add(response.reelId);
-      if (hasSavedPlaces) {
-        // 입력창이 닫힌 뒤 포커스가 갈 곳이 없으므로 방금 추가한 공유로 옮깁니다.
-        // 썸네일 label이 진행 상태를 읽어 주므로 따로 안내하지 않습니다.
-        if (isFinished) announcedResultIdsRef.current.add(response.reelId);
-        return {status: 'saved', focusReelId: response.reelId};
-      }
-      if (isFinished) {
-        announceExtractionResult(response.reelId, status).catch(() => undefined);
-      } else {
-        announce(SHARE_ACCEPTED_MESSAGE);
-      }
-      return {status: 'saved', focusReelId: null};
+      // 입력창이 닫힌 뒤 포커스가 갈 곳이 없으므로 방금 추가한 공유로 옮깁니다.
+      // 썸네일 label이 진행 상태를 읽어 주므로 따로 안내하지 않습니다.
+      if (isFinished) announcedResultIdsRef.current.add(response.reelId);
+      return {status: 'saved', focusReelId: response.reelId};
       // v2 대기함 흐름 복원 시:
       // if (response.saveMode === 'REVIEW_QUEUE') onOpenInbox?.();
     } catch (submitError) {
@@ -1635,6 +1604,8 @@ export function SavedBoxScreen({
     isSearching,
     onNestedBackStateChange,
   ]);
+  const hasEditableItems =
+    libraryView === 'places' ? filteredPlaces.length > 0 : visiblePostReels.length > 0;
   // 장소/게시물 토글과 카테고리 칩. 스크롤 내용 안에 한 번(자리 확보), 위에 겹쳐 한 번 그립니다.
   const libraryBar = (
     <View style={styles.libraryBar}>
@@ -1646,9 +1617,11 @@ export function SavedBoxScreen({
         view={libraryView}
         onChangeView={handleChangeLibraryView}
         isEditing={isEditing}
-        onPressEdit={handlePressEdit}
+        // 지금 탭에 고를 항목이 없으면 편집할 것이 없어 버튼을 숨깁니다. 편집 중에는 취소할 수 있게 둡니다.
+        onPressEdit={isEditing || hasEditableItems ? handlePressEdit : undefined}
       />
-      {libraryView === 'places' ? (
+      {/* 저장한 장소가 없으면 고를 카테고리도 없어 칩을 숨깁니다. */}
+      {libraryView === 'places' && (places.length > 0 || isSearching) ? (
         <CategoryFilterChips
           categories={PLACE_CATEGORIES}
           selectedCategory={activeCategory}
@@ -1681,10 +1654,10 @@ export function SavedBoxScreen({
     />
   );
 
-  // 헤더 아래 오류 띠입니다. 장소가 있으면 헤더가 내용 위에 떠 있으므로 첫 띠를 헤더 높이만큼 내립니다.
+  // 헤더 아래 오류 띠입니다. 보관함 모양이면 헤더가 내용 위에 떠 있으므로 첫 띠를 헤더 높이만큼 내립니다.
   const banners = (
     <>
-      {error && hasSavedPlaces ? (
+      {error && showsLibrary ? (
         <ErrorBanner
           message={error.message}
           numberOfLines={1}
@@ -1696,7 +1669,7 @@ export function SavedBoxScreen({
                 }
               : undefined
           }
-          style={hasSavedPlaces && styles.bannerBelowHeader}
+          style={showsLibrary && styles.bannerBelowHeader}
         />
       ) : null}
       {deleteError ? (
@@ -1713,29 +1686,40 @@ export function SavedBoxScreen({
               : undefined
           }
           style={
-            hasSavedPlaces && !(error && hasSavedPlaces) && styles.bannerBelowHeader
+            showsLibrary && !error && styles.bannerBelowHeader
           }
         />
       ) : null}
     </>
   );
 
+  // 아직 아무것도 담지 않은 보관함이면 빈 안내 아래에 저장 방법 안내를 함께 둡니다.
+  const isLibraryEmpty =
+    !isSearching &&
+    places.length === 0 &&
+    postReels.length === 0 &&
+    recentRowReels.length === 0 &&
+    postError === null;
+
   const renderListContent = () => (
     <View style={styles.container}>
-      {hasSavedPlaces ? (
+      {showsLibrary ? (
         <SavedBoxStickyLayout
           header={savedPlacesHeader}
           banners={banners}
           hasBanner={Boolean(error || deleteError)}
           bar={libraryBar}
           aboveBar={
-            <RecentSharesSection
-              reels={recentRowReels}
-              onPressReel={handleOpenRecentReel}
-              onPressViewAll={handleOpenHistory}
-              onPressAdd={openDialog}
-              focusRequest={recentShareFocusRequest}
-            />
+            // 비회원은 공유할 수 없어 최근 공유 줄을 그리지 않습니다.
+            isGuest ? null : (
+              <RecentSharesSection
+                reels={recentRowReels}
+                onPressReel={handleOpenRecentReel}
+                onPressViewAll={handleOpenHistory}
+                onSaveLink={saveLink}
+                onRequireLogin={onRequireLogin}
+              />
+            )
           }
           fillContent={emptyResult !== null}
           scrollViewRef={scrollViewRef}
@@ -1769,6 +1753,14 @@ export function SavedBoxScreen({
           <SavedBoxList
             view={libraryView}
             emptyResult={emptyResult}
+            onOpenGuide={
+              isLibraryEmpty
+                ? () => {
+                    analytics.button('empty_open_guide');
+                    onOpenGuide?.();
+                  }
+                : undefined
+            }
             isEditing={isEditing}
             selectedIds={selectedIds}
             onLongPressItem={enterEditMode}
@@ -1838,7 +1830,6 @@ export function SavedBoxScreen({
             />
           ) : (
             <SavedPlacesEmptyState
-              isGuest={isGuest}
               onLogin={() => {
                 analytics.button('empty_login');
                 onAuthenticationRequired?.();
@@ -1880,13 +1871,6 @@ export function SavedBoxScreen({
   return (
     <View style={styles.container}>
       {renderListContent()}
-      <LinkDialogSection
-        visible={isDialogVisible}
-        onHide={hideDialog}
-        onSaveLink={saveLink}
-        onFocusRecentShare={focusRecentShare}
-        onRequireLogin={onRequireLogin}
-      />
     </View>
   );
 }

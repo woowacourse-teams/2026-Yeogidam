@@ -75,6 +75,11 @@ async function renderAndSave() {
       <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
     );
   });
+  // 사용자처럼 최근 공유 줄의 "+ 링크 추가"를 눌러 입력창을 연 뒤 저장합니다.
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '링크 추가'}).props.onPress();
+  });
+  expect(renderer.root.findByType(SavedPlacesLinkDialog).props.visible).toBe(true);
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesLinkDialog).props.onChangeValue(LINK);
   });
@@ -104,8 +109,8 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
   const reel = {...serverReel('8'), processing_status: 'COMPLETED' as const};
   const props = {
     reels: [reel],
-    onPressAdd: jest.fn(),
     onPressViewAll: jest.fn(),
+    onSaveLink: jest.fn(),
   };
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -129,14 +134,14 @@ test('최근 공유 장소 수 조회 실패 시 완료 항목은 계속 표시�
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <RecentSharesSection reels={[reel]} onPressAdd={jest.fn()} onPressViewAll={jest.fn()} />,
+      <RecentSharesSection reels={[reel]} onPressViewAll={jest.fn()} onSaveLink={jest.fn()} />,
     );
   });
 
   expect(renderer.root.findAllByType(Text).map(node => node.props.children)).toContain('완료');
   await ReactTestRenderer.act(async () => {
     renderer.update(
-      <RecentSharesSection reels={[{...reel}]} onPressAdd={jest.fn()} onPressViewAll={jest.fn()} />,
+      <RecentSharesSection reels={[{...reel}]} onPressViewAll={jest.fn()} onSaveLink={jest.fn()} />,
     );
   });
   expect(getHistoryReelPlaceCount).toHaveBeenCalledTimes(1);
