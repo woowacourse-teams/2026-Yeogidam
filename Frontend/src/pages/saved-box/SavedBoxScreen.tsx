@@ -1604,6 +1604,8 @@ export function SavedBoxScreen({
     isSearching,
     onNestedBackStateChange,
   ]);
+  const hasEditableItems =
+    libraryView === 'places' ? filteredPlaces.length > 0 : visiblePostReels.length > 0;
   // 장소/게시물 토글과 카테고리 칩. 스크롤 내용 안에 한 번(자리 확보), 위에 겹쳐 한 번 그립니다.
   const libraryBar = (
     <View style={styles.libraryBar}>
@@ -1615,7 +1617,8 @@ export function SavedBoxScreen({
         view={libraryView}
         onChangeView={handleChangeLibraryView}
         isEditing={isEditing}
-        onPressEdit={handlePressEdit}
+        // 지금 탭에 고를 항목이 없으면 편집할 것이 없어 버튼을 숨깁니다. 편집 중에는 취소할 수 있게 둡니다.
+        onPressEdit={isEditing || hasEditableItems ? handlePressEdit : undefined}
       />
       {/* 저장한 장소가 없으면 고를 카테고리도 없어 칩을 숨깁니다. */}
       {libraryView === 'places' && (places.length > 0 || isSearching) ? (

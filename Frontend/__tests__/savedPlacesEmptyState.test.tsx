@@ -103,6 +103,16 @@ describe('회원 빈 보관함', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
+  test('지금 탭에 고를 항목이 없으면 편집 버튼을 숨긴다', async () => {
+    const renderer = await renderScreen(<SavedBoxScreen onOpenDetail={jest.fn()} />);
+
+    for (const toggle of renderer.root.findAllByType(SavedPlacesViewToggle)) {
+      expect(toggle.props.onPressEdit).toBeUndefined();
+    }
+    expect(renderer.root.findAllByProps({accessibilityLabel: '보관함 편집'})).toHaveLength(0);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
   test('공유한 것이 있으면 저장 방법 안내는 두지 않는다', async () => {
     jest.mocked(getHistoryReels).mockResolvedValue({
       reels: [
