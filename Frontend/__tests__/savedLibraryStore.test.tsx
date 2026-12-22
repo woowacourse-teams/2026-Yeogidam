@@ -4,7 +4,7 @@ import TestRenderer, {act} from 'react-test-renderer';
 import {subscribeRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
-import {getSavedPlaces} from '../src/entities/info/api';
+import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
 import {
   saveCachedSavedPlaces,
   saveCachedSavedPostsFirstPage,
@@ -12,6 +12,7 @@ import {
 import {
   COMPLETED_REFRESH_DELAYS_MS,
   SAVED_LIBRARY_POLL_INTERVAL_MS,
+  deleteSavedPlacesInStore,
   getSavedPlacesState,
   getSavedPostsState,
   loadMoreSavedPosts,
@@ -27,7 +28,10 @@ import type {SavedPlaceListItem} from '../src/entities/info/types';
 import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {syncSavedPlaceFolderIds} from '../src/lib/usePlaceFolders';
 
-jest.mock('../src/entities/info/api', () => ({getSavedPlaces: jest.fn()}));
+jest.mock('../src/entities/info/api', () => ({
+  getSavedPlaces: jest.fn(),
+  deleteSavedPlaces: jest.fn(),
+}));
 jest.mock('../src/entities/content/saved-media-api', () => ({getSavedMedia: jest.fn()}));
 jest.mock('../src/lib/usePlaceFolders', () => ({syncSavedPlaceFolderIds: jest.fn()}));
 jest.mock('../src/entities/info/savedLibraryCache', () => ({
@@ -119,6 +123,7 @@ beforeEach(() => {
   poller.__reset();
   jest.clearAllMocks();
   jest.mocked(getSavedPlaces).mockResolvedValue([savedPlace('a')]);
+  jest.mocked(deleteSavedPlaces).mockResolvedValue();
   jest.mocked(getSavedMedia).mockResolvedValue({reels: [reel('post-1')], nextCursor: null});
 });
 
@@ -159,6 +164,68 @@ describe('다시 받기', () => {
     await expect(refreshSavedPlaces()).rejects.toBe(error);
 
     expect(getSavedPlacesState()).toEqual({items: [savedPlace('a')], isLoading: false, error});
+  });
+});
+
+describe('삭제', () => {
+  test('서버에서 지운 뒤 목록에서 빼고, 폴더 store와 기기 캐시에도 넘긴다', async () => {
+    jest.mocked(getSavedPlaces).mockResolvedValueOnce([savedPlace('a'), savedPlace('b')]);
+    await refreshSavedPlaces();
+    jest.clearAllMocks();
+
+    await deleteSavedPlacesInStore(['saved-a']);
+
+    expect(deleteSavedPlaces).toHaveBeenCalledWith(['saved-a']);
+    expect(getSavedPlacesState().items).toEqual([savedPlace('b')]);
+    expect(syncSavedPlaceFolderIds).toHaveBeenCalledWith([savedPlace('b')]);
+    expect(saveCachedSavedPlaces).toHaveBeenCalledWith([savedPlace('b')]);
+    expect(getSavedPlaces).not.toHaveBeenCalled();
+  });
+
+  test('삭제 전에 나간 요청의 응답이 늦게 와도 지운 장소가 다시 보이지 않는다', async () => {
+    jest.mocked(getSavedPlaces).mockResolvedValueOnce([savedPlace('a'), savedPlace('b')]);
+    await refreshSavedPlaces();
+    // 공유 완료를 보고 나간 요청. 이 시점 목록에는 a가 있다.
+    let resolveOld!: (items: SavedPlaceListItem[]) => void;
+    jest.mocked(getSavedPlaces).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    const oldRequest = refreshSavedPlaces();
+
+    await deleteSavedPlacesInStore(['saved-a']);
+    // 삭제 뒤에 부르면 받는 중인 옛 요청을 같이 쓰지 않고 새로 보낸다.
+    jest.mocked(getSavedPlaces).mockResolvedValueOnce([savedPlace('b')]);
+    const newRequest = refreshSavedPlaces();
+    resolveOld([savedPlace('a'), savedPlace('b')]);
+    await oldRequest;
+    await newRequest;
+
+    expect(getSavedPlaces).toHaveBeenCalledTimes(3);
+    expect(getSavedPlacesState().items).toEqual([savedPlace('b')]);
+  });
+
+  test('실패하면 목록을 그대로 두고 오류를 던진다', async () => {
+    await refreshSavedPlaces();
+    const error = new Error('네트워크');
+    jest.mocked(deleteSavedPlaces).mockRejectedValueOnce(error);
+
+    await expect(deleteSavedPlacesInStore(['saved-a'])).rejects.toBe(error);
+
+    expect(getSavedPlacesState().items).toEqual([savedPlace('a')]);
+  });
+
+  test('삭제 중에 다른 계정으로 바뀌면 새 계정의 목록은 건드리지 않는다', async () => {
+    await setSession({status: 'member', memberId: 'member-1'});
+    await refreshSavedPlaces();
+    let resolveDelete!: () => void;
+    jest.mocked(deleteSavedPlaces).mockReturnValueOnce(new Promise(resolve => { resolveDelete = resolve; }));
+    const deleting = deleteSavedPlacesInStore(['saved-a']);
+
+    await setSession({status: 'member', memberId: 'member-2'});
+    jest.mocked(getSavedPlaces).mockResolvedValueOnce([savedPlace('a')]);
+    await refreshSavedPlaces();
+    resolveDelete();
+    await deleting;
+
+    expect(getSavedPlacesState().items).toEqual([savedPlace('a')]);
   });
 });
 

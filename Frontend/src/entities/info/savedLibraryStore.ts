@@ -9,7 +9,7 @@ import {
 } from '../content/recent-shares-poller';
 import {getSavedMedia} from '../content/saved-media-api';
 import type {HistoryCursor, HistoryReel} from '../content/types';
-import {getSavedPlaces} from './api';
+import {deleteSavedPlaces, getSavedPlaces} from './api';
 import {saveCachedSavedPlaces, saveCachedSavedPostsFirstPage} from './savedLibraryCache';
 import {takePrefetchedSavedPlaces} from './savedPlacesPrefetch';
 import type {SavedPlaceListItem} from './types';
@@ -67,7 +67,7 @@ const postsListeners = new Set<() => void>();
 let generation = 0;
 let placesInFlight: Promise<SavedPlaceListItem[]> | null = null;
 let postsInFlight: Promise<HistoryReel[]> | null = null;
-/** 요청마다 올려서, 마지막 요청의 응답만 목록에 넣는다. */
+/** 요청마다 올려서, 마지막 요청의 응답만 목록에 넣는다. 목록을 직접 고칠 때도 올려서 그 전에 나간 요청의 응답을 버린다. */
 let placesRequestId = 0;
 let postsRequestId = 0;
 
@@ -122,6 +122,25 @@ export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
     })
     .catch(() => undefined);
   return request;
+}
+
+/**
+ * 저장 장소를 서버에서 지우고, 성공하면 목록에서도 뺀다. 실패하면 목록은 그대로 두고 오류를 던진다.
+ * 다시 받지 않고 직접 빼므로, 삭제 전에 나간 요청의 응답(지운 장소가 들어 있다)은 버린다.
+ */
+export async function deleteSavedPlacesInStore(savedPlaceIds: string[]): Promise<void> {
+  const requestGeneration = generation;
+  await deleteSavedPlaces(savedPlaceIds);
+  if (requestGeneration !== generation) return;
+
+  placesRequestId += 1;
+  placesInFlight = null;
+  if (placesState.items === null) return;
+  const deletedIds = new Set(savedPlaceIds);
+  const items = placesState.items.filter(item => !deletedIds.has(item.id));
+  syncSavedPlaceFolderIds(items);
+  saveCachedSavedPlaces(items);
+  setPlacesState({...placesState, items, isLoading: false});
 }
 
 /** 게시물 첫 페이지를 다시 받는다. 받는 중이면 그 요청을 같이 쓰고, 더 받던 요청의 응답은 버린다. */
