@@ -214,7 +214,7 @@ describe('폴러 구독', () => {
     screen.unmount();
   });
 
-  test('새로 완료된 공유가 생기면 정해진 간격으로 장소를 다시 받는다', async () => {
+  test('새로 완료된 공유가 생기면 장소를 다시 받는다', async () => {
     const screen = mount('places');
     poller.__emit({reels: [reel('old')], nextCursor: null});
     await flush(10_000);
