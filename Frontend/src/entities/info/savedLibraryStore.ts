@@ -25,8 +25,12 @@ import type {SavedPlaceListItem} from './types';
 
 /** 폴러를 구독하는 주기. 폴러는 구독자 중 가장 짧은 주기로 돌아서, 보관함이 열려 있으면 3초로 받는다. */
 export const SAVED_LIBRARY_POLL_INTERVAL_MS = 5_000;
-/** 공유가 완료돼도 저장 장소·게시물이 목록에 늦게 잡힐 수 있어, 이 간격으로 몇 번 다시 받는다. */
-export const COMPLETED_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
+/**
+ * 새 완료를 감지한 뒤 장소·게시물을 다시 받는 시각.
+ * 백엔드가 장소 저장과 완료 상태 변경을 한 트랜잭션으로 묶어서(MediaExtractionResultWriter.recordSuccess),
+ * 완료가 보이면 저장 장소도 이미 들어가 있다. 그래서 한 번만 받는다.
+ */
+export const COMPLETED_REFRESH_DELAYS_MS = [0];
 
 export type SavedPlacesState = {
   /** 아직 한 번도 받지 못했으면 null. */
