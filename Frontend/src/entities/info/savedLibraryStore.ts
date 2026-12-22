@@ -67,6 +67,8 @@ const postsListeners = new Set<() => void>();
 let generation = 0;
 let placesInFlight: Promise<SavedPlaceListItem[]> | null = null;
 let postsInFlight: Promise<HistoryReel[]> | null = null;
+/** 요청마다 올려서, 마지막 요청의 응답만 목록에 넣는다. */
+let placesRequestId = 0;
 let postsRequestId = 0;
 
 let pollerSubscription: RecentSharesSubscription | null = null;
@@ -95,10 +97,11 @@ export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
   if (placesInFlight) return placesInFlight;
 
   const requestGeneration = generation;
+  const requestId = ++placesRequestId;
   if (placesState.items === null) setPlacesState({...placesState, isLoading: true});
   const request = (takePrefetchedSavedPlaces() ?? getSavedPlaces()).then(
     items => {
-      if (requestGeneration === generation) {
+      if (requestGeneration === generation && requestId === placesRequestId) {
         syncSavedPlaceFolderIds(items);
         saveCachedSavedPlaces(items);
         setPlacesState({items, isLoading: false, error: null});
@@ -106,7 +109,7 @@ export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
       return items;
     },
     error => {
-      if (requestGeneration === generation) {
+      if (requestGeneration === generation && requestId === placesRequestId) {
         setPlacesState({...placesState, isLoading: false, error});
       }
       throw error;
