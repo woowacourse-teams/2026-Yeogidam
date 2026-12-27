@@ -1,32 +1,17 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
-import {usePostHog} from 'posthog-react-native';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
-import {trackActionFinished} from '../../../analytics/uiEvents';
 import {PlaceListRow} from '../../../components/place/PlaceListRow';
 import {historyReelPlaceToPlace} from '../../../entities/content/convert';
-import {getHistoryReelDetail} from '../../../entities/content/history-api';
-import {saveMediaPlace} from '../../../entities/content/saved-media-api';
-import type {HistoryReel, HistoryReelPlace} from '../../../entities/content/types';
-import {deleteSavedPlaces} from '../../../entities/info/api';
+import type {HistoryReel} from '../../../entities/content/types';
 import type {Place} from '../../../entities/place/types';
-import {useScreenReaderEnabled, announce} from '../../../lib/accessibility';
-import {showAlert} from '../../../lib/app-alert';
+import {useScreenReaderEnabled} from '../../../lib/accessibility';
 import {useIsGuest} from '../../../lib/auth/session';
-import {
-  PLACE_SAVED_MESSAGE,
-  PLACE_UNSAVED_MESSAGE,
-  subscribeSavedPlaceChanged,
-} from '../../../lib/saved-place-events';
+import {useReelPlaces} from '../useReelPlaces';
 import {ReelReportSection} from './ReelReportSection';
-
-type PlacesState =
-  | {status: 'loading'}
-  | {status: 'error'}
-  | {status: 'ready'; places: HistoryReelPlace[]};
 
 type ReelPlacesSectionProps = {
   reel: HistoryReel;
@@ -62,92 +47,9 @@ export function ReelPlacesSection({
 }: ReelPlacesSectionProps) {
   // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
   const isGuest = useIsGuest();
-  const posthog = usePostHog();
   const screenReaderEnabled = useScreenReaderEnabled();
-  const [placesState, setPlacesState] = useState<PlacesState>({
-    status: 'loading',
-  });
-  const [savingPlaceIds, setSavingPlaceIds] = useState<Set<string>>(new Set());
+  const {placesState, savingPlaceIds, toggleSavedPlace} = useReelPlaces({reel, onNotice});
   const [sheetHeaderHeight, setSheetHeaderHeight] = useState(0);
-
-  // 이 화면 위에 연 장소 상세에서 북마크를 바꾸면 돌아왔을 때 아이콘이 맞도록 반영합니다.
-  useEffect(
-    () =>
-      subscribeSavedPlaceChanged(({placeId, savedPlaceId}) => {
-        setPlacesState(current =>
-          current.status !== 'ready'
-            ? current
-            : {
-                ...current,
-                places: current.places.map(item =>
-                  item.place?.id === placeId ? {...item, savedPlaceId} : item,
-                ),
-              },
-        );
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    let isMounted = true;
-    setPlacesState({status: 'loading'});
-    getHistoryReelDetail(reel)
-      .then(detail => {
-        if (!isMounted) {
-          return;
-        }
-        setPlacesState({
-          status: 'ready',
-          places: detail.extraction?.extraction_places ?? [],
-        });
-      })
-      .catch(() => {
-        if (isMounted) {
-          setPlacesState({status: 'error'});
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [reel]);
-
-  const toggleSavedPlace = useCallback(async (item: HistoryReelPlace) => {
-    const placeId = item.place?.id;
-    if (!placeId || savingPlaceIds.has(placeId)) return;
-    setSavingPlaceIds(current => new Set(current).add(placeId));
-    const actionName = item.savedPlaceId ? 'reel_place_unbookmark' : 'reel_place_bookmark';
-    try {
-      let savedPlaceId: string | null;
-      if (item.savedPlaceId) {
-        await deleteSavedPlaces([item.savedPlaceId]);
-        savedPlaceId = null;
-      } else {
-        savedPlaceId = await saveMediaPlace(reel.id, placeId);
-      }
-      trackActionFinished(posthog, actionName, 'success');
-      setPlacesState(current => current.status !== 'ready' ? current : {
-        ...current,
-        places: current.places.map(place => place.place?.id === placeId
-          ? {...place, savedPlaceId}
-          : place),
-      });
-      const message = savedPlaceId ? PLACE_SAVED_MESSAGE : PLACE_UNSAVED_MESSAGE;
-      onNotice(message);
-      // 화면 아래 토스트는 스크린 리더가 읽지 않으므로 결과를 따로 안내합니다.
-      announce(message);
-    } catch (error) {
-      trackActionFinished(posthog, actionName, 'failure', {
-        failure_type: (error as {errorCode?: string}).errorCode ?? 'unknown',
-      });
-      showAlert('장소를 저장하지 못했어요.', (error as {message?: string}).message);
-    } finally {
-      setSavingPlaceIds(current => {
-        const next = new Set(current);
-        next.delete(placeId);
-        return next;
-      });
-    }
-  }, [onNotice, posthog, reel.id, savingPlaceIds]);
 
   const placesCount =
     placesState.status === 'ready' ? placesState.places.length : 0;

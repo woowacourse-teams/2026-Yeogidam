@@ -4,7 +4,13 @@ import ReactTestRenderer from 'react-test-renderer';
 
 import {getHistoryReelDetail, reportHistoryReel} from '../src/entities/content/history-api';
 import {saveMediaPlace} from '../src/entities/content/saved-media-api';
-import {deleteSavedPlaces} from '../src/entities/info/api';
+import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
+import {
+  getSavedPlacesState,
+  refreshSavedPlaces,
+  resetSavedLibraryForTesting,
+} from '../src/entities/info/savedLibraryStore';
+import type {SavedPlaceListItem} from '../src/entities/info/types';
 import {showAlert} from '../src/lib/app-alert';
 import type {HistoryReel} from '../src/entities/content/types';
 import {
@@ -24,7 +30,10 @@ jest.mock('../src/entities/content/history-api', () => ({
   reportHistoryReel: jest.fn(),
 }));
 jest.mock('../src/entities/content/saved-media-api', () => ({saveMediaPlace: jest.fn()}));
-jest.mock('../src/entities/info/api', () => ({deleteSavedPlaces: jest.fn()}));
+jest.mock('../src/entities/info/api', () => ({
+  deleteSavedPlaces: jest.fn(),
+  getSavedPlaces: jest.fn(),
+}));
 jest.mock('../src/lib/app-alert', () => ({showAlert: jest.fn()}));
 
 const LONG_CAPTION =
@@ -394,6 +403,34 @@ test('장소 북마크 버튼은 savedPlaceId로 표시하고 활성화와 해�
   });
   expect(deleteSavedPlaces).toHaveBeenCalledWith(['99']);
   expect(texts(renderer)).toContain('보관함과 지도에서 뺐어요');
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('북마크를 해제하면 저장 장소 store에서도 빠진다', async () => {
+  const saved = (id: string) => ({id, folderIds: [], place: {id}}) as unknown as SavedPlaceListItem;
+  jest.mocked(getSavedPlaces).mockResolvedValue([saved('99'), saved('100')]);
+  await refreshSavedPlaces();
+  const {renderer} = await render();
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '카페 온월 북마크하기'}).props.onPress();
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '카페 온월 북마크 해제'}).props.onPress();
+  });
+  expect(getSavedPlacesState().items?.map(item => item.id)).toEqual(['100']);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+  resetSavedLibraryForTesting();
+});
+
+test('북마크에 실패하면 안내하고 아이콘을 그대로 둔 채 다시 누를 수 있다', async () => {
+  jest.mocked(saveMediaPlace).mockRejectedValue({message: '네트워크 오류'});
+  const {renderer} = await render();
+  const button = () => renderer.root.findByProps({accessibilityLabel: '카페 온월 북마크하기'});
+  await ReactTestRenderer.act(async () => {
+    button().props.onPress();
+  });
+  expect(showAlert).toHaveBeenCalledWith('장소를 저장하지 못했어요.', '네트워크 오류');
+  expect(button().props.disabled).toBe(false);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 

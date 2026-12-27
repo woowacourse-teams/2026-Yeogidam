@@ -68,7 +68,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ## 계획
 - [x] 1. `useReelReport`로 제보 상태와 API 호출 빼기
-- [ ] 2. `useReelPlaces`로 장소 불러오기, 북마크, 다른 화면 북마크 구독 빼기
+- [x] 2. `useReelPlaces`로 장소 불러오기, 북마크, 다른 화면 북마크 구독 빼기
 - [ ] 3. 화면을 끄는 테스트를 지금 코드로 먼저 만든 뒤, `useReelSheetGesture`로 시트 끌기와 캡션 묶음 빼기. 옮긴 상태의 🤝 주석 6개 지우기
 - [ ] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
 - [ ] 5. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
