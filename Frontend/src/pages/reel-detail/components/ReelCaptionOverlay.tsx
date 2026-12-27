@@ -29,7 +29,7 @@ function formatSharedDate(createdAt: string) {
 type ReelCaptionOverlayProps = {
   /** 펼쳐진 상태인지. 접히는 애니메이션 동안에는 false로 그려지고, 끝나면 그리지 않습니다. */
   isOpen: boolean;
-  /** 펼침 진행도(0 접힘 ~ 1 펼침). 막의 투명도로 쓰고, 0에 닿으면 접기가 끝난 것으로 봅니다. 애니메이션은 Screen이 돌립니다. */
+  /** 펼침 진행도(0 접힘 ~ 1 펼침). 막의 투명도로 쓰고, 0에 닿으면 접기가 끝난 것으로 봅니다. 애니메이션은 useReelSheetGesture가 돌립니다. */
   progress: Animated.Value;
   author: string | null;
   authorAccessibilityLabel: string | null;
@@ -38,9 +38,9 @@ type ReelCaptionOverlayProps = {
   topInset: number;
   collapsedTop: number;
   windowHeight: number;
-  /** 캡션을 펼친 뒤 스크린 리더 포커스를 옮길 곳. 포커스는 Screen이 옮깁니다. */
+  /** 캡션을 펼친 뒤 스크린 리더 포커스를 옮길 곳. 포커스는 useReelSheetGesture가 옮깁니다. */
   fullCaptionRef: RefObject<RNText | null>;
-  /** 캡션 스크롤 위치. Screen의 끌기 제스처가 맨 위인지 볼 때 씁니다. */
+  /** 캡션 스크롤 위치. useReelSheetGesture의 끌기 제스처가 맨 위인지 볼 때 씁니다. */
   onScrollY: (y: number) => void;
   onClose: () => void;
 };

@@ -1,5 +1,13 @@
 import React from 'react';
-import {AccessibilityInfo, Linking, ScrollView, Text} from 'react-native';
+import {
+  AccessibilityInfo,
+  Dimensions,
+  Linking,
+  PanResponder,
+  type PanResponderGestureState,
+  ScrollView,
+  Text,
+} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import {getHistoryReelDetail, reportHistoryReel} from '../src/entities/content/history-api';
@@ -107,6 +115,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetSavedLibraryForTesting();
   jest.restoreAllMocks();
 });
 
@@ -391,6 +400,99 @@ test('시트 윗부분을 누르면 시트가 펼쳐지고 다시 누르면 접�
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+describe('화면 끌기', () => {
+  const windowHeight = Dimensions.get('window').height;
+  const wait = (ms: number) =>
+    ReactTestRenderer.act(() => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const isExpanded = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+    renderer.root.findAllByProps({accessibilityHint: '두 번 탭하면 목록을 접어요'}).length > 0;
+
+  // 끌기 응답자에 넘긴 콜백을 직접 불러 손가락으로 끄는 것을 흉내 냅니다. 받지 않는 끌기면 false입니다.
+  async function renderWithDrag() {
+    const create = jest.spyOn(PanResponder, 'create');
+    const {renderer} = await render();
+    expect(create).toHaveBeenCalledTimes(1);
+    const config = create.mock.calls[0][0];
+    const event = {} as never;
+    const drag = async (startY: number, dy: number, vy = 0) => {
+      const gesture = {dx: 0, dy, vy, moveY: startY + dy} as PanResponderGestureState;
+      if (!config.onMoveShouldSetPanResponderCapture?.(event, gesture)) {
+        return false;
+      }
+      await ReactTestRenderer.act(async () => {
+        config.onPanResponderGrant?.(event, gesture);
+        config.onPanResponderMove?.(event, gesture);
+        config.onPanResponderRelease?.(event, gesture);
+      });
+      return true;
+    };
+    return {renderer, drag};
+  }
+
+  test('위로 끌면 시트가 펼쳐지고, 시트 윗부분을 아래로 끌면 접힌다', async () => {
+    const {renderer, drag} = await renderWithDrag();
+    expect(await drag(windowHeight * 0.5, -300)).toBe(true);
+    expect(isExpanded(renderer)).toBe(true);
+    await wait(1000);
+
+    expect(await drag(windowHeight * 0.3, 40, 1)).toBe(true);
+    expect(isExpanded(renderer)).toBe(false);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('절반을 넘기지 못하고 천천히 놓으면 접힌 자리로 돌아간다', async () => {
+    const {renderer, drag} = await renderWithDrag();
+    expect(await drag(windowHeight * 0.5, -40)).toBe(true);
+    expect(isExpanded(renderer)).toBe(false);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('펼친 캡션을 아래로 끌면 캡션만 닫히고, 캡션을 스크롤한 뒤에는 받지 않는다', async () => {
+    const {renderer, drag} = await renderWithDrag();
+    const openCaption = () =>
+      ReactTestRenderer.act(async () =>
+        renderer.root.findByProps({accessibilityLabel: '캡션 전체 보기'}).props.onPress(),
+      );
+    await openCaption();
+    await wait(300);
+    const captionScroll = renderer.root
+      .findAllByType(ScrollView)
+      .find(scroll => scroll.props.onScroll);
+    const scrollTo = (y: number) =>
+      ReactTestRenderer.act(async () =>
+        captionScroll!.props.onScroll({nativeEvent: {contentOffset: {y}}}),
+      );
+
+    await scrollTo(50);
+    expect(await drag(windowHeight * 0.3, 100)).toBe(false);
+
+    await scrollTo(0);
+    // 짧게 끌었다 놓으면 닫히지 않는다.
+    expect(await drag(windowHeight * 0.3, 40)).toBe(true);
+    await wait(300);
+    expect(texts(renderer)).toContain('접기');
+
+    expect(await drag(windowHeight * 0.3, 100)).toBe(true);
+    await wait(300);
+    expect(texts(renderer)).not.toContain('접기');
+    expect(isExpanded(renderer)).toBe(false);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('캡션을 펼친 채 시트를 끌어올리면 시트가 펼쳐지고 캡션이 닫힌다', async () => {
+    const {renderer, drag} = await renderWithDrag();
+    await ReactTestRenderer.act(async () =>
+      renderer.root.findByProps({accessibilityLabel: '캡션 전체 보기'}).props.onPress(),
+    );
+    await wait(300);
+    expect(await drag(windowHeight * 0.8, -400)).toBe(true);
+    await wait(300);
+    expect(isExpanded(renderer)).toBe(true);
+    expect(texts(renderer)).not.toContain('접기');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
 test('장소 북마크 버튼은 savedPlaceId로 표시하고 활성화와 해제를 호출한다', async () => {
   const {renderer} = await render();
   await ReactTestRenderer.act(async () => {
@@ -419,7 +521,6 @@ test('북마크를 해제하면 저장 장소 store에서도 빠진다', async (
   });
   expect(getSavedPlacesState().items?.map(item => item.id)).toEqual(['100']);
   await ReactTestRenderer.act(async () => renderer.unmount());
-  resetSavedLibraryForTesting();
 });
 
 test('북마크에 실패하면 안내하고 아이콘을 그대로 둔 채 다시 누를 수 있다', async () => {

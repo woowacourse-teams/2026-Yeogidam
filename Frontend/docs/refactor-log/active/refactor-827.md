@@ -69,8 +69,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 계획
 - [x] 1. `useReelReport`로 제보 상태와 API 호출 빼기
 - [x] 2. `useReelPlaces`로 장소 불러오기, 북마크, 다른 화면 북마크 구독 빼기
-- [ ] 3. 화면을 끄는 테스트를 지금 코드로 먼저 만든 뒤, `useReelSheetGesture`로 시트 끌기와 캡션 묶음 빼기. 옮긴 상태의 🤝 주석 6개 지우기
-- [ ] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
+- [x] 3. 손가락으로 끄는 동작을 흉내 낸 테스트를 고치기 전 코드로 먼저 만든 뒤, `useReelSheetGesture`로 시트 끌기와 캡션 묶음 빼기. 옮긴 상태의 🤝 주석 6개 지우기
+- [x] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
 - [ ] 5. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
@@ -87,6 +87,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 Screen의 useRef | useRef\( | src/pages/reel-detail/ReelDetailScreen.tsx
 Screen의 useEffect | useEffect\( | src/pages/reel-detail/ReelDetailScreen.tsx
 Section의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/components
+Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
+장소 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelPlacesSection.tsx
+제보 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelReportSection.tsx
 ```
 
 지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 208, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 60줄 늘었다(훅 파일 3개의 import, 타입, 반환값).
@@ -95,6 +98,6 @@ Section의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/comp
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
 - 2026-12-21 · 시트 끌기와 캡션을 훅 하나로 둠 · 둘로 나누면 서로의 ref와 setter를 주고받는다. 기준 2의 "세 개 넘게 엮임"도 묶음 전체에 해당한다
 - 2026-12-28 · 북마크와 다른 화면 북마크 구독도 `useReelPlaces`로 옮김(12/21 계획에서 바꿈, 포도 결정) · 12/21에는 #808이 머지 전이라 Section에 남기려 했다. 12/22에 머지됐고, #805 계획도 공유 상세는 기준 2를 적용할 때 옮긴다고 적었다
-- 2026-12-28 · 지금은 어느 화면도 store를 읽지 않아 store에 받아 둔 저장 장소가 없다 · 그래서 해제 함수를 바꿔도 서버 요청과 화면은 전과 같다. store를 읽는 화면이 생기면 그때부터 해제가 바로 반영된다
-- 2026-12-28 · 화면을 끄는 테스트 4개를 제스처를 옮기기 전 코드에서 먼저 통과시킴 · 그 전 테스트는 끌기를 받을지 정하는 순수 함수와 시트 탭만 봤다. `panResponder`를 옮긴 뒤에도 같은지 볼 기준이 필요했다
+- 2026-12-28 · 지금은 어느 화면도 store를 읽지 않아 store에 받아 둔 저장 장소가 없다 · 그래서 해제 함수를 바꿔도 서버 요청과 화면은 전과 같다. store를 읽는 화면이 생기면 해제는 store에 바로 반영되지만 저장은 반영되지 않는다. 그 화면을 옮길 때 저장도 store에 반영할지 정해야 한다
+- 2026-12-28 · 손가락으로 끄는 동작을 흉내 낸 테스트 4개를 제스처를 옮기기 전 코드에서 먼저 통과시킴 · 그 전 테스트는 끌기를 받을지 정하는 순수 함수와 시트 탭만 봤다. `panResponder`를 옮긴 뒤에도 같은지 볼 기준이 필요했다
 - 2026-12-21 · 히스토리 실패 상세에도 `reportHistoryReel`, `getHistoryReelDetail` 호출이 있고 장소 상세 `usePlaceBookmark`도 북마크를 한다 · 합치는 것은 기준 3(공통화) 후보로 남김. 이번에는 릴스 상세 안에서만 훅으로 뺀다

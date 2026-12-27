@@ -22,7 +22,7 @@ type ReelCollapsedCaptionProps = {
   bottom: Animated.AnimatedInterpolation<number> | Animated.Value;
   opacity: Animated.AnimatedInterpolation<number> | Animated.Value;
   windowWidth: number;
-  /** 캡션을 접은 뒤 스크린 리더 포커스를 돌려놓을 곳. 포커스는 Screen이 옮깁니다. */
+  /** 캡션을 접은 뒤 스크린 리더 포커스를 돌려놓을 곳. 포커스는 useReelSheetGesture가 옮깁니다. */
   collapsedCaptionRef: RefObject<RNText | null>;
   onOpen: () => void;
 };
