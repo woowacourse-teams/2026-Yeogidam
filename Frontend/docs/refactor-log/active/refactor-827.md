@@ -1,0 +1,100 @@
+---
+branch: refactor/#827
+base: e1b183ec
+started: 2026-12-21
+owner: goodsmell
+log:
+---
+
+<!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
+base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metrics.mjs plan --set-base <브랜치·커밋>
+머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
+log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
+
+# 릴스 상세 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 시트 끌기와 캡션, 장소 불러오기와 북마크, 제보를 훅으로 뺀다
+
+기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의, #806)을 따른다. 이슈 #827, 상위 #763. 기준 1 기록(#786, #817)에서 "기준 2에서 본다"고 넘긴 항목이 출발점이다.
+
+## 문제
+- `ReelDetailScreen`에 시트 끌기 제스처와 캡션 펼치기가 한데 엮여 있다. 상태 2개(`isCaptionOpen`, `isSheetExpanded`), effect 2개(캡션 진행도 애니메이션, `sheetTop` 리스너), `useRef` 12개, `panResponder`, `snapSheet`, `toggleCaption`이 서로를 읽는다. Screen 355줄 중 절반 가까이가 이 묶음이라 영역 배치를 읽기 어렵다.
+- `ReelPlacesSection`(302줄, 300줄 신호)과 `ReelReportSection`이 API를 직접 부른다. 기준 2는 서버 호출이 있으면 훅으로 뺀다.
+
+## 기준 2에 대어 본 결과
+
+순수 함수 → 훅 → 컴포넌트에 둠 순서로 판단했다. 훅을 부르는 자리는 "어디서 부르나" 1~3번을 따른다.
+
+### ReelDetailScreen
+
+| 대상 | 판단 | 이유 |
+|---|---|---|
+| 시트 끌기와 캡션 묶음: `isCaptionOpen`, `isSheetExpanded`, `sheetTop`, `captionProgress`, effect 2개, `panResponder`, `snapSheet`, `toggleCaption`, 캡션 포커스 ref 2개, `captionScrollYRef`, 나머지 제스처 ref | 훅 하나(`useReelSheetGesture`)로 빼고 Screen에서 부름(어디서 부르나 2번) | 상태와 effect 4개가 엮여 있다(세 개 넘음). 제스처가 캡션 열림과 캡션 스크롤을 읽고, `snapSheet`가 캡션을 닫고, 끌기를 놓으면 `toggleCaption`을 부른다. 훅 두 개로 나누면 서로의 ref와 setter를 주고받아야 해서 하나로 둔다. 결과를 접힌 캡션, 펼친 캡션, 장소 영역, 화면 전체 `View`가 같이 쓰므로 Screen에서 불러 props로 내린다 |
+| `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | 훅 파일로 함께 옮김 | 이 묶음만 쓴다 |
+| 토스트 `notice`, `showNotice` | Screen에 둠, 🤝 유지 | 상태 하나에 effect가 없다. 장소 영역이 정하고 화면 전체를 감싼 토스트가 띄운다 |
+| 원본 열기 `openOriginal` | Screen에 둠 | 상태가 없다. 확인창을 띄우고 분석을 남기는 콜백이다 |
+| 작성자와 캡션 글 만들기 | Screen에 둠, 🤝 유지 | `normalizeReelCaption`(이미 순수 함수)을 부르고 `@`를 붙이는 세 줄이다. 따로 뺄 계산이 남지 않는다 |
+| 시트 위치와 접힌 캡션 투명도 보간(`captionOpacity`, `infoOpacity`, `overlayBottom`, `sheetTranslateY`) | Screen에 둠 | 영역 배치 값이다. 훅이 내준 `sheetTop`, `captionProgress`로 Screen이 계산한다 |
+
+### ReelPlacesSection
+
+| 대상 | 판단 | 이유 |
+|---|---|---|
+| 장소 불러오기: `placesState`, `getHistoryReelDetail` effect | 훅(`useReelPlaces`)으로 빼고 Section에서 부름(어디서 부르나 1번) | 서버 호출이 있다. 장소 영역만 쓴다 |
+| 북마크: `savingPlaceIds`, `toggleSavedPlace` | 같은 훅에 넣음. 해제는 `deleteSavedPlaces` 대신 store의 `deleteSavedPlacesInStore`를 부르고, 저장은 `saveMediaPlace`를 그대로 부름 | 서버 호출이 있고, 바꾸는 `savedPlaceId`가 `placesState` 안에 있다. 해제하면 store의 저장 장소에서도 빠져야 한다. 저장은 store에 장소를 더하는 함수가 아직 없다 |
+| 다른 화면 북마크 구독 `subscribeSavedPlaceChanged` | 같은 훅에 넣음. 이벤트는 그대로 씀 | `placesState`를 바꾼다. 이벤트를 보내는 `usePlaceBookmark`(장소 상세)가 아직 store를 쓰지 않아 이 화면만 바꾸면 장소 상세에서 바꾼 북마크를 알 수 없다 |
+| `sheetHeaderHeight`, 스크린 리더 여부, 비회원 여부 | Section에 둠 | 앞의 것은 제목 줄 높이를 잰 보여지는 상태 하나, 뒤의 둘은 이미 있는 훅을 부른다 |
+| 빈 목록 문구 고르기(`processing_status`에 따라 세 문구) | Section에 둠 | 무엇을 그릴지 고르는 JSX 분기다. 계산 로직으로 보지 않았다(경계 사례, 포도 확인) |
+
+똑같이 두 곳에 있던 `places.map(...)` 갱신은 순수 함수 `withSavedPlaceId` 하나로 모은다.
+
+### ReelReportSection
+
+| 대상 | 판단 | 이유 |
+|---|---|---|
+| `isReported`, `isReporting`, `reel.reported` 맞추기 effect, `reportHistoryReel` 호출과 결과 분석 | 훅(`useReelReport`)으로 빼고 Section에서 부름(어디서 부르나 1번) | 서버 호출이 있다. 제보 영역만 쓴다. `if (!visible) return null`보다 위에서 불러, 장소를 다시 불러오는 동안에도 제보 상태가 남게 한다(지금과 같음) |
+| 확인창과 버튼 분석(`trackButton`, `trackModal`) | Section에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 `report()`를 부른다 |
+
+### 표시 컴포넌트
+
+`ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
+
+## 범위
+- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 `pages/reel-detail/`에 추가, 장소 상세 `usePlaceBookmark.ts`와 같은 자리)
+- 바꾸지 않을 것
+  - 동작과 분석 이벤트 이름. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
+  - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
+  - `React.memo`, `CopyToastProvider` 값 고정 → `memo`, `useCallback`을 넣는 조건은 AGENTS.md "아직 정하지 않은 것"이다. Provider는 `place-detail` 폴더라 범위 밖이기도 하다
+  - Screen의 다시 export 4개(`App.tsx`와 테스트가 import)
+- 렌더 수 테스트가 `useScreenAnalytics('reel_detail')` 호출 수로 Screen 렌더를 세므로, 새 훅은 이것을 부르지 않고 Screen의 `analytics`를 인자로 받는다
+
+## 계획
+- [x] 1. `useReelReport`로 제보 상태와 API 호출 빼기
+- [ ] 2. `useReelPlaces`로 장소 불러오기, 북마크, 다른 화면 북마크 구독 빼기
+- [ ] 3. 화면을 끄는 테스트를 지금 코드로 먼저 만든 뒤, `useReelSheetGesture`로 시트 끌기와 캡션 묶음 빼기. 옮긴 상태의 🤝 주석 6개 지우기
+- [ ] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
+- [ ] 5. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
+
+## 비교 기준
+- 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
+- 렌더 수 시나리오: 릴스 상세(`reelDetailRenderCount`). 훅으로 옮기기만 해서 값은 그대로일 것으로 본다. 줄었다고 말하지 않는다
+- 실기기 기준값: 구조 정리가 목표라 따로 재지 않는다
+
+| 항목 | 값 | 기기·방법 |
+|---|---|---|
+
+## 핵심 지표
+<!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
+```refactor-metrics
+Screen의 useRef | useRef\( | src/pages/reel-detail/ReelDetailScreen.tsx
+Screen의 useEffect | useEffect\( | src/pages/reel-detail/ReelDetailScreen.tsx
+Section의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/components
+```
+
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 208, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 60줄 늘었다(훅 파일 3개의 import, 타입, 반환값).
+
+## 결정 기록
+- 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
+- 2026-12-21 · 시트 끌기와 캡션을 훅 하나로 둠 · 둘로 나누면 서로의 ref와 setter를 주고받는다. 기준 2의 "세 개 넘게 엮임"도 묶음 전체에 해당한다
+- 2026-12-28 · 북마크와 다른 화면 북마크 구독도 `useReelPlaces`로 옮김(12/21 계획에서 바꿈, 포도 결정) · 12/21에는 #808이 머지 전이라 Section에 남기려 했다. 12/22에 머지됐고, #805 계획도 공유 상세는 기준 2를 적용할 때 옮긴다고 적었다
+- 2026-12-28 · 지금은 어느 화면도 store를 읽지 않아 store에 받아 둔 저장 장소가 없다 · 그래서 해제 함수를 바꿔도 서버 요청과 화면은 전과 같다. store를 읽는 화면이 생기면 그때부터 해제가 바로 반영된다
+- 2026-12-28 · 화면을 끄는 테스트 4개를 제스처를 옮기기 전 코드에서 먼저 통과시킴 · 그 전 테스트는 끌기를 받을지 정하는 순수 함수와 시트 탭만 봤다. `panResponder`를 옮긴 뒤에도 같은지 볼 기준이 필요했다
+- 2026-12-21 · 히스토리 실패 상세에도 `reportHistoryReel`, `getHistoryReelDetail` 호출이 있고 장소 상세 `usePlaceBookmark`도 북마크를 한다 · 합치는 것은 기준 3(공통화) 후보로 남김. 이번에는 릴스 상세 안에서만 훅으로 뺀다

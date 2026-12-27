@@ -1,14 +1,12 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
-import {usePostHog} from 'posthog-react-native';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
-import {trackActionFinished} from '../../../analytics/uiEvents';
-import {reportHistoryReel} from '../../../entities/content/history-api';
 import type {HistoryReel} from '../../../entities/content/types';
 import {showAlert} from '../../../lib/app-alert';
+import {useReelReport} from '../useReelReport';
 
 type ReelReportSectionProps = {
   reel: HistoryReel;
@@ -30,13 +28,7 @@ export function ReelReportSection({
   trackButton,
   trackModal,
 }: ReelReportSectionProps) {
-  const posthog = usePostHog();
-  const [isReported, setIsReported] = useState(reel.reported === true);
-  const [isReporting, setIsReporting] = useState(false);
-
-  useEffect(() => {
-    setIsReported(reel.reported === true);
-  }, [reel.id, reel.reported]);
+  const {isReported, isReporting, report} = useReelReport({reel, onReported});
 
   const confirmReport = useCallback(() => {
     if (isReported || isReporting) return;
@@ -52,27 +44,11 @@ export function ReelReportSection({
         text: '확인',
         onPress: () => {
           trackButton('report_confirm_ok');
-          setIsReporting(true);
-          reportHistoryReel(reel.id)
-            .then(() => {
-              // 히스토리 상세의 제보와 같은 이름으로 남기고 화면으로 구분합니다.
-              trackActionFinished(posthog, 'history_report', 'success', {
-                screen_name: 'reel_detail',
-              });
-              setIsReported(true);
-              onReported?.(reel.id);
-            })
-            .catch(() => {
-              trackActionFinished(posthog, 'history_report', 'failure', {
-                screen_name: 'reel_detail',
-              });
-              showAlert('제보하지 못했어요.', '잠시 후 다시 시도해주세요.');
-            })
-            .finally(() => setIsReporting(false));
+          report();
         },
       },
     ]);
-  }, [isReported, isReporting, onReported, posthog, reel.id, trackButton, trackModal]);
+  }, [isReported, isReporting, report, trackButton, trackModal]);
 
   if (!visible) {
     return null;
