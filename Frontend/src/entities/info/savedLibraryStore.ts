@@ -3,22 +3,28 @@ import {useSyncExternalStore} from 'react';
 import {getSession, isMemberChanged, onSessionChange} from '../../lib/auth/session';
 import {syncSavedPlaceFolderIds} from '../../lib/usePlaceFolders';
 import {
+  markRecentSharesDeleted,
   subscribeRecentShares,
   type RecentSharesSnapshot,
   type RecentSharesSubscription,
 } from '../content/recent-shares-poller';
-import {getSavedMedia} from '../content/saved-media-api';
+import {deleteSavedMedia, getSavedMedia} from '../content/saved-media-api';
 import type {HistoryCursor, HistoryReel} from '../content/types';
 import {deleteSavedPlaces, getSavedPlaces} from './api';
-import {saveCachedSavedPlaces, saveCachedSavedPostsFirstPage} from './savedLibraryCache';
-import {takePrefetchedSavedPlaces} from './savedPlacesPrefetch';
-import type {SavedPlaceListItem} from './types';
+import {
+  removeCachedSavedPosts,
+  saveCachedSavedPlaces,
+  saveCachedSavedPostsFirstPage,
+} from './savedLibraryCache';
+import {clearPrefetchedSavedPlaces, takePrefetchedSavedPlaces} from './savedPlacesPrefetch';
+import type {SavedPlaceListItem, SavedPlacesApiError} from './types';
 
 /**
  * 보관함 = 사용자가 저장한 장소와 게시물 전체. 보관함 화면만이 아니라 지도·폴더·공유 상세도 읽는다.
  * 화면마다 따로 불러오던 목록을 여기 한 곳에 두고, 바뀌었을 때만 읽는 화면에 알린다.
  *
  * - 다시 받기: 화면이 부른다(보일 때, 새로고침, 상세에서 나올 때). 동시에 부르면 요청은 한 번만 간다.
+ * - 삭제: 서버에서 지운 뒤 여기서 뺀다. 화면이 목록을 직접 고치지 않는다.
  * - 새로 완료된 공유: 읽는 화면이 있으면 폴러를 구독해 여기서 한 번만 감지하고, 장소·게시물을 다시 받는다.
  * - 로그아웃·계정 변경: 목록을 비운다(app/sessionSubscriptions.ts에서 등록).
  */
@@ -44,6 +50,7 @@ export type SavedPlacesState = {
 export type SavedPostsState = {
   items: HistoryReel[] | null;
   nextCursor: HistoryCursor | null;
+  /** 받은 게시물이 없거나, 실패한 뒤에 첫 페이지를 받는 중. 게시물이 있는 채로 다시 받는 동안에는 false. */
   isLoading: boolean;
   isLoadingMore: boolean;
   error: unknown | null;
@@ -73,6 +80,8 @@ let postsRequestId = 0;
 /** 목록에 넣은 응답의 요청 번호. 이보다 먼저 보낸 요청의 응답은 늦게 와도 버린다. */
 let placesAppliedId = 0;
 let postsAppliedId = 0;
+/** 마지막으로 실패한 게시물 요청이 다음 페이지였는지. 다시 시도할 때 무엇을 보낼지 고른다. */
+let hasLoadMoreFailed = false;
 
 let pollerSubscription: RecentSharesSubscription | null = null;
 /** 마지막으로 본 완료된 공유 id. 구독을 새로 시작하면 null로 두고 첫 결과로 채운다. */
@@ -100,6 +109,7 @@ function discardPlacesRequests() {
   placesRequestId += 1;
   placesAppliedId = placesRequestId;
   placesInFlight = null;
+  clearPrefetchedSavedPlaces();
 }
 
 function discardPostsRequests() {
@@ -108,8 +118,20 @@ function discardPostsRequests() {
   postsInFlight = null;
 }
 
+type RefreshOptions = {
+  /**
+   * 받는 중인 요청이나 앱을 켤 때 미리 보낸 요청을 같이 쓰지 않고 새로 보낸다.
+   * 방금 일어난 일(공유 완료, 삭제)보다 먼저 나간 요청일 수 있을 때 쓴다.
+   */
+  force?: boolean;
+};
+
 /** 저장 장소를 다시 받는다. 받는 중이면 그 요청을 같이 쓴다. 실패하면 오류를 던져 부른 화면이 안내하게 한다. */
-export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
+export function refreshSavedPlaces({force = false}: RefreshOptions = {}): Promise<SavedPlaceListItem[]> {
+  if (force) {
+    placesInFlight = null;
+    clearPrefetchedSavedPlaces();
+  }
   if (placesInFlight) return placesInFlight;
 
   const requestGeneration = generation;
@@ -148,30 +170,44 @@ export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
 /**
  * 저장 장소를 서버에서 지우고, 성공하면 목록에서도 뺀다. 실패하면 목록은 그대로 두고 오류를 던진다.
  * 다시 받지 않고 직접 빼므로, 삭제 전에 나간 요청의 응답(지운 장소가 들어 있다)은 버린다.
+ * 버린 요청이 있으면 새로 보낸다. 처음 받는 중이었거나, 새로 완료된 공유의 장소를 받는 중이었을 수 있다.
  */
 export async function deleteSavedPlacesInStore(savedPlaceIds: string[]): Promise<void> {
   const requestGeneration = generation;
-  await deleteSavedPlaces(savedPlaceIds);
+  const deletedIds = new Set(savedPlaceIds);
+  try {
+    await deleteSavedPlaces(savedPlaceIds);
+  } catch (error) {
+    // 시간 초과로 끝나도 서버에서는 지워졌을 수 있다. 저장 장소를 새로 받아, 모두 없으면 지워진 것으로 본다.
+    const isTimeout = (error as SavedPlacesApiError).errorCode === 'CLIENT000_002';
+    if (!isTimeout || requestGeneration !== generation) throw error;
+    const items = await refreshSavedPlaces({force: true}).catch(() => null);
+    if (!items || items.some(item => deletedIds.has(item.id))) throw error;
+    return;
+  }
   if (requestGeneration !== generation) return;
 
+  const hadRequest = placesInFlight !== null;
   discardPlacesRequests();
-  if (placesState.items === null) return;
-  const deletedIds = new Set(savedPlaceIds);
-  const items = placesState.items.filter(item => !deletedIds.has(item.id));
-  syncSavedPlaceFolderIds(items);
-  saveCachedSavedPlaces(items);
-  setPlacesState({...placesState, items, isLoading: false});
+  if (placesState.items !== null) {
+    const items = placesState.items.filter(item => !deletedIds.has(item.id));
+    syncSavedPlaceFolderIds(items);
+    saveCachedSavedPlaces(items);
+    setPlacesState({...placesState, items});
+  }
+  if (hadRequest) refreshSavedPlaces().catch(() => undefined);
 }
 
 /** 게시물 첫 페이지를 다시 받는다. 받는 중이면 그 요청을 같이 쓰고, 더 받던 요청의 응답은 버린다. */
-export function refreshSavedPosts(): Promise<HistoryReel[]> {
+export function refreshSavedPosts({force = false}: RefreshOptions = {}): Promise<HistoryReel[]> {
+  if (force) postsInFlight = null;
   if (postsInFlight) return postsInFlight;
 
   const requestGeneration = generation;
   const requestId = ++postsRequestId;
   setPostsState({
     ...postsState,
-    isLoading: postsState.items === null,
+    isLoading: postsState.items === null || postsState.error !== null,
     isLoadingMore: false,
   });
   const request = getSavedMedia().then(
@@ -191,6 +227,7 @@ export function refreshSavedPosts(): Promise<HistoryReel[]> {
     },
     error => {
       if (requestGeneration === generation && requestId === postsRequestId) {
+        hasLoadMoreFailed = false;
         setPostsState({...postsState, isLoading: false, error});
       }
       throw error;
@@ -205,32 +242,75 @@ export function refreshSavedPosts(): Promise<HistoryReel[]> {
   return request;
 }
 
-/** 게시물 다음 페이지를 받아 뒤에 붙인다. 다음 페이지가 없거나 이미 받는 중이면 아무것도 하지 않는다. */
-export async function loadMoreSavedPosts(): Promise<void> {
+/** 게시물 다음 페이지를 받아 뒤에 붙인다. 요청을 보냈으면 true, 다음 페이지가 없거나 이미 받는 중이면 false. */
+export function loadMoreSavedPosts(): boolean {
   const cursor = postsState.nextCursor;
-  if (!cursor || postsState.isLoadingMore || postsInFlight) return;
+  if (!cursor || postsState.isLoadingMore || postsInFlight) return false;
 
   const requestGeneration = generation;
   // 받은 페이지는 지금 있는 게시물 뒤에 붙인다. 먼저 보낸 첫 페이지 응답이 그사이 들어와 게시물을 바꾸지 않게 버린다.
   discardPostsRequests();
   const requestId = ++postsRequestId;
   setPostsState({...postsState, isLoadingMore: true});
-  try {
-    const page = await getSavedMedia(cursor);
-    if (requestGeneration !== generation || requestId !== postsRequestId) return;
-    const current = postsState.items ?? [];
-    const currentIds = new Set(current.map(reel => reel.id));
-    setPostsState({
-      ...postsState,
-      items: [...current, ...page.reels.filter(reel => !currentIds.has(reel.id))],
-      nextCursor: page.nextCursor,
-      isLoadingMore: false,
-      error: null,
-    });
-  } catch (error) {
-    if (requestGeneration !== generation || requestId !== postsRequestId) return;
-    setPostsState({...postsState, isLoadingMore: false, error});
+  getSavedMedia(cursor).then(
+    page => {
+      if (requestGeneration !== generation || requestId !== postsRequestId) return;
+      const current = postsState.items ?? [];
+      const currentIds = new Set(current.map(reel => reel.id));
+      setPostsState({
+        ...postsState,
+        items: [...current, ...page.reels.filter(reel => !currentIds.has(reel.id))],
+        nextCursor: page.nextCursor,
+        isLoadingMore: false,
+        error: null,
+      });
+    },
+    error => {
+      if (requestGeneration !== generation || requestId !== postsRequestId) return;
+      hasLoadMoreFailed = true;
+      setPostsState({...postsState, isLoadingMore: false, error});
+    },
+  );
+  return true;
+}
+
+/** 받지 못한 게시물을 다시 받는다. 다음 페이지를 받다 실패했으면 다음 페이지를, 아니면 첫 페이지를 받는다. */
+export function retrySavedPosts() {
+  if (hasLoadMoreFailed && loadMoreSavedPosts()) return;
+  refreshSavedPosts().catch(() => undefined);
+}
+
+/**
+ * 게시물을 서버에서 지우고, 성공하면 지운 것만 목록에서 뺀다. 실패하면 목록은 그대로 두고 오류를 던진다.
+ * - 게시물: 첫 페이지를 다시 받으면 이어 받아 둔 게시물이 사라져서 다시 받지 않는다. 줄어든 만큼 다음 페이지를 이어서 받는다.
+ * - 최근 공유: 지운 게시물이라고 표시한다. 같은 게시물을 여러 번 공유했을 수 있어 주소도 함께 본다.
+ * - 저장 장소: 그 게시물에만 담긴 장소는 서버가 함께 지우는데, 무엇을 지웠는지 알려 주지 않아 새로 받는다.
+ */
+export async function deleteSavedPostsInStore(
+  posts: Pick<HistoryReel, 'id' | 'instagram_url'>[],
+): Promise<void> {
+  const requestGeneration = generation;
+  await deleteSavedMedia(posts.map(post => post.id));
+  if (requestGeneration !== generation) return;
+
+  const deletedIds = new Set(posts.map(post => post.id));
+  const deletedUrls = new Set(posts.flatMap(post => post.instagram_url ?? []));
+  markRecentSharesDeleted(
+    share =>
+      deletedIds.has(share.id) ||
+      (share.instagram_url !== null && deletedUrls.has(share.instagram_url)),
+  );
+  removeCachedSavedPosts(deletedIds);
+
+  const hadFirstPageRequest = postsInFlight !== null;
+  discardPostsRequests();
+  if (postsState.items !== null) {
+    const items = postsState.items.filter(post => !deletedIds.has(post.id));
+    setPostsState({...postsState, items, isLoading: false, isLoadingMore: false});
   }
+  if (hadFirstPageRequest) refreshSavedPosts().catch(() => undefined);
+  else loadMoreSavedPosts();
+  refreshSavedPlaces({force: true}).catch(() => undefined);
 }
 
 function stopCompletedRefresh() {
@@ -246,14 +326,8 @@ function startCompletedRefresh() {
   stopCompletedRefresh();
   const run = (attempt: number) => {
     completedRefreshTimer = null;
-    if (placesListeners.size > 0) {
-      placesInFlight = null;
-      refreshSavedPlaces().catch(() => undefined);
-    }
-    if (postsListeners.size > 0) {
-      postsInFlight = null;
-      refreshSavedPosts().catch(() => undefined);
-    }
+    if (placesListeners.size > 0) refreshSavedPlaces({force: true}).catch(() => undefined);
+    if (postsListeners.size > 0) refreshSavedPosts({force: true}).catch(() => undefined);
     const nextAttempt = attempt + 1;
     if (nextAttempt < COMPLETED_REFRESH_DELAYS_MS.length) {
       completedRefreshTimer = setTimeout(

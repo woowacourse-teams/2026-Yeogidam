@@ -4,9 +4,11 @@ import {getHistoryReels} from '../src/entities/content/history-api';
 import {
   clearRecentShares,
   getRecentSharesSnapshot,
+  markRecentSharesDeleted,
   subscribeRecentShares,
   type RecentSharesSubscription,
 } from '../src/entities/content/recent-shares-poller';
+import type {HistoryReel} from '../src/entities/content/types';
 
 jest.mock('../src/entities/content/history-api', () => ({
   getHistoryReels: jest.fn(),
@@ -14,6 +16,7 @@ jest.mock('../src/entities/content/history-api', () => ({
 
 const snapshot = {reels: [], nextCursor: null};
 const subscriptions: RecentSharesSubscription[] = [];
+const share = (id: string) => ({id, processing_status: 'COMPLETED'}) as unknown as HistoryReel;
 
 function subscribe(intervalMs: number) {
   const onResult = jest.fn();
@@ -148,4 +151,53 @@ test('캐시를 비우기 전에 보낸 요청의 응답은 캐시를 되살리�
   await pending;
 
   expect(getRecentSharesSnapshot()).toBeNull();
+});
+
+describe('보관함에서 지운 게시물 표시', () => {
+  test('해당하는 공유에만 표시해 모든 구독자에게 나눠 주고, 다시 마운트한 화면에도 남긴다', async () => {
+    jest.mocked(getHistoryReels).mockResolvedValue({reels: [share('1'), share('2')], nextCursor: null});
+    const savedBox = subscribe(3000);
+    const history = subscribe(5000);
+    await tick(3000);
+
+    markRecentSharesDeleted(reel => reel.id === '1');
+
+    const marked = {reels: [{...share('1'), deleted_from_library: true}, share('2')], nextCursor: null};
+    expect(savedBox.onResult).toHaveBeenLastCalledWith(marked);
+    expect(history.onResult).toHaveBeenLastCalledWith(marked);
+    expect(getRecentSharesSnapshot()).toEqual(marked);
+  });
+
+  test('지우기 전에 보낸 요청의 응답이 늦게 와도 표시가 사라지지 않고, 새 요청은 바로 보낼 수 있다', async () => {
+    jest.mocked(getHistoryReels).mockResolvedValueOnce({reels: [share('1')], nextCursor: null});
+    const {subscription, onResult} = subscribe(3000);
+    await tick(3000);
+    let resolveOld: (value: {reels: HistoryReel[]; nextCursor: null}) => void = () => undefined;
+    jest.mocked(getHistoryReels).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    const pending = subscription.refresh();
+
+    markRecentSharesDeleted(reel => reel.id === '1');
+    onResult.mockClear();
+    resolveOld({reels: [share('1')], nextCursor: null});
+    await pending;
+    expect(onResult).not.toHaveBeenCalled();
+    expect(getRecentSharesSnapshot()?.reels[0].deleted_from_library).toBe(true);
+
+    await subscription.refresh();
+    expect(getHistoryReels).toHaveBeenCalledTimes(3);
+  });
+
+  test('받아 둔 공유 목록이 없어도, 지우기 전에 보낸 요청의 응답은 버린다', async () => {
+    let resolveOld: (value: {reels: HistoryReel[]; nextCursor: null}) => void = () => undefined;
+    jest.mocked(getHistoryReels).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    const {subscription, onResult} = subscribe(3000);
+    const pending = subscription.refresh();
+
+    markRecentSharesDeleted(reel => reel.id === '1');
+    resolveOld({reels: [share('1')], nextCursor: null});
+    await pending;
+
+    expect(onResult).not.toHaveBeenCalled();
+    expect(getRecentSharesSnapshot()).toBeNull();
+  });
 });

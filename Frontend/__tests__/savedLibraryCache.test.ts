@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearSavedLibraryCache,
   loadSavedLibraryCache,
+  removeCachedSavedPosts,
   saveCachedSavedPlaces,
   saveCachedSavedPostsFirstPage,
   setSavedLibraryCacheOwner,
@@ -36,6 +37,38 @@ test('저장한 보관함을 다음 실행에서 읽어 한 번만 꺼내 준다
   expect(takeStartupCachedPosts()).toEqual(POSTS);
   expect(takeStartupCachedPlaces()).toBeNull();
   expect(takeStartupCachedPosts()).toBeNull();
+});
+
+test('지운 게시물은 저장해 둔 첫 페이지에서 빠지고, 다음 페이지 커서는 남는다', async () => {
+  const nextCursor = {created_at: '2026-12-17T00:00:00Z', id: 'r2'};
+  const reels = [{id: 'r1'}, {id: 'r2'}] as unknown as HistoryReel[];
+  setSavedLibraryCacheOwner('member-1');
+  saveCachedSavedPlaces(PLACES);
+  saveCachedSavedPostsFirstPage({reels, nextCursor});
+
+  removeCachedSavedPosts(new Set(['r1']));
+  await flush();
+  setSavedLibraryCacheOwner(null);
+  await loadSavedLibraryCache('member-1');
+
+  expect(takeStartupCachedPosts()).toEqual({reels: [{id: 'r2'}], nextCursor});
+  expect(takeStartupCachedPlaces()).toEqual(PLACES);
+});
+
+test('지운 게시물을 뺐다고 오래된 캐시가 새것이 되지는 않는다', async () => {
+  const now = Date.now();
+  const dateSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+  setSavedLibraryCacheOwner('member-1');
+  saveCachedSavedPostsFirstPage(POSTS);
+  dateSpy.mockReturnValue(now + 7 * 24 * 60 * 60 * 1000 + 1);
+
+  removeCachedSavedPosts(new Set(['다른 게시물']));
+  await flush();
+  setSavedLibraryCacheOwner(null);
+  await loadSavedLibraryCache('member-1');
+
+  expect(takeStartupCachedPosts()).toBeNull();
+  dateSpy.mockRestore();
 });
 
 test('다른 회원의 캐시는 꺼내지 않는다', async () => {

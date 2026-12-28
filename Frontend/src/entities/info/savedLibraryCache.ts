@@ -103,6 +103,15 @@ export function saveCachedSavedPostsFirstPage(page: SavedPostsPage): void {
   persist();
 }
 
+/** 지운 게시물을 저장해 둔 첫 페이지에서 뺀다. 지운 뒤 첫 페이지를 다시 받지 않으므로, 빼지 않으면 다음에 앱을 켤 때 보인다. */
+export function removeCachedSavedPosts(deletedIds: ReadonlySet<string>): void {
+  if (!ownerMemberId || !snapshot.posts) return;
+  const { page, savedAtMs } = snapshot.posts;
+  const reels = page.reels.filter(reel => !deletedIds.has(reel.id));
+  snapshot = { ...snapshot, posts: { page: { ...page, reels }, savedAtMs } };
+  persist();
+}
+
 /** 로그아웃·탈퇴 시 기기에 남은 모든 회원의 보관함 캐시를 지운다. */
 export async function clearSavedLibraryCache(): Promise<void> {
   setSavedLibraryCacheOwner(null);

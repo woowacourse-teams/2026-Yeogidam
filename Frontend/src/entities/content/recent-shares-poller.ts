@@ -29,7 +29,7 @@ let isScheduledFetchRunning = false;
 let appStateSubscription: {remove: () => void} | null = null;
 /** 마지막으로 받은 목록입니다. 화면이 다시 마운트돼도 다음 폴링 전까지 이 값을 보여 줍니다. */
 let lastSnapshot: RecentSharesSnapshot | null = null;
-/** 캐시를 비울 때 올려, 비우기 전에 보낸 요청의 응답이 캐시를 되살리지 못하게 합니다. */
+/** 캐시를 비우거나 지운 게시물을 표시할 때 올려, 그 전에 보낸 요청의 응답이 캐시를 되돌리지 못하게 합니다. */
 let cacheGeneration = 0;
 
 /** 마지막으로 받은 공유 목록입니다. 아직 받은 적이 없거나 비워졌으면 null입니다. */
@@ -42,6 +42,24 @@ export function clearRecentShares() {
   lastSnapshot = null;
   cacheGeneration += 1;
   inFlight = null;
+}
+
+/**
+ * 보관함에서 지운 게시물을 공유 목록에 표시하고 모든 구독자에게 나눠 줍니다.
+ * 지우기 전에 보낸 요청의 응답에는 표시가 없으므로 버립니다. 다음 응답부터는 서버가 표시해 줍니다(deletedAt).
+ */
+export function markRecentSharesDeleted(isDeleted: (reel: HistoryReel) => boolean) {
+  cacheGeneration += 1;
+  inFlight = null;
+  if (!lastSnapshot) return;
+  const snapshot = {
+    ...lastSnapshot,
+    reels: lastSnapshot.reels.map(reel =>
+      isDeleted(reel) ? {...reel, deleted_from_library: true} : reel,
+    ),
+  };
+  lastSnapshot = snapshot;
+  subscribers.forEach(subscriber => subscriber.onResult(snapshot));
 }
 
 /** 비회원이 되거나 회원이 바뀌면 이전 계정의 최근 공유를 버립니다. 앱 시작 때 한 번 등록합니다. */
