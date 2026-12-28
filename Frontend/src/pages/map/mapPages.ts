@@ -49,3 +49,28 @@ export function getMapLayerKeys(layers: MapLayer[]): {
     backKey: top > 0 ? layers[top - 1].kind : top === 0 ? 'list' : null,
   };
 }
+
+// 뒤로가기 버튼(검색창 < · 안드로이드 시스템 뒤로가기)이 할 일입니다.
+// 쌓인 페이지를 맨 위부터 닫고, 페이지가 없으면 검색 뒤로가기(검색어 지우기 → 검색창 포커스 풀기)를 합니다.
+// 검색은 페이지가 아니라 쌓지 않으므로, 배포된 동작처럼 가장 나중에 되돌립니다.
+// 뒤로 스와이프는 페이지만 닫습니다(getMapLayerKeys의 backKey).
+export type MapBackAction =
+  | 'closePlaceDetail'
+  | 'closeFolderDetail'
+  | 'clearSearch'
+  | 'blurSearch';
+
+export function getMapBackAction(
+  layers: MapLayer[],
+  {
+    hasActiveSearch,
+    isSearchFocused,
+  }: { hasActiveSearch: boolean; isSearchFocused: boolean },
+): MapBackAction | null {
+  const top = layers[layers.length - 1];
+  if (top?.kind === 'placeDetail') return 'closePlaceDetail';
+  if (top?.kind === 'folderDetail') return 'closeFolderDetail';
+  if (hasActiveSearch) return 'clearSearch';
+  if (isSearchFocused) return 'blurSearch';
+  return null;
+}

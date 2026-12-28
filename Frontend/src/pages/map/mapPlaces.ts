@@ -88,30 +88,6 @@ export function getPlaceList(
 }
 
 /**
- * 뒤로 스와이프하면 돌아갈 화면(검색 전)의 장소 목록입니다. 스와이프하는 동안 뒤에 비쳐 보입니다.
- * 스크린 리더에서는 모두 보여 주고, 그 밖에는 지도 범위 안의 장소만 남깁니다.
- * `getPlaceList`와 달리 지도 범위를 아직 모르면 빈 목록이 아니라 모두 보여 줍니다.
- * 왜 다르게 두었는지는 기록에 없습니다(#446에서 미리보기를 만들 때부터 이랬습니다).
- */
-export function getBackPlaceList(
-  places: Place[],
-  {
-    screenReaderEnabled,
-    visibleBounds,
-  }: {
-    screenReaderEnabled: boolean;
-    visibleBounds: MapVisibleBounds | null;
-  },
-) {
-  return places.filter(
-    place =>
-      screenReaderEnabled ||
-      !visibleBounds ||
-      isInVisibleBounds(place, visibleBounds),
-  );
-}
-
-/**
  * 카메라를 맞출 점들을 네이티브 지도에 넘길 JSON으로 만듭니다.
  * 검색 결과가 있으면 그 장소들, 폴더를 열었으면 폴더 장소들에 맞추고, 그 밖에는 맞추지 않습니다(빈 목록).
  */

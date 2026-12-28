@@ -59,11 +59,11 @@ import { createSearchKeywordStore } from './searchKeywordStore';
 import {
   findFolderDetailLayer,
   findPlaceDetailLayer,
+  getMapBackAction,
   type MapLayer,
   type SheetSnapIndex,
 } from './mapPages';
 import {
-  getBackPlaceList,
   getCameraFitPointsJson,
   getFolderScopedPlaces,
   getPinColorByPlaceId,
@@ -216,16 +216,6 @@ export function MapScreen({
       current.filter(layer => layer.kind !== 'placeDetail'),
     );
   }, [openedPlace]);
-  // 검색창 뒤로가기 · 카테고리 선택이 상세를 닫을 때 씁니다.
-  // 중간·접힘에서 연 상세를 끝까지 펼쳤으면 닫지 않고 연 높이로만 내립니다.
-  const backToPlaceList = useCallback(() => {
-    if (!openedPlace) return;
-    if (snapIndex === 0 && openedPlace.entrySnapIndex !== 0) {
-      setSnapIndex(openedPlace.entrySnapIndex);
-      return;
-    }
-    closePlace();
-  }, [closePlace, openedPlace, snapIndex]);
   useEffect(() => {
     onPlaceDetailVisibleChange?.(isPlaceDetailVisible);
   }, [isPlaceDetailVisible, onPlaceDetailVisibleChange]);
@@ -585,7 +575,7 @@ export function MapScreen({
 
   const handleSelectCategory = (category: string) => {
     // 폴더 목록에서는 시트를 그대로 두고 지도 핀만 거릅니다.
-    if (isPlaceDetailVisible) backToPlaceList();
+    if (isPlaceDetailVisible) closePlace();
     analytics.selection('category_filter', category);
     setSelectedCategory(category);
     // 보관함처럼 검색은 유지하고, 검색 결과를 새 카테고리로 다시 걸러 지도를 맞춥니다.
@@ -600,59 +590,45 @@ export function MapScreen({
       setSearchMatches(null);
     }
   };
-  const handleSearchBack = useCallback(() => {
-    analytics.button('search_back');
-    if (isPlaceDetailVisible) {
-      backToPlaceList();
-      setIsSearchFocused(false);
-      Keyboard.dismiss();
-      return;
-    }
+  // 뒤로 스와이프가 끝나면 맨 위 페이지(장소 상세 → 폴더 상세)를 닫습니다. 페이지가 아닌 높이·검색은 되돌리지 않습니다.
+  const popLayer = useCallback(() => {
+    const top = mapLayers[mapLayers.length - 1];
+    if (top?.kind === 'placeDetail') closePlace();
+    else if (top?.kind === 'folderDetail') handleCloseFolder();
+  }, [closePlace, handleCloseFolder, mapLayers]);
 
-    if (openedFolderId !== null) {
-      handleCloseFolder();
-      return;
-    }
-
-    if (isSheetExpanded) {
-      setSnapIndex(1);
-      setIsSearchFocused(false);
-      Keyboard.dismiss();
-      return;
-    }
-
-    if (hasActiveSearch) {
-      setSearchKeyword('');
-      setSearchMatches(null);
-      setIsSearchFocused(false);
-      Keyboard.dismiss();
-      return;
-    }
-
-    if (isSearchFocused) {
-      setIsSearchFocused(false);
-      Keyboard.dismiss();
-    }
-  }, [
-    analytics,
-    backToPlaceList,
-    handleCloseFolder,
+  const backAction = getMapBackAction(mapLayers, {
     hasActiveSearch,
-    isPlaceDetailVisible,
     isSearchFocused,
-    isSheetExpanded,
-    openedFolderId,
-    setSearchKeyword,
-  ]);
+  });
+  // 뒤로가기 버튼(검색창 < · 안드로이드 시스템 뒤로가기)입니다. 스와이프가 하는 일(페이지 닫기)에 검색 뒤로가기를 더 합니다.
+  const goBack = useCallback(() => {
+    analytics.button('search_back');
+    switch (backAction) {
+      case 'closePlaceDetail':
+        closePlace();
+        setIsSearchFocused(false);
+        Keyboard.dismiss();
+        return;
+      case 'closeFolderDetail':
+        handleCloseFolder();
+        return;
+      case 'clearSearch':
+        setSearchKeyword('');
+        setSearchMatches(null);
+        setIsSearchFocused(false);
+        Keyboard.dismiss();
+        return;
+      case 'blurSearch':
+        setIsSearchFocused(false);
+        Keyboard.dismiss();
+        return;
+    }
+  }, [analytics, backAction, closePlace, handleCloseFolder, setSearchKeyword]);
 
   useEffect(() => {
-    const hasSearchBackState =
-      isActive &&
-      (isPlaceDetailVisible ||
-        isSheetExpanded ||
-        hasActiveSearch ||
-        isSearchFocused ||
-        openedFolderId !== null);
+    // 되돌릴 게 없으면 App이 뒤로가기를 처리합니다(보관함 탭으로 가거나 앱을 나감).
+    const hasSearchBackState = isActive && backAction !== null;
     onNestedBackStateChange?.(hasSearchBackState);
     if (Platform.OS !== 'android' || !hasSearchBackState) {
       return () => onNestedBackStateChange?.(false);
@@ -662,7 +638,7 @@ export function MapScreen({
       'hardwareBackPress',
       () => {
         analytics.gesture('hardware_back', { handled: true });
-        handleSearchBack();
+        goBack();
         return true;
       },
     );
@@ -671,17 +647,7 @@ export function MapScreen({
       subscription.remove();
       onNestedBackStateChange?.(false);
     };
-  }, [
-    analytics,
-    handleSearchBack,
-    isActive,
-    hasActiveSearch,
-    isPlaceDetailVisible,
-    isSearchFocused,
-    isSheetExpanded,
-    onNestedBackStateChange,
-    openedFolderId,
-  ]);
+  }, [analytics, backAction, goBack, isActive, onNestedBackStateChange]);
 
   const renderMap = (page: MapPageState) => {
     if (page.isDetail && !detailCameraRef.current) {
@@ -712,7 +678,7 @@ export function MapScreen({
         cameraFitPointsJson={cameraFitPointsJson}
         cameraFitRequestId={cameraFitRequestId}
         cameraBottomInset={cameraBottomInset}
-        places={page.clearsSearch ? placesWithCoordinates : markerPlaces}
+        places={markerPlaces}
         selectedPlaceId={page.place?.id}
         pinColorByPlaceId={pinColorByPlaceId}
         showsCurrentLocation={locationGranted}
@@ -781,19 +747,17 @@ export function MapScreen({
         <View pointerEvents="box-none" style={styles.searchOverlay}>
           <MapSearchBar
             keywordStore={searchKeywordStore}
-            clearsSearch={page.clearsSearch}
             onChangeText={handleSearchKeywordChange}
             onFocus={() => setIsSearchFocused(true)}
             onBlur={() => setIsSearchFocused(false)}
             onSubmit={handleSearch}
             topInset={topInset}
             onPressBack={
-              (!page.clearsSearch && hasActiveSearch) ||
+              hasActiveSearch ||
               (!page.isBackPreview && isSearchFocused) ||
-              page.isExpanded ||
               page.isDetail ||
               openedFolderId !== null
-                ? handleSearchBack
+                ? goBack
                 : undefined
             }
           />
@@ -835,15 +799,6 @@ export function MapScreen({
           isActive={isActive}
           onBackGestureRegionChange={onBackGestureRegionChange}
           pageHeight={mapHeight}
-          pageBackAvailable={
-            hasActiveSearch || isSearchFocused || openedFolderId !== null
-          }
-          pageBackStateKey={`${hasActiveSearch}:${isSearchFocused}:${openedFolderId}`}
-          onPageBack={handleSearchBack}
-          backPlaces={getBackPlaceList(placesWithCoordinates, {
-            screenReaderEnabled,
-            visibleBounds,
-          })}
           renderMap={renderMap}
           renderPage={renderMapPage}
           topInset={topInset}
@@ -878,7 +833,7 @@ export function MapScreen({
           snapIndex={snapIndex}
           onSnapChange={setSnapIndex}
           onOpenPlace={openPlace}
-          onClosePlace={closePlace}
+          onPopLayer={popLayer}
           onListPlaceSelect={handleListPlaceSelect}
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}

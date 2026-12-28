@@ -1,6 +1,7 @@
 import {
   findFolderDetailLayer,
   findPlaceDetailLayer,
+  getMapBackAction,
   getMapLayerKeys,
   type MapLayer,
 } from '../src/pages/map/mapPages';
@@ -44,4 +45,28 @@ test('레이어에서 열린 폴더와 장소 상세를 꺼낸다', () => {
   expect(findPlaceDetailLayer([folderDetail, placeDetail])).toBe(placeDetail);
   expect(findFolderDetailLayer([placeDetail])).toBeNull();
   expect(findPlaceDetailLayer([folderDetail])).toBeNull();
+});
+
+const noSearch = { hasActiveSearch: false, isSearchFocused: false };
+const activeSearch = { hasActiveSearch: true, isSearchFocused: true };
+
+test('뒤로가기는 맨 위 페이지부터 닫는다', () => {
+  expect(getMapBackAction([folderDetail, placeDetail], activeSearch)).toBe(
+    'closePlaceDetail',
+  );
+  expect(getMapBackAction([folderDetail], activeSearch)).toBe(
+    'closeFolderDetail',
+  );
+});
+
+test('쌓인 페이지가 없으면 검색어를 지우고, 그다음 검색창에서 나간다', () => {
+  expect(getMapBackAction([], activeSearch)).toBe('clearSearch');
+  expect(
+    getMapBackAction([], { hasActiveSearch: false, isSearchFocused: true }),
+  ).toBe('blurSearch');
+});
+
+test('되돌릴 것이 없으면 지도는 뒤로가기를 맡지 않는다', () => {
+  // 시트를 끝까지 펼쳤어도 높이만 바뀌는 뒤로가기는 없으므로 앱에 넘깁니다.
+  expect(getMapBackAction([], noSearch)).toBeNull();
 });
