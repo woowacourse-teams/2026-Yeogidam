@@ -11,18 +11,15 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../analytics/uiEvents';
 import {showAlert} from '../../lib/app-alert';
-import {normalizeReelCaption} from '../../entities/content/title';
 import type {Place} from '../../entities/place/types';
 import type {HistoryReel} from '../../entities/content/types';
 import {CopyToastProvider} from '../place-detail/components/CopyToast';
 import type {BookmarkNotice} from '../place-detail/usePlaceBookmark';
-import {ReelCaptionOverlay} from './components/ReelCaptionOverlay';
-import {ReelCollapsedCaption} from './components/ReelCollapsedCaption';
+import {ReelCaptionSection} from './components/ReelCaptionSection';
 import {ReelPlacesSection} from './components/ReelPlacesSection';
 import {ReelPostImage} from './components/ReelPostImage';
 import {ReelTopBar} from './components/ReelTopBar';
 import {COLLAPSED_RATIO, EXPANDED_RATIO, SHEET_RADIUS} from './reelDetailLayout';
-import {useReelCaption} from './useReelCaption';
 import {useReelSheet} from './useReelSheet';
 
 // App.tsx와 테스트가 이 파일에서 가져가므로 다시 내보냅니다.
@@ -49,34 +46,20 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
   const collapsedTop = Math.round(windowHeight * COLLAPSED_RATIO);
   const expandedTop = Math.round(windowHeight * EXPANDED_RATIO);
 
-  const {
-    isCaptionOpen,
-    captionProgress,
-    collapsedCaptionRef,
-    fullCaptionRef,
-    toggleCaption,
-    closeCaptionSilently,
-  } = useReelCaption({analytics});
+  // 🤝 캡션을 펼쳤는지(배치 상태). 캡션 영역과 시트 끌기가 함께 씁니다.
+  const [isCaptionOpen, setIsCaptionOpen] = useState(false);
+  // 시트를 펼치면 캡션을 닫습니다. 사용자가 접은 것이 아니므로 분석도 안내도 남기지 않습니다.
+  const closeCaption = useCallback(() => setIsCaptionOpen(false), []);
   const {isSheetExpanded, sheetTop, snapSheet, panHandlers} = useReelSheet({
     collapsedTop,
     expandedTop,
     analytics,
     isCaptionOpen,
-    onExpand: closeCaptionSilently,
+    onExpand: closeCaption,
   });
 
   // 🤝 화면 아래 토스트. 장소 영역의 북마크가 정하고, 화면 전체를 감싼 토스트가 띄웁니다.
   const [notice, setNotice] = useState<BookmarkNotice | null>(null);
-
-  // 🤝 작성자와 캡션 글. 접힌 캡션과 펼친 캡션이 함께 그립니다.
-  const caption = normalizeReelCaption(reel.instagram_description);
-  const author = reel.instagram_author_username
-    ? `@${reel.instagram_author_username}`
-    : null;
-  // 스크린 리더가 '@'를 '골뱅이'로 읽지 않도록 이름만 따로 읽어 줍니다.
-  const authorAccessibilityLabel = reel.instagram_author_username
-    ? `작성자 ${reel.instagram_author_username}`
-    : null;
 
   const showNotice = useCallback((message: string) => {
     setNotice(current => ({
@@ -105,18 +88,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
     ]);
   }, [analytics, reel.instagram_url]);
 
-  // 시트를 끌어올릴수록 캡션은 사라집니다.
-  const captionOpacity = sheetTop.interpolate({
-    inputRange: [expandedTop, collapsedTop],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-  // 캡션이 펼쳐진 동안은 접힌 캡션이 어두운 막 뒤로 비쳐 겹쳐 보이지 않게 숨깁니다.
-  const infoOpacity = Animated.multiply(
-    captionOpacity,
-    captionProgress.interpolate({inputRange: [0, 1], outputRange: [1, 0]}),
-  );
-  const overlayBottom = Animated.subtract(windowHeight, sheetTop);
   const sheetTranslateY = Animated.subtract(sheetTop, expandedTop);
   const sheetHeight = windowHeight - expandedTop;
 
@@ -130,30 +101,18 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
           windowWidth={windowWidth}
         />
 
-        <ReelCollapsedCaption
-          author={author}
-          authorAccessibilityLabel={authorAccessibilityLabel}
-          bottom={overlayBottom}
-          caption={caption}
-          collapsedCaptionRef={collapsedCaptionRef}
-          hidden={isSheetExpanded || isCaptionOpen}
-          onOpen={() => toggleCaption(true)}
-          opacity={infoOpacity}
-          windowWidth={windowWidth}
-        />
-
-        <ReelCaptionOverlay
-          author={author}
-          authorAccessibilityLabel={authorAccessibilityLabel}
-          caption={caption}
+        <ReelCaptionSection
           collapsedTop={collapsedTop}
-          createdAt={reel.created_at}
-          fullCaptionRef={fullCaptionRef}
+          expandedTop={expandedTop}
           isOpen={isCaptionOpen}
-          onClose={() => toggleCaption(false)}
-          progress={captionProgress}
+          isSheetExpanded={isSheetExpanded}
+          onOpenChange={setIsCaptionOpen}
+          reel={reel}
+          sheetTop={sheetTop}
           topInset={insets.top}
+          trackButton={analytics.button}
           windowHeight={windowHeight}
+          windowWidth={windowWidth}
         />
 
         <ReelTopBar

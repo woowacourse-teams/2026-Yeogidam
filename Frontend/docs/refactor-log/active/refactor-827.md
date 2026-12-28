@@ -11,7 +11,7 @@ base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metr
 머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
 log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
 
-# 릴스 상세 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 시트 끌기와 캡션, 장소 불러오기와 북마크, 제보를 훅으로 뺀다
+# 릴스 상세 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 시트 끌기, 장소 불러오기와 북마크, 제보를 훅으로 빼고 캡션은 Section으로 묶는다
 
 기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의, #806)을 따른다. 이슈 #827, 상위 #763. 기준 1 기록(#786, #817)에서 "기준 2에서 본다"고 넘긴 항목이 출발점이다.
 
@@ -27,14 +27,16 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 | 대상 | 판단 | 이유 |
 |---|---|---|
-| 캡션 묶음: `isCaptionOpen`, `captionProgress`와 그 effect, 포커스 ref 2개, `toggleCaption` | 훅 `useReelCaption`으로 빼고 Screen에서 부름(어디서 부르나 2번) | 시트 묶음과 합쳐 상태와 effect 4개가 엮여 있었다(세 개 넘음). 접힌 캡션, 펼친 캡션, 시트 끌기가 `isCaptionOpen`을 같이 쓴다. 캡션 코드는 시트 값을 읽지 않는다 |
-| 시트 묶음: `isSheetExpanded`, `sheetTop`과 리스너 effect, `snapSheet`, `panResponder`, 나머지 제스처 ref | 훅 `useReelSheet`로 빼고 Screen에서 부름(어디서 부르나 2번) | 접힌 캡션과 장소 영역이 `isSheetExpanded`를 같이 쓰고, `panHandlers`는 화면 전체 `View`에 붙는다. 캡션에서는 `isCaptionOpen`과 `closeCaptionSilently`(`onExpand`로 넘김) 두 개만 Screen을 거쳐 받는다 |
+| 캡션 묶음: `captionProgress`와 그 effect, 포커스 ref 2개, `toggleCaption` | 훅으로 빼지 않고 새 Section `ReelCaptionSection`에 둠 | 접힌 캡션과 펼친 캡션만 쓴다. 서버 호출이 없고 상태와 effect도 세 개를 넘지 않는다 |
+| 캡션을 펼쳤는지 `isCaptionOpen` | Screen에 둠, 🤝 유지 | 캡션 영역과 `useReelSheet`가 같이 쓰는 배치 상태("무엇이 열렸는지")다. 상태 하나뿐이라 훅으로 빼도 `useState`를 감싸기만 한다 |
+| 시트 묶음: `isSheetExpanded`, `sheetTop`과 리스너 effect, `snapSheet`, `panResponder`, 나머지 제스처 ref | 훅 `useReelSheet`로 빼고 Screen에서 부름(어디서 부르나 2번) | 시트 상태에 끌기 제스처와 리스너 effect가 ref로 엮여 있다. 캡션 영역과 장소 영역이 `isSheetExpanded`를 같이 쓰고, `panHandlers`는 화면 전체 `View`에 붙는다. 캡션에서 받는 것은 `isCaptionOpen`과 `closeCaption`(`onExpand`로 넘김) 두 개다 |
 | 캡션을 아래로 끌어 닫는 제스처, 캡션 스크롤 위치 | 표시 컴포넌트 `ReelCaptionOverlay`로 옮김 | 펼친 캡션만 쓴다. 서버 호출과 상태가 없고 스크롤 위치는 ref로 든다. 스크롤을 당겨 닫는 `onScrollEndDrag`가 이미 이 파일에 있다 |
-| `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | 각 훅 파일로 함께 옮김 | 그 묶음만 쓴다 |
-| 토스트 `notice`, `showNotice` | Screen에 둠, 🤝 유지 | 상태 하나에 effect가 없다. 장소 영역이 정하고 화면 전체를 감싼 토스트가 띄운다 |
+| `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | `clamp`는 `useReelSheet`로, 상수는 `ReelCaptionSection`으로 옮김 | 옮긴 곳만 쓴다 |
+| 토스트 `notice`, `showNotice` | Screen에 둠, 🤝 유지 | 상태 하나에 effect가 없다. 장소 영역이 정하고 화면 전체를 감싼 토스트가 띄운다. `isCaptionOpen`과 같은 판단이다 |
 | 원본 열기 `openOriginal` | Screen에 둠 | 상태가 없다. 확인창을 띄우고 분석을 남기는 콜백이다 |
-| 작성자와 캡션 글 만들기 | Screen에 둠, 🤝 유지 | `normalizeReelCaption`(이미 순수 함수)을 부르고 `@`를 붙이는 세 줄이다. 따로 뺄 계산이 남지 않는다 |
-| 시트 위치와 접힌 캡션 투명도 보간(`captionOpacity`, `infoOpacity`, `overlayBottom`, `sheetTranslateY`) | Screen에 둠 | 영역 배치 값이다. 훅이 내준 `sheetTop`, `captionProgress`로 Screen이 계산한다 |
+| 작성자와 캡션 글 만들기 | `ReelCaptionSection`으로 옮김, 🤝 유지 | 두 캡션만 쓴다. `normalizeReelCaption`(이미 순수 함수)을 부르고 `@`를 붙이는 세 줄이라 따로 뺄 계산이 남지 않는다 |
+| 접힌 캡션의 위치와 투명도(`captionOpacity`, `infoOpacity`, `overlayBottom`) | `ReelCaptionSection`으로 옮김 | 접힌 캡션만 쓴다. Screen에서 `sheetTop`을 받아 계산한다 |
+| 시트 위치 `sheetTranslateY` | Screen에 둠 | 영역 배치 값이다. 훅이 내준 `sheetTop`으로 Screen이 계산한다 |
 
 ### ReelPlacesSection
 
@@ -60,7 +62,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 `ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)의 상태는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. `ReelCaptionOverlay`에는 캡션을 끌어 닫는 제스처가 더해진다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
 
 ## 범위
-- 바꿀 것: `src/pages/reel-detail/` (훅 파일 4개를 `pages/reel-detail/`에 추가, 장소 상세 `usePlaceBookmark.ts`와 같은 자리)
+- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 장소 상세 `usePlaceBookmark.ts`와 같은 자리인 `pages/reel-detail/`에, `ReelCaptionSection.tsx`를 `components/`에 추가)
 - 바꾸지 않을 것
   - 분석 이벤트 이름, 그리고 이전 버튼과 원본 버튼 위의 동작(결정 기록에 적음)을 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
@@ -75,7 +77,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
 - [x] 5. 캡션이 닫히는 두 경우(끌어 닫기, 시트를 펼쳐서 닫힘)를 가르는 테스트를 먼저 만든 뒤, `useReelSheetGesture`를 `useReelCaption`과 `useReelSheet`로 나누기
 - [x] 6. 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮기기
-- [ ] 7. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
+- [x] 7. 캡션을 펼치고 접을 때 스크린 리더 포커스가 가는 곳을 보는 테스트를 먼저 만든 뒤, 접힌 캡션과 펼친 캡션을 `ReelCaptionSection`으로 묶고 `useReelCaption` 지우기
+- [ ] 8. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -96,7 +99,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 제보 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelReportSection.tsx
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 209, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 84줄 늘었다(훅 파일 4개의 import, 타입, 반환값과 두 번째 `PanResponder`).
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 170, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 112줄 늘었다(훅 파일 3개와 `ReelCaptionSection`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`).
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -108,4 +111,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 시트 끌기와 캡션을 훅 두 개로 나눔(12/21 결정을 바꿈, 포도 결정) · 훅 하나일 때 이름은 `useReelSheetGesture`인데 캡션의 열림 상태, 애니메이션, 포커스까지 맡았다. 12/21에 적은 "서로의 ref와 setter를 주고받는다"는 틀렸다. 캡션 코드는 시트 값을 읽지 않고, 시트 쪽만 캡션 값을 쓴다
 - 2026-12-28 · 캡션을 닫는 함수를 `toggleCaption(false)`와 `closeCaptionSilently` 두 개로 둠 · 끌어 닫거나 접기를 누르면 `caption_close`를 기록하고 "캡션 접힘"을 읽어 준다. 시트를 펼쳐서 닫힐 때는 둘 다 하지 않는다. 하나로 합치면 시트를 펼칠 때도 기록이 남고, 가려진 접힌 캡션으로 스크린 리더 포커스가 간다
 - 2026-12-28 · 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮김(포도 결정) · 훅만 나누면 이 제스처가 `useReelSheet`에 남는다. 옮기면 `useReelSheet`가 캡션에서 받는 것이 4개에서 2개로 줄고 `captionScrollYRef`와 `onScrollY`가 없어진다. React Native는 바깥 `View`가 받지 않은 끌기를 안쪽 `View`에 차례로 묻기 때문에 `PanResponder`를 두 개로 나눌 수 있다
-- 2026-12-28 · 캡션을 펼쳤을 때 이전 버튼과 원본 버튼 위의 동작이 바뀐다 · 버튼 위에서부터 아래로 끌면 캡션이 닫히지 않는다(전에는 닫혔다). 버튼 위에서 조금 미끄러진 터치는 버튼을 누른 것이 된다(전에는 6pt만 내려가도 눌리지 않았다). 캡션과 시트가 모두 접혀 있을 때와 같은 동작이다. `ReelTopBar`가 펼친 캡션보다 위에 그려져 그 터치가 `ReelCaptionOverlay`를 지나지 않는다. 두 버튼 사이 빈 곳은 `pointerEvents="box-none"`으로 넘겨 전과 같이 닫힌다
+- 2026-12-28 · 캡션을 펼쳤을 때 이전 버튼과 원본 버튼 위의 동작이 바뀐다 · 버튼 위에서부터 아래로 끌면 캡션이 닫히지 않는다(전에는 닫혔다). 버튼 위에서 시작해 버튼 아래 30pt 안에서 손을 떼면 버튼을 누른 것이 된다(전에는 6pt만 내려가도 눌리지 않았다). 캡션을 닫으려고 이전 버튼 위에서 짧게 튕기면 화면에서 나간다. 캡션과 시트가 모두 접혀 있을 때와 같은 동작이다. `ReelTopBar`가 펼친 캡션보다 위에 그려져 그 터치가 `ReelCaptionOverlay`를 지나지 않는다. 두 버튼 사이 빈 곳은 `pointerEvents="box-none"`으로 넘겨 전과 같이 닫힌다
+- 2026-12-28 · 접힌 캡션과 펼친 캡션을 `ReelCaptionSection`으로 묶고 `useReelCaption`을 없앰(같은 날 나눈 훅을 바꿈, 포도 결정) · `captionProgress`와 포커스 ref 2개는 두 캡션만 쓰는데, 두 캡션이 Screen 바로 아래에 따로 있어 Screen을 거쳤다. #817에서는 끌기 제스처가 캡션 상태와 스크롤을 읽어 뺄 묶음이 없었고, 제스처를 `ReelCaptionOverlay`로 옮긴 뒤에는 `isCaptionOpen`만 시트와 같이 쓴다. Section이 받는 props 11개 중 그대로 지나가는 것은 `topInset`, `windowWidth` 2개다
+- 2026-12-28 · 캡션이 닫히는 두 경우의 차이는 그대로 둠 · 사용자가 접으면 Section의 `toggleCaption(false)`가 `caption_close`를 기록하고 "캡션 접힘"을 읽어 준다. 시트를 펼쳐서 닫힐 때는 Screen의 `closeCaption`(전 이름 `closeCaptionSilently`)이 상태만 바꾼다
+- 2026-12-28 · 포커스가 가는 곳을 보는 테스트를 묶기 전 코드에서 먼저 통과시킴 · 그 전에는 펼칠 때 포커스를 접힌 캡션으로 보내도 테스트가 모두 통과했다. jest는 ref가 붙은 글자까지만 본다. 두 ref는 `Text`에 붙어 있는데 iOS의 `Text`는 포커스 이동 요청을 받지 못한다는 주석이 `PlaceDetailHeader`에 있어, VoiceOver가 실제로 옮겨 가는지는 실기기에서 본다
