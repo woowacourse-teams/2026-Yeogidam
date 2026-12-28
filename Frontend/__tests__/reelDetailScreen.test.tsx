@@ -547,6 +547,8 @@ describe('화면 끌기', () => {
     const {renderer, drag, openCaption} = await renderWithDrag();
     await openCaption();
     const backButton = renderer.root.findByProps({accessibilityLabel: '이전 화면으로 돌아가기'});
+    // 끌기를 가져가는 곳이 없어서, 버튼 위에서 조금 미끄러진 터치는 버튼을 누른 것이 된다.
+    expect(await drag(backButton, windowHeight * 0.1, 10)).toBe(false);
     expect(await drag(backButton, windowHeight * 0.1, 100)).toBe(false);
     expect(texts(renderer)).toContain('접기');
     await ReactTestRenderer.act(async () => renderer.unmount());

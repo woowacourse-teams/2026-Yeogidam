@@ -62,7 +62,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 범위
 - 바꿀 것: `src/pages/reel-detail/` (훅 파일 4개를 `pages/reel-detail/`에 추가, 장소 상세 `usePlaceBookmark.ts`와 같은 자리)
 - 바꾸지 않을 것
-  - 분석 이벤트 이름, 그리고 결정 기록에 적은 1개를 뺀 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
+  - 분석 이벤트 이름, 그리고 이전 버튼과 원본 버튼 위의 동작(결정 기록에 적음)을 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
   - `React.memo`, `CopyToastProvider` 값 고정 → `memo`, `useCallback`을 넣는 조건은 AGENTS.md "아직 정하지 않은 것"이다. Provider는 `place-detail` 폴더라 범위 밖이기도 하다
   - Screen의 다시 export 4개(`App.tsx`와 테스트가 import)
@@ -108,4 +108,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 시트 끌기와 캡션을 훅 두 개로 나눔(12/21 결정을 바꿈, 포도 결정) · 훅 하나일 때 이름은 `useReelSheetGesture`인데 캡션의 열림 상태, 애니메이션, 포커스까지 맡았다. 12/21에 적은 "서로의 ref와 setter를 주고받는다"는 틀렸다. 캡션 코드는 시트 값을 읽지 않고, 시트 쪽만 캡션 값을 쓴다
 - 2026-12-28 · 캡션을 닫는 함수를 `toggleCaption(false)`와 `closeCaptionSilently` 두 개로 둠 · 끌어 닫거나 접기를 누르면 `caption_close`를 기록하고 "캡션 접힘"을 읽어 준다. 시트를 펼쳐서 닫힐 때는 둘 다 하지 않는다. 하나로 합치면 시트를 펼칠 때도 기록이 남고, 가려진 접힌 캡션으로 스크린 리더 포커스가 간다
 - 2026-12-28 · 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮김(포도 결정) · 훅만 나누면 이 제스처가 `useReelSheet`에 남는다. 옮기면 `useReelSheet`가 캡션에서 받는 것이 4개에서 2개로 줄고 `captionScrollYRef`와 `onScrollY`가 없어진다. React Native는 바깥 `View`가 받지 않은 끌기를 안쪽 `View`에 차례로 묻기 때문에 `PanResponder`를 두 개로 나눌 수 있다
-- 2026-12-28 · 동작 1개가 바뀐다 · 펼친 캡션을 이전 버튼이나 원본 버튼 위에서부터 아래로 끌면 닫히지 않는다(전에는 닫혔다). `ReelTopBar`가 펼친 캡션보다 위에 그려져 그 터치가 `ReelCaptionOverlay`를 지나지 않는다. 두 버튼 사이 빈 곳은 `pointerEvents="box-none"`으로 넘겨 전과 같이 닫힌다
+- 2026-12-28 · 캡션을 펼쳤을 때 이전 버튼과 원본 버튼 위의 동작이 바뀐다 · 버튼 위에서부터 아래로 끌면 캡션이 닫히지 않는다(전에는 닫혔다). 버튼 위에서 조금 미끄러진 터치는 버튼을 누른 것이 된다(전에는 6pt만 내려가도 눌리지 않았다). 캡션과 시트가 모두 접혀 있을 때와 같은 동작이다. `ReelTopBar`가 펼친 캡션보다 위에 그려져 그 터치가 `ReelCaptionOverlay`를 지나지 않는다. 두 버튼 사이 빈 곳은 `pointerEvents="box-none"`으로 넘겨 전과 같이 닫힌다
