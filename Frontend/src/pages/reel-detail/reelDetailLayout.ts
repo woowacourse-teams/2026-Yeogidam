@@ -27,6 +27,36 @@ export function getReelBackGestureRegion(windowHeight: number) {
   };
 }
 
+// 릴스(9:16)가 좌우 여백 없이 가로에 꽉 차는 높이입니다. 아래 일부는 시트 뒤로 들어갑니다.
+const REEL_HEIGHT_RATIO = 16 / 9;
+// 이보다 세로로 긴 사진만 릴스로 보고 가로에 꽉 채웁니다.
+const TALL_POST_MIN_RATIO = 1.6;
+// 짧은 사진 위아래로 남는 공간 중 위쪽이 차지하는 비율. 가운데(0.5)보다 살짝 아래에 둡니다.
+const POST_IMAGE_TOP_RATIO = 0.6;
+
+/**
+ * 게시물 사진의 위치와 높이를 정합니다. 릴스는 가로에 꽉 채우고, 그보다 짧은 사진은 시트 위
+ * 남은 공간의 가운데보다 살짝 아래에 둡니다.
+ */
+export function getPostImageFrame({
+  ratio,
+  collapsedTop,
+  windowWidth,
+}: {
+  /** 사진의 세로 길이를 가로 길이로 나눈 값. 아직 불러오기 전이면 null입니다. */
+  ratio: number | null;
+  /** 접힌 시트의 윗선 y 위치 */
+  collapsedTop: number;
+  windowWidth: number;
+}) {
+  if (ratio !== null && ratio >= TALL_POST_MIN_RATIO) {
+    return {top: 0, height: Math.max(collapsedTop, windowWidth * REEL_HEIGHT_RATIO)};
+  }
+  const height =
+    ratio === null ? collapsedTop : Math.min(collapsedTop, windowWidth * ratio);
+  return {top: Math.round((collapsedTop - height) * POST_IMAGE_TOP_RATIO), height};
+}
+
 // 시트 윗부분(손잡이 + 제목 줄) 높이. 펼친 상태에서 이 안에서 시작한 아래로 끌기는 시트를 접습니다.
 const SHEET_DRAG_AREA_HEIGHT = 64;
 

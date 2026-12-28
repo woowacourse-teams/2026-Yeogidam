@@ -47,7 +47,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 북마크: `savingPlaceIds`, `toggleSavedPlace` | 같은 훅에 넣음. 해제는 `deleteSavedPlaces` 대신 store의 `deleteSavedPlacesInStore`를 부르고, 저장은 `saveMediaPlace`를 그대로 부름 | 서버 호출이 있고, 바꾸는 `savedPlaceId`가 `placesState` 안에 있다. 해제하면 store의 저장 장소에서도 빠져야 한다. 저장은 store에 장소를 더하는 함수가 아직 없다 |
 | 다른 화면 북마크 구독 `subscribeSavedPlaceChanged` | 같은 훅에 넣음. 이벤트는 그대로 씀 | `placesState`를 바꾼다. 이벤트를 보내는 `usePlaceBookmark`(장소 상세)가 아직 store를 쓰지 않아 이 화면만 바꾸면 장소 상세에서 바꾼 북마크를 알 수 없다 |
 | `sheetHeaderHeight`, 스크린 리더 여부, 비회원 여부 | Section에 둠 | 앞의 것은 제목 줄 높이를 잰 보여지는 상태 하나, 뒤의 둘은 이미 있는 훅을 부른다 |
-| 빈 목록 문구 고르기(`processing_status`에 따라 세 문구) | Section에 둠 | 무엇을 그릴지 고르는 JSX 분기다. 계산 로직으로 보지 않았다(경계 사례, 포도 확인) |
+| 찾은 장소가 없을 때 문구 고르기(`processing_status`에 따라 세 문구) | Section에 둠 | 값 하나로 문구를 고르는 다섯 줄짜리 JSX 분기다. 순수 함수로 빼기로 한 보관함의 `emptyResult`(#829)는 54줄이고 여러 값을 본다(경계 사례. 12/21과 12/28에 포도에게 알렸고 다른 의견은 아직 없다) |
 
 똑같이 두 곳에 있던 `places.map(...)` 갱신은 순수 함수 `withSavedPlaceId` 하나로 모은다.
 
@@ -63,6 +63,10 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ### 표시 컴포넌트
 
 `ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)의 상태는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. `ReelCaptionOverlay`에는 캡션을 끌어 닫는 제스처가 더해진다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
+
+`ReelPostImage`가 사진 비율, 접힌 시트 위치, 화면 폭으로 사진의 위치와 높이를 정하던 계산은 순수 함수 `getPostImageFrame`으로 빼서 `reelDetailLayout.ts`에 둔다. 상태 없이 계산만 한다.
+
+그 자리에서 한 번만 쓰는 한 줄에서 세 줄짜리 계산은 빼지 않는다. 시트를 놓았을 때 펼칠지 정하는 조건(`useReelSheet`), 캡션을 놓았을 때 닫을지 정하는 조건(`ReelCaptionOverlay`), 스크린 리더를 켰을 때 장소 영역의 높이(`ReelPlacesSection`)가 그렇다.
 
 ## 범위
 - 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 장소 상세 `usePlaceBookmark.ts`와 같은 자리인 `pages/reel-detail/`에, `ReelCaptionSection.tsx`를 `components/`에 추가). 제보한 게시물을 옮기는 `src/entities/content/reportedReelStore.ts`, `src/app/sessionSubscriptions.ts`, `App.tsx`
@@ -83,7 +87,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 6. 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮기기
 - [x] 7. 캡션을 펼치고 접을 때 스크린 리더 포커스가 가는 곳을 보는 테스트를 먼저 만든 뒤, 접힌 캡션과 펼친 캡션을 `ReelCaptionSection`으로 묶고 `useReelCaption` 지우기
 - [x] 8. 제보 실패, 다른 화면에서 다시 열기, 로그아웃을 보는 테스트를 먼저 만든 뒤, 제보한 게시물을 `reportedReelStore`로 옮기기
-- [ ] 9. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기) 뒤 PR (`refactor/#756`으로)
+- [x] 9. 사진 비율마다 위치와 높이를 보는 테스트를 먼저 만든 뒤, `ReelPostImage`의 사진 위치 계산을 `getPostImageFrame`으로 빼기
+- [ ] 10. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -105,7 +110,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 릴스 상세의 onReported | onReported | src/pages/reel-detail
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 168, `ReelPlacesSection` 302 → 204, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 112줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 168, `ReelPlacesSection` 302 → 204, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 121줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -130,3 +135,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 같은 게시물을 장소 상세에서 다시 열어 제보하고 돌아오면 아래에 있던 릴스 상세도 "제보 완료"로 바뀐다(전에는 "제보하기"로 남았다) · ref는 바뀌어도 화면을 다시 그리지 않았다. 그때 한 번 더 제보해도 서버가 `MEDIA409_001`을 주고 앱은 성공으로 처리해 실패로 보이지는 않았다. PR 본문의 바뀐 동작에 적는다
 - 2026-12-28 · 제보를 보내는 중에 나갔다가 다시 열면 응답이 온 뒤 "제보 완료"로 바뀐다(전에는 "제보하기"로 남았다) · 응답이 오기 전에는 버튼이 눌린다. 전에는 화면이 닫히는 0.2초 안에 다시 열었을 때만 눌리지 않았는데, 이제 다 닫힌 뒤에 다시 연 경우와 같다
 - 2026-12-28 · 장소 상세에서 연 게시물은 앱을 다시 켜면 제보했어도 "제보하기"로 보인다(전과 같음) · 장소 상세의 게시물 응답에 제보 여부가 없다. 서버 응답이 바뀌어야 해서 이번에 고치지 않는다
+- 2026-12-28 · 게시물 사진의 위치와 높이 계산을 `ReelPostImage`에서 순수 함수 `getPostImageFrame`으로 뺌(포도 결정) · 기준 2의 "상태 없이 계산만 하면 순수 함수로 뺀다"에 해당한다. 계획을 세울 때 이 컴포넌트는 상태만 보고 계산을 빠뜨렸다. 이 계산을 보는 테스트가 없어서, 사진 비율마다 위치와 높이를 보는 테스트 6개를 빼기 전 코드에서 먼저 통과시켰다
