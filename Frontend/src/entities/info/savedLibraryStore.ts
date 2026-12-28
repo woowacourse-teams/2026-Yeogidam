@@ -67,9 +67,12 @@ const postsListeners = new Set<() => void>();
 let generation = 0;
 let placesInFlight: Promise<SavedPlaceListItem[]> | null = null;
 let postsInFlight: Promise<HistoryReel[]> | null = null;
-/** 요청마다 올려서, 마지막 요청의 응답만 목록에 넣는다. 목록을 직접 고칠 때도 올려서 그 전에 나간 요청의 응답을 버린다. */
+/** 요청마다 올리는 번호. 마지막으로 보낸 요청이 실패했을 때만 오류를 남긴다. */
 let placesRequestId = 0;
 let postsRequestId = 0;
+/** 목록에 넣은 응답의 요청 번호. 이보다 먼저 보낸 요청의 응답은 늦게 와도 버린다. */
+let placesAppliedId = 0;
+let postsAppliedId = 0;
 
 let pollerSubscription: RecentSharesSubscription | null = null;
 /** 마지막으로 본 완료된 공유 id. 구독을 새로 시작하면 null로 두고 첫 결과로 채운다. */
@@ -92,6 +95,19 @@ function setPostsState(next: SavedPostsState) {
   postsListeners.forEach(listener => listener());
 }
 
+/** 목록을 직접 고칠 때 부른다. 그 전에 보낸 요청은 고치기 전 목록을 돌려주므로 응답을 버린다. */
+function discardPlacesRequests() {
+  placesRequestId += 1;
+  placesAppliedId = placesRequestId;
+  placesInFlight = null;
+}
+
+function discardPostsRequests() {
+  postsRequestId += 1;
+  postsAppliedId = postsRequestId;
+  postsInFlight = null;
+}
+
 /** 저장 장소를 다시 받는다. 받는 중이면 그 요청을 같이 쓴다. 실패하면 오류를 던져 부른 화면이 안내하게 한다. */
 export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
   if (placesInFlight) return placesInFlight;
@@ -101,10 +117,15 @@ export function refreshSavedPlaces(): Promise<SavedPlaceListItem[]> {
   if (placesState.items === null) setPlacesState({...placesState, isLoading: true});
   const request = (takePrefetchedSavedPlaces() ?? getSavedPlaces()).then(
     items => {
-      if (requestGeneration === generation && requestId === placesRequestId) {
+      if (requestGeneration === generation && requestId > placesAppliedId) {
+        placesAppliedId = requestId;
         syncSavedPlaceFolderIds(items);
         saveCachedSavedPlaces(items);
-        setPlacesState({items, isLoading: false, error: null});
+        setPlacesState({
+          items,
+          isLoading: false,
+          error: requestId === placesRequestId ? null : placesState.error,
+        });
       }
       return items;
     },
@@ -133,8 +154,7 @@ export async function deleteSavedPlacesInStore(savedPlaceIds: string[]): Promise
   await deleteSavedPlaces(savedPlaceIds);
   if (requestGeneration !== generation) return;
 
-  placesRequestId += 1;
-  placesInFlight = null;
+  discardPlacesRequests();
   if (placesState.items === null) return;
   const deletedIds = new Set(savedPlaceIds);
   const items = placesState.items.filter(item => !deletedIds.has(item.id));
@@ -156,14 +176,15 @@ export function refreshSavedPosts(): Promise<HistoryReel[]> {
   });
   const request = getSavedMedia().then(
     page => {
-      if (requestGeneration === generation && requestId === postsRequestId) {
+      if (requestGeneration === generation && requestId > postsAppliedId) {
+        postsAppliedId = requestId;
         saveCachedSavedPostsFirstPage(page);
         setPostsState({
           items: page.reels,
           nextCursor: page.nextCursor,
           isLoading: false,
           isLoadingMore: false,
-          error: null,
+          error: requestId === postsRequestId ? null : postsState.error,
         });
       }
       return page.reels;
@@ -190,6 +211,8 @@ export async function loadMoreSavedPosts(): Promise<void> {
   if (!cursor || postsState.isLoadingMore || postsInFlight) return;
 
   const requestGeneration = generation;
+  // 받은 페이지는 지금 있는 게시물 뒤에 붙인다. 먼저 보낸 첫 페이지 응답이 그사이 들어와 게시물을 바꾸지 않게 버린다.
+  discardPostsRequests();
   const requestId = ++postsRequestId;
   setPostsState({...postsState, isLoadingMore: true});
   try {
@@ -217,7 +240,7 @@ function stopCompletedRefresh() {
 
 /**
  * 새 완료를 감지하면 정해진 간격으로 장소와 게시물을 다시 받는다. 읽는 화면이 있는 쪽만 받는다.
- * 받는 중인 요청은 완료 전에 나갔을 수 있어 같이 쓰지 않고 새로 보낸다. 그 요청의 응답은 번호가 달라 버려진다.
+ * 받는 중인 요청은 완료 전에 나갔을 수 있어 같이 쓰지 않고 새로 보낸다. 그 요청의 응답이 먼저 오면 우선 넣고, 새 응답으로 바꾼다.
  */
 function startCompletedRefresh() {
   stopCompletedRefresh();

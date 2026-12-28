@@ -116,6 +116,22 @@ async function flush(ms = 0) {
   });
 }
 
+/** 응답이 오는 때를 테스트가 정하는 요청. */
+function pendingRequest<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return {promise, resolve, reject};
+}
+
+type SavedPostsPage = Awaited<ReturnType<typeof getSavedMedia>>;
+
+const placeIds = () => getSavedPlacesState().items?.map(item => item.id) ?? null;
+const postIds = () => getSavedPostsState().items?.map(item => item.id) ?? null;
+
 beforeEach(() => {
   jest.useFakeTimers();
   resetSessionForTesting();
@@ -354,6 +370,89 @@ describe('폴러 구독', () => {
     screen.unmount();
   });
 
+  test('첫 요청의 응답이 첫 폴링 결과보다 늦어도, 온 것부터 보여 주고 나중에 받은 것으로 바꾼다', async () => {
+    const first = {places: pendingRequest<SavedPlaceListItem[]>(), posts: pendingRequest<SavedPostsPage>()};
+    const second = {places: pendingRequest<SavedPlaceListItem[]>(), posts: pendingRequest<SavedPostsPage>()};
+    jest.mocked(getSavedPlaces).mockReturnValueOnce(first.places.promise).mockReturnValueOnce(second.places.promise);
+    jest.mocked(getSavedMedia).mockReturnValueOnce(first.posts.promise).mockReturnValueOnce(second.posts.promise);
+    const screen = mount('both');
+    act(() => {
+      refreshSavedPlaces();
+      refreshSavedPosts();
+    });
+
+    // 첫 폴링 결과에 이미 완료된 공유가 있어 한 번 더 받는다.
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush();
+    expect(getSavedPlaces).toHaveBeenCalledTimes(2);
+    expect(getSavedMedia).toHaveBeenCalledTimes(2);
+
+    first.places.resolve([savedPlace('a')]);
+    first.posts.resolve({reels: [reel('post-1')], nextCursor: null});
+    await flush();
+    expect(placeIds()).toEqual(['saved-a']);
+    expect(postIds()).toEqual(['post-1']);
+    expect(getSavedPlacesState().isLoading).toBe(false);
+    expect(getSavedPostsState().isLoading).toBe(false);
+
+    second.places.resolve([savedPlace('a'), savedPlace('new')]);
+    second.posts.resolve({reels: [reel('new'), reel('post-1')], nextCursor: null});
+    await flush();
+    expect(placeIds()).toEqual(['saved-a', 'saved-new']);
+    expect(postIds()).toEqual(['new', 'post-1']);
+    screen.unmount();
+  });
+
+  test('응답이 폴링 간격보다 느린데 새 완료가 이어져도, 응답이 올 때마다 넣는다', async () => {
+    const RESPONSE_MS = 4_000;
+    const POLL_MS = 3_000;
+    let completed: HistoryReel[] = [];
+    // 요청을 보낸 때까지 완료된 공유가 응답에 담긴다.
+    jest.mocked(getSavedPlaces).mockImplementation(() => {
+      const items = completed.map(item => savedPlace(item.id));
+      return new Promise(resolve => setTimeout(() => resolve(items), RESPONSE_MS));
+    });
+    jest.mocked(getSavedMedia).mockImplementation(() => {
+      const page = {reels: [...completed], nextCursor: null};
+      return new Promise(resolve => setTimeout(() => resolve(page), RESPONSE_MS));
+    });
+    const screen = mount('both');
+    poller.__emit({reels: [], nextCursor: null});
+
+    for (const id of ['1', '2', '3']) {
+      completed = [reel(id), ...completed];
+      poller.__emit({reels: completed, nextCursor: null});
+      await flush(POLL_MS);
+    }
+
+    // 마지막 완료를 보고 보낸 요청은 아직 오지 않았지만, 앞서 온 응답은 들어가 있다.
+    expect(placeIds()).toEqual(['saved-2', 'saved-1']);
+    expect(postIds()).toEqual(['2', '1']);
+
+    await flush(RESPONSE_MS);
+    expect(placeIds()).toEqual(['saved-3', 'saved-2', 'saved-1']);
+    expect(postIds()).toEqual(['3', '2', '1']);
+    screen.unmount();
+  });
+
+  test('완료를 보고 보낸 요청이 실패한 뒤 앞서 보낸 응답이 오면, 그 응답을 넣고 오류는 남긴다', async () => {
+    const first = pendingRequest<SavedPlaceListItem[]>();
+    const error = new Error('네트워크');
+    jest.mocked(getSavedPlaces).mockReturnValueOnce(first.promise).mockRejectedValueOnce(error);
+    const screen = mount('places');
+    act(() => { refreshSavedPlaces(); });
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush();
+    expect(getSavedPlacesState()).toEqual({items: null, isLoading: false, error});
+
+    first.resolve([savedPlace('a')]);
+    await flush();
+
+    // 새 장소는 아직 받지 못했으므로 오류를 지우지 않는다.
+    expect(getSavedPlacesState()).toEqual({items: [savedPlace('a')], isLoading: false, error});
+    screen.unmount();
+  });
+
   test('화면이 모두 떠나면 다시 받기를 멈춘다', async () => {
     const screen = mount('places');
     poller.__emit({reels: [], nextCursor: null});
@@ -382,6 +481,35 @@ describe('게시물', () => {
     expect(getSavedMedia).toHaveBeenLastCalledWith(cursor);
     expect(getSavedPostsState().items?.map(item => item.id)).toEqual(['post-1', 'post-2', 'post-3']);
     expect(getSavedPostsState().nextCursor).toBeNull();
+  });
+
+  test('다음 페이지를 받는 중에 앞서 보낸 첫 페이지 응답이 와도 중간 게시물이 빠지지 않는다', async () => {
+    const cursor = {created_at: '2026-12-17T00:00:00Z', id: 'post-2'};
+    const oldFirstPage = pendingRequest<SavedPostsPage>();
+    const nextPage = pendingRequest<SavedPostsPage>();
+    jest.mocked(getSavedMedia)
+      .mockResolvedValueOnce({reels: [reel('post-1'), reel('post-2')], nextCursor: cursor})
+      .mockReturnValueOnce(oldFirstPage.promise)
+      .mockRejectedValueOnce(new Error('네트워크'))
+      .mockReturnValueOnce(nextPage.promise);
+    const screen = mount('posts');
+    await act(async () => { await refreshSavedPosts(); });
+    act(() => { refreshSavedPosts(); });
+    // 완료를 보고 보낸 요청이 실패해, 먼저 보낸 첫 페이지 요청만 남는다.
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush();
+
+    act(() => { loadMoreSavedPosts(); });
+    oldFirstPage.resolve({
+      reels: [reel('new'), reel('post-1')],
+      nextCursor: {created_at: '2026-12-18T00:00:00Z', id: 'post-1'},
+    });
+    await flush();
+    nextPage.resolve({reels: [reel('post-3'), reel('post-4')], nextCursor: null});
+    await flush();
+
+    expect(postIds()).toEqual(['post-1', 'post-2', 'post-3', 'post-4']);
+    screen.unmount();
   });
 
   test('다음 페이지가 없으면 더 받지 않는다', async () => {
