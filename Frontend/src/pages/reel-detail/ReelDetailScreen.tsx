@@ -54,7 +54,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
     captionProgress,
     collapsedCaptionRef,
     fullCaptionRef,
-    captionScrollYRef,
     toggleCaption,
     closeCaptionSilently,
   } = useReelCaption({analytics});
@@ -63,9 +62,7 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
     expandedTop,
     analytics,
     isCaptionOpen,
-    captionScrollYRef,
     onExpand: closeCaptionSilently,
-    onDismissCaption: () => toggleCaption(false),
   });
 
   // 🤝 화면 아래 토스트. 장소 영역의 북마크가 정하고, 화면 전체를 감싼 토스트가 띄웁니다.
@@ -154,9 +151,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
           fullCaptionRef={fullCaptionRef}
           isOpen={isCaptionOpen}
           onClose={() => toggleCaption(false)}
-          onScrollY={y => {
-            captionScrollYRef.current = y;
-          }}
           progress={captionProgress}
           topInset={insets.top}
           windowHeight={windowHeight}

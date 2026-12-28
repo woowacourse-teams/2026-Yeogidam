@@ -16,7 +16,10 @@ type ReelTopBarProps = {
 /** 이미지 위에 떠 있는 이전 버튼과 원본 게시물 버튼입니다. */
 export function ReelTopBar({top, onPressBack, onPressOriginal}: ReelTopBarProps) {
   return (
-    <View style={[styles.topBar, {top}]}>
+    <View
+      // 버튼 사이 빈 곳의 터치는 뒤에 그려진 펼친 캡션으로 넘깁니다. 여기서부터 아래로 끌어도 캡션이 닫힙니다.
+      pointerEvents="box-none"
+      style={[styles.topBar, {top}]}>
       <Pressable
         accessibilityLabel="이전 화면으로 돌아가기"
         accessibilityRole="button"

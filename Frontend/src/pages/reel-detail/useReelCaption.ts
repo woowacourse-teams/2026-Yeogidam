@@ -21,8 +21,6 @@ export function useReelCaption({analytics}: UseReelCaptionOptions) {
   const fullCaptionRef = useRef<RNText>(null);
   // 캡션 펼침 진행도(접힘 0 ↔ 펼침 1)
   const captionProgress = useRef(new Animated.Value(0)).current;
-  // 펼친 캡션의 스크롤 위치. 맨 위일 때만 아래로 끌어 닫습니다.
-  const captionScrollYRef = useRef(0);
 
   useEffect(() => {
     // 시트 위치(sheetTop)와 함께 접힌 캡션의 투명도를 계산하므로 같은 JS 드라이버를 씁니다.
@@ -36,7 +34,6 @@ export function useReelCaption({analytics}: UseReelCaptionOptions) {
   const toggleCaption = useCallback(
     (open: boolean) => {
       analytics.button(open ? 'caption_open' : 'caption_close');
-      captionScrollYRef.current = 0;
       setIsCaptionOpen(open);
       if (open) {
         // 펼친 캡션 본문부터 바로 읽도록 포커스를 옮깁니다.
@@ -57,7 +54,6 @@ export function useReelCaption({analytics}: UseReelCaptionOptions) {
     captionProgress,
     collapsedCaptionRef,
     fullCaptionRef,
-    captionScrollYRef,
     toggleCaption,
     closeCaptionSilently,
   };

@@ -1,6 +1,7 @@
-import React, {type RefObject, useEffect, useState} from 'react';
+import React, {type RefObject, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -11,8 +12,11 @@ import {
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 import {
+  CAPTION_DISMISS_DISTANCE,
+  CAPTION_DISMISS_VELOCITY,
   CAPTION_SCRIM_COLOR,
   FOLD_BAR_HEIGHT,
+  shouldCaptureCaptionDismissDrag,
   shouldDismissCaptionOnDragEnd,
 } from '../reelDetailLayout';
 
@@ -40,8 +44,6 @@ type ReelCaptionOverlayProps = {
   windowHeight: number;
   /** 캡션을 펼친 뒤 스크린 리더 포커스를 옮길 곳. 포커스는 useReelCaption이 옮깁니다. */
   fullCaptionRef: RefObject<RNText | null>;
-  /** 캡션 스크롤 위치. useReelSheet의 끌기 제스처가 맨 위인지 볼 때 씁니다. */
-  onScrollY: (y: number) => void;
   onClose: () => void;
 };
 
@@ -57,15 +59,21 @@ export function ReelCaptionOverlay({
   collapsedTop,
   windowHeight,
   fullCaptionRef,
-  onScrollY,
   onClose,
 }: ReelCaptionOverlayProps) {
   const sharedDate = formatSharedDate(createdAt);
   // 접히는 동안에도 페이드가 보이도록 애니메이션이 끝날 때까지 펼친 캡션을 그려 둡니다.
   const [isRendered, setIsRendered] = useState(isOpen);
+  // 캡션 스크롤 위치. 맨 위일 때만 아래로 끌어 닫습니다.
+  const scrollYRef = useRef(0);
+  // 끌기 응답자는 한 번만 만들므로 최신 onClose를 ref로 읽습니다.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (isOpen) {
+      // 다시 펼친 캡션은 맨 위부터 보입니다.
+      scrollYRef.current = 0;
       setIsRendered(true);
       return;
     }
@@ -78,12 +86,35 @@ export function ReelCaptionOverlay({
     return () => progress.removeListener(id);
   }, [isOpen, progress]);
 
+  // 캡션을 아래로 끌어 닫습니다(탭은 자식 버튼이 그대로 받습니다). 캡션 스크롤이 터치를 가져가면
+  // 이 끌기는 취소되고, 아래 onScrollEndDrag가 닫을지 정합니다.
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          shouldCaptureCaptionDismissDrag({
+            dx: gesture.dx,
+            dy: gesture.dy,
+            scrollY: scrollYRef.current,
+          }),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > CAPTION_DISMISS_DISTANCE || gesture.vy > CAPTION_DISMISS_VELOCITY) {
+            onCloseRef.current();
+          }
+        },
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [],
+  );
+
   if (!isOpen && !isRendered) {
     return null;
   }
 
   return (
     <Animated.View
+      {...panResponder.panHandlers}
       // 펼친 캡션이 떠 있는 동안 뒤쪽 요소로 포커스가 새지 않게 막습니다. 닫히는 중에는 숨깁니다.
       accessibilityElementsHidden={!isOpen}
       accessibilityViewIsModal={isOpen}
@@ -93,7 +124,7 @@ export function ReelCaptionOverlay({
       <ScrollView
         contentContainerStyle={styles.captionContent}
         onScroll={e => {
-          onScrollY(e.nativeEvent.contentOffset.y);
+          scrollYRef.current = e.nativeEvent.contentOffset.y;
         }}
         scrollEventThrottle={16}
         onScrollEndDrag={e => {

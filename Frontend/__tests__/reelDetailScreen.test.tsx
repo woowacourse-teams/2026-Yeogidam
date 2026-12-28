@@ -30,6 +30,7 @@ import {
   shouldDismissCaptionOnDragEnd,
 } from '../src/pages/reel-detail/ReelDetailScreen';
 import {ReelPostImage} from '../src/pages/reel-detail/components/ReelPostImage';
+import {shouldCaptureCaptionDismissDrag} from '../src/pages/reel-detail/reelDetailLayout';
 
 const mockPostHog = {capture: jest.fn()};
 jest.mock('posthog-react-native', () => ({usePostHog: () => mockPostHog}));
@@ -350,13 +351,8 @@ describe('시트 끌기 제스처', () => {
   test('캡션이 펼쳐져 있으면 시트에서 시작한 끌기만 받는다', () => {
     expect(shouldCaptureSheetDrag({...base, isCaptionOpen: true, startY: 300})).toBe(false);
     expect(shouldCaptureSheetDrag({...base, isCaptionOpen: true, startY: 650})).toBe(true);
-  });
-
-  test('캡션이 맨 위일 때만 아래로 끌어 닫는 제스처를 받는다', () => {
-    const open = {...base, isCaptionOpen: true, dy: 40, startY: 300};
-    expect(shouldCaptureSheetDrag({...open, captionScrollY: 0})).toBe(true);
-    expect(shouldCaptureSheetDrag({...open, captionScrollY: 120})).toBe(false);
-    expect(shouldCaptureSheetDrag(open)).toBe(false);
+    // 아래로 끄는 것은 펼친 캡션이 받는다.
+    expect(shouldCaptureSheetDrag({...base, isCaptionOpen: true, dy: 40})).toBe(false);
   });
 
   test('펼친 상태에서는 시트 윗부분·이미지 영역의 아래로 끌기만 받는다', () => {
@@ -366,6 +362,16 @@ describe('시트 끌기 제스처', () => {
     expect(shouldCaptureSheetDrag({...expanded, startY: 500})).toBe(false); // 장소 목록 스크롤
     expect(shouldCaptureSheetDrag({...expanded, startY: 100, dy: -40})).toBe(false);
   });
+});
+
+test('펼친 캡션은 맨 위일 때 아래로 끄는 것만 닫는 제스처로 받는다', () => {
+  const base = {dx: 0, dy: 40, scrollY: 0};
+  expect(shouldCaptureCaptionDismissDrag(base)).toBe(true);
+  expect(shouldCaptureCaptionDismissDrag({...base, scrollY: -10})).toBe(true); // iOS에서 당겨 내린 상태
+  expect(shouldCaptureCaptionDismissDrag({...base, scrollY: 120})).toBe(false);
+  expect(shouldCaptureCaptionDismissDrag({...base, dy: -40})).toBe(false);
+  expect(shouldCaptureCaptionDismissDrag({...base, dx: 50})).toBe(false);
+  expect(shouldCaptureCaptionDismissDrag({...base, dy: 3})).toBe(false);
 });
 
 describe('캡션 스크롤 끌기 종료', () => {
@@ -534,6 +540,15 @@ describe('화면 끌기', () => {
     await wait(300);
     expect(isExpanded(renderer)).toBe(true);
     expect(texts(renderer)).not.toContain('접기');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('이전 버튼에서 시작한 끌기로는 펼친 캡션이 닫히지 않는다', async () => {
+    const {renderer, drag, openCaption} = await renderWithDrag();
+    await openCaption();
+    const backButton = renderer.root.findByProps({accessibilityLabel: '이전 화면으로 돌아가기'});
+    expect(await drag(backButton, windowHeight * 0.1, 100)).toBe(false);
+    expect(texts(renderer)).toContain('접기');
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

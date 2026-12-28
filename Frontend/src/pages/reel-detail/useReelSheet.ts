@@ -1,12 +1,8 @@
-import {type RefObject, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, PanResponder} from 'react-native';
 
 import type {useScreenAnalytics} from '../../analytics/uiEvents';
-import {
-  CAPTION_DISMISS_DISTANCE,
-  CAPTION_DISMISS_VELOCITY,
-  shouldCaptureSheetDrag,
-} from './reelDetailLayout';
+import {shouldCaptureSheetDrag} from './reelDetailLayout';
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
@@ -20,12 +16,8 @@ type UseReelSheetOptions = {
   analytics: ReturnType<typeof useScreenAnalytics>;
   /** 캡션이 펼쳐져 있으면 시트에서 시작한 끌기만 받습니다. */
   isCaptionOpen: boolean;
-  /** 펼친 캡션의 스크롤 위치. 맨 위일 때만 아래로 끌어 닫습니다. */
-  captionScrollYRef: RefObject<number>;
   /** 시트를 펼칠 때 부릅니다. */
   onExpand: () => void;
-  /** 펼친 캡션을 아래로 끌어 닫을 때 부릅니다. */
-  onDismissCaption: () => void;
 };
 
 /** 시트를 펼치고 접습니다. 화면 전체에서 세로 끌기를 받습니다. */
@@ -34,9 +26,7 @@ export function useReelSheet({
   expandedTop,
   analytics,
   isCaptionOpen,
-  captionScrollYRef,
   onExpand,
-  onDismissCaption,
 }: UseReelSheetOptions) {
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
 
@@ -72,10 +62,6 @@ export function useReelSheet({
   analyticsRef.current = analytics;
   const isCaptionOpenRef = useRef(isCaptionOpen);
   isCaptionOpenRef.current = isCaptionOpen;
-  const onDismissCaptionRef = useRef(onDismissCaption);
-  onDismissCaptionRef.current = onDismissCaption;
-  // 이번 끌기가 캡션 닫기 제스처인지(시트 제스처와 구분).
-  const isCaptionDismissDragRef = useRef(false);
   const sheetTopRef = useRef(collapsedTop);
   useEffect(() => {
     const id = sheetTop.addListener(({value}) => {
@@ -89,8 +75,8 @@ export function useReelSheet({
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_, gesture) => {
-          const captured = shouldCaptureSheetDrag({
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          shouldCaptureSheetDrag({
             dx: gesture.dx,
             dy: gesture.dy,
             // y0은 제스처를 넘겨받은 뒤에야 채워져 이 시점엔 항상 0이므로, 현재 위치에서 이동 거리를 빼 시작 위치를 구합니다.
@@ -98,38 +84,17 @@ export function useReelSheet({
             sheetTop: sheetTopRef.current,
             isExpanded: isSheetExpandedRef.current,
             isCaptionOpen: isCaptionOpenRef.current,
-            captionScrollY: captionScrollYRef.current,
-          });
-          isCaptionDismissDragRef.current =
-            captured && isCaptionOpenRef.current && !isSheetExpandedRef.current && gesture.dy > 0;
-          return captured;
-        },
+          }),
         onPanResponderGrant: () => {
-          if (isCaptionDismissDragRef.current) {
-            return;
-          }
           sheetTop.stopAnimation(value => {
             dragStartTopRef.current = value;
           });
         },
         onPanResponderMove: (_, gesture) => {
-          if (isCaptionDismissDragRef.current) {
-            return;
-          }
           const {collapsedTop: low, expandedTop: high} = layoutRef.current;
           sheetTop.setValue(clamp(dragStartTopRef.current + gesture.dy, high, low));
         },
         onPanResponderRelease: (_, gesture) => {
-          if (isCaptionDismissDragRef.current) {
-            isCaptionDismissDragRef.current = false;
-            if (
-              gesture.dy > CAPTION_DISMISS_DISTANCE ||
-              gesture.vy > CAPTION_DISMISS_VELOCITY
-            ) {
-              onDismissCaptionRef.current();
-            }
-            return;
-          }
           const {collapsedTop: low, expandedTop: high} = layoutRef.current;
           const current = clamp(dragStartTopRef.current + gesture.dy, high, low);
           const shouldExpand =
@@ -143,7 +108,7 @@ export function useReelSheet({
         },
         onPanResponderTerminationRequest: () => false,
       }),
-    [captionScrollYRef, sheetTop],
+    [sheetTop],
   );
 
   return {isSheetExpanded, sheetTop, snapSheet, panHandlers: panResponder.panHandlers};

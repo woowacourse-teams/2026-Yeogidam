@@ -27,8 +27,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 | 대상 | 판단 | 이유 |
 |---|---|---|
-| 캡션 묶음: `isCaptionOpen`, `captionProgress`와 그 effect, 포커스 ref 2개, `captionScrollYRef`, `toggleCaption` | 훅 `useReelCaption`으로 빼고 Screen에서 부름(어디서 부르나 2번) | 시트 묶음과 합쳐 상태와 effect 4개가 엮여 있었다(세 개 넘음). 접힌 캡션, 펼친 캡션, 시트 끌기가 `isCaptionOpen`을 같이 쓴다. 캡션 코드는 시트 값을 읽지 않는다 |
-| 시트 묶음: `isSheetExpanded`, `sheetTop`과 리스너 effect, `snapSheet`, `panResponder`, 나머지 제스처 ref | 훅 `useReelSheet`로 빼고 Screen에서 부름(어디서 부르나 2번) | 접힌 캡션과 장소 영역이 `isSheetExpanded`를 같이 쓰고, `panHandlers`는 화면 전체 `View`에 붙는다. 캡션 값은 Screen이 `useReelCaption`에서 받아 넘긴다 |
+| 캡션 묶음: `isCaptionOpen`, `captionProgress`와 그 effect, 포커스 ref 2개, `toggleCaption` | 훅 `useReelCaption`으로 빼고 Screen에서 부름(어디서 부르나 2번) | 시트 묶음과 합쳐 상태와 effect 4개가 엮여 있었다(세 개 넘음). 접힌 캡션, 펼친 캡션, 시트 끌기가 `isCaptionOpen`을 같이 쓴다. 캡션 코드는 시트 값을 읽지 않는다 |
+| 시트 묶음: `isSheetExpanded`, `sheetTop`과 리스너 effect, `snapSheet`, `panResponder`, 나머지 제스처 ref | 훅 `useReelSheet`로 빼고 Screen에서 부름(어디서 부르나 2번) | 접힌 캡션과 장소 영역이 `isSheetExpanded`를 같이 쓰고, `panHandlers`는 화면 전체 `View`에 붙는다. 캡션에서는 `isCaptionOpen`과 `closeCaptionSilently`(`onExpand`로 넘김) 두 개만 Screen을 거쳐 받는다 |
+| 캡션을 아래로 끌어 닫는 제스처, 캡션 스크롤 위치 | 표시 컴포넌트 `ReelCaptionOverlay`로 옮김 | 펼친 캡션만 쓴다. 서버 호출과 상태가 없고 스크롤 위치는 ref로 든다. 스크롤을 당겨 닫는 `onScrollEndDrag`가 이미 이 파일에 있다 |
 | `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | 각 훅 파일로 함께 옮김 | 그 묶음만 쓴다 |
 | 토스트 `notice`, `showNotice` | Screen에 둠, 🤝 유지 | 상태 하나에 effect가 없다. 장소 영역이 정하고 화면 전체를 감싼 토스트가 띄운다 |
 | 원본 열기 `openOriginal` | Screen에 둠 | 상태가 없다. 확인창을 띄우고 분석을 남기는 콜백이다 |
@@ -56,12 +57,12 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ### 표시 컴포넌트
 
-`ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
+`ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)의 상태는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. `ReelCaptionOverlay`에는 캡션을 끌어 닫는 제스처가 더해진다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
 
 ## 범위
 - 바꿀 것: `src/pages/reel-detail/` (훅 파일 4개를 `pages/reel-detail/`에 추가, 장소 상세 `usePlaceBookmark.ts`와 같은 자리)
 - 바꾸지 않을 것
-  - 동작과 분석 이벤트 이름. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
+  - 분석 이벤트 이름, 그리고 결정 기록에 적은 1개를 뺀 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
   - `React.memo`, `CopyToastProvider` 값 고정 → `memo`, `useCallback`을 넣는 조건은 AGENTS.md "아직 정하지 않은 것"이다. Provider는 `place-detail` 폴더라 범위 밖이기도 하다
   - Screen의 다시 export 4개(`App.tsx`와 테스트가 import)
@@ -73,7 +74,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 3. 손가락으로 끄는 동작을 흉내 낸 테스트를 고치기 전 코드로 먼저 만든 뒤, `useReelSheetGesture`로 시트 끌기와 캡션 묶음 빼기. 옮긴 상태의 🤝 주석 6개 지우기
 - [x] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
 - [x] 5. 캡션이 닫히는 두 경우(끌어 닫기, 시트를 펼쳐서 닫힘)를 가르는 테스트를 먼저 만든 뒤, `useReelSheetGesture`를 `useReelCaption`과 `useReelSheet`로 나누기
-- [ ] 6. 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮기기
+- [x] 6. 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮기기
 - [ ] 7. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
@@ -95,7 +96,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 제보 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelReportSection.tsx
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 208, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 60줄 늘었다(훅 파일 3개의 import, 타입, 반환값).
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 209, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 84줄 늘었다(훅 파일 4개의 import, 타입, 반환값과 두 번째 `PanResponder`).
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -106,3 +107,5 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-21 · 히스토리 실패 상세에도 `reportHistoryReel`, `getHistoryReelDetail` 호출이 있고 장소 상세 `usePlaceBookmark`도 북마크를 한다 · 합치는 것은 기준 3(공통화) 후보로 남김. 이번에는 릴스 상세 안에서만 훅으로 뺀다
 - 2026-12-28 · 시트 끌기와 캡션을 훅 두 개로 나눔(12/21 결정을 바꿈, 포도 결정) · 훅 하나일 때 이름은 `useReelSheetGesture`인데 캡션의 열림 상태, 애니메이션, 포커스까지 맡았다. 12/21에 적은 "서로의 ref와 setter를 주고받는다"는 틀렸다. 캡션 코드는 시트 값을 읽지 않고, 시트 쪽만 캡션 값을 쓴다
 - 2026-12-28 · 캡션을 닫는 함수를 `toggleCaption(false)`와 `closeCaptionSilently` 두 개로 둠 · 끌어 닫거나 접기를 누르면 `caption_close`를 기록하고 "캡션 접힘"을 읽어 준다. 시트를 펼쳐서 닫힐 때는 둘 다 하지 않는다. 하나로 합치면 시트를 펼칠 때도 기록이 남고, 가려진 접힌 캡션으로 스크린 리더 포커스가 간다
+- 2026-12-28 · 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮김(포도 결정) · 훅만 나누면 이 제스처가 `useReelSheet`에 남는다. 옮기면 `useReelSheet`가 캡션에서 받는 것이 4개에서 2개로 줄고 `captionScrollYRef`와 `onScrollY`가 없어진다. React Native는 바깥 `View`가 받지 않은 끌기를 안쪽 `View`에 차례로 묻기 때문에 `PanResponder`를 두 개로 나눌 수 있다
+- 2026-12-28 · 동작 1개가 바뀐다 · 펼친 캡션을 이전 버튼이나 원본 버튼 위에서부터 아래로 끌면 닫히지 않는다(전에는 닫혔다). `ReelTopBar`가 펼친 캡션보다 위에 그려져 그 터치가 `ReelCaptionOverlay`를 지나지 않는다. 두 버튼 사이 빈 곳은 `pointerEvents="box-none"`으로 넘겨 전과 같이 닫힌다

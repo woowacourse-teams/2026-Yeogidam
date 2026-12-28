@@ -39,14 +39,12 @@ type SheetDragInput = {
   sheetTop: number;
   isExpanded: boolean;
   isCaptionOpen: boolean;
-  /** 펼친 캡션 스크롤 위치. 0 이하(맨 위)일 때만 아래로 끌어 캡션을 닫습니다. */
-  captionScrollY?: number;
 };
 
-// 펼친 캡션을 아래로 끌어 닫을 최소 거리/속도.
-export const CAPTION_DISMISS_DISTANCE = 80;
-export const CAPTION_DISMISS_VELOCITY = 0.3;
-const CAPTION_DISMISS_PULL = 60;
+// 손가락이 조금 흔들린 것과 옆으로 끈 것은 세로 끌기로 보지 않습니다.
+function isVerticalDrag(dx: number, dy: number) {
+  return Math.abs(dy) >= 6 && Math.abs(dy) >= Math.abs(dx) * 1.5;
+}
 
 /**
  * 세로 끌기를 시트 제스처로 받을지 정합니다.
@@ -62,16 +60,9 @@ export function shouldCaptureSheetDrag({
   sheetTop,
   isExpanded,
   isCaptionOpen,
-  captionScrollY,
 }: SheetDragInput) {
-  if (Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(dx) * 1.5) {
+  if (!isVerticalDrag(dx, dy)) {
     return false;
-  }
-  if (isCaptionOpen && !isExpanded && dy > 0) {
-    // 캡션 맨 위에서 아래로 끌면 캡션을 닫는 제스처로 받습니다.
-    return (
-      captionScrollY !== undefined && captionScrollY <= 0 && startY < sheetTop
-    );
   }
   if (isExpanded) {
     return dy > 0 && startY < sheetTop + SHEET_DRAG_AREA_HEIGHT;
@@ -82,12 +73,6 @@ export function shouldCaptureSheetDrag({
   return !isCaptionOpen || startY >= sheetTop;
 }
 
-/**
- * 펼친 캡션 스크롤을 놓았을 때 아래로 당겨 닫을지 정합니다. 캡션 스크롤이 네이티브 터치를 가져가면
- * 시트 제스처(PanResponder)가 취소되므로, 스크롤이 주는 끌기 종료 이벤트로 판단합니다.
- * - iOS: 맨 위에서 당기면 오프셋이 음수가 됩니다(바운스).
- * - Android: 오프셋이 0에 머물고, 아래로 끈 손가락 속도가 양수로 옵니다.
- */
 /**
  * 잘리는 캡션을 말줄임이 들어갈 만큼만 남깁니다. 접힌 줄 수 안에 다 들어가면 null입니다.
  */
@@ -120,6 +105,31 @@ export function getCollapsedCaptionPreview(
     .trimEnd();
 }
 
+// 펼친 캡션을 아래로 끌어 닫을 최소 거리/속도.
+export const CAPTION_DISMISS_DISTANCE = 80;
+export const CAPTION_DISMISS_VELOCITY = 0.3;
+const CAPTION_DISMISS_PULL = 60;
+
+/** 세로 끌기를 펼친 캡션을 닫는 제스처로 받을지 정합니다. 캡션이 맨 위일 때 아래로 끄는 것만 받습니다. */
+export function shouldCaptureCaptionDismissDrag({
+  dx,
+  dy,
+  scrollY,
+}: {
+  dx: number;
+  dy: number;
+  /** 펼친 캡션의 스크롤 위치. 0 이하면 맨 위입니다. */
+  scrollY: number;
+}) {
+  return isVerticalDrag(dx, dy) && dy > 0 && scrollY <= 0;
+}
+
+/**
+ * 펼친 캡션 스크롤을 놓았을 때 아래로 당겨 닫을지 정합니다. 캡션 스크롤이 네이티브 터치를 가져가면
+ * 끌어 닫는 제스처(PanResponder)가 취소되므로, 스크롤이 주는 끌기 종료 이벤트로 판단합니다.
+ * - iOS: 맨 위에서 당기면 오프셋이 음수가 됩니다(바운스).
+ * - Android: 오프셋이 0에 머물고, 아래로 끈 손가락 속도가 양수로 옵니다.
+ */
 export function shouldDismissCaptionOnDragEnd({
   offsetY,
   velocityY,
