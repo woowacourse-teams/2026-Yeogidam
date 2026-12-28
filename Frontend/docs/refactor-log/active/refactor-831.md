@@ -117,6 +117,18 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - MapScreen에 남은 것: `onResult`에서 카테고리로 거르기 · `mapSearchSubmitted` 이벤트 · 상세 닫기 · 중간 높이 · 카메라. 탭 바꾸기 · 폴더 열기는 `clearSearch()`, 뒤로가기는 `clearSearch()` + `blurSearch()`(전과 같게 포커스까지 푼다)
 - 테스트 `mapSearchFlow`(8개)를 옮기기 전 코드에 맞춰 먼저 쓰고(`915d758`), 옮긴 뒤 그대로 통과했다. 늦은 응답 버리기 조건을 지우면 그 테스트 2개가 실패하는 것도 확인했다
 
+### 카메라 → `useMapCamera`
+- 역할: 지도를 장소로 옮겨 달라고 요청하고, 장소 상세가 열린 동안 지도 하단 여백을 붙잡아 두고, 지도가 알려 준 카메라 · 보이는 범위를 기억한다
+- 옮긴 것: 상태 5개(`mapCenter` · `mapZoomLevel` · `cameraMoveRequestId` · `cameraFitRequestId` · `visibleBounds`), ref 4개(`lastMapCameraRef` · `detailCameraRef` · `listPlaceCameraRef` · `markerCameraRef`), 장소로 옮기기 · 목록 장소로 옮기기 · 핀 카메라 기억 · 지도 카메라 받기, 상세 여백을 정하는 코드. 🤝 2개를 지웠다
+- 순수 함수(`mapSheetLayout.ts`): `getMapTopOverlayHeight`(검색창 · 칩이 덮는 높이, `getMapSheetLayout`도 같이 씀), `getSheetCameraBottomInset`(상세가 아닐 때 여백), `getListPlaceCameraBottomInset`(목록에서 연 장소 여백)
+- MapScreen에 남은 것: 맞출 점(`cameraFitPointsJson`)과 목록 · 핀 고르기, 시트 높이, 숨은 탭의 카메라 소식 무시(지도 오류 · 끌기와 같은 자리에서 `onCameraChange`를 거른다)
+- 테스트 `mapCamera`(9개)를 옮기기 전 코드에 맞춰 먼저 쓰고(`2065f7d`), 옮긴 뒤 그대로 통과했다. `isActive` 검사를 지우면 1개, 상세 여백 고정을 지우면 2개가 실패하는 것도 확인했다
+
+### 3단계에서 남긴 것
+- `focusOnPlaces`는 두 곳 이상이면 받은 장소가 아니라 화면이 넘기는 `cameraFitPointsJson`에 맞춘다. 지금 부르는 곳은 모두 같은 장소라 문제없다. 받은 장소로 맞추게 바꾸면 폴더가 열린 채 카테고리를 바꿀 때 등 동작이 달라질 수 있어 이번에는 두었다
+- 숨은 탭의 지도 소식 무시(`onCameraChange` · `onMapError` · `onPanStart`)를 MapScreen 세 자리에서 각자 한다. `MapView`에 `enabled`를 넘겨 한곳에서 거르면 더 낫다
+- 상세가 열린 채 다른 핀을 누르면 상세는 새 장소로 바뀌지만 하단 여백은 처음 연 상세의 값을 계속 쓴다(지금 동작, `mapCamera` 테스트에 적음). 의도인지 확인이 필요하다
+
 ## 포도와 얘기할 것
 - **분석 이벤트를 훅 안에서 보낼지, 화면에서 보낼지.** 기준 2는 상태 · 로직을 둘 곳만 정하고 이벤트는 정하지 않았다
   - 사례 1: 위치 훅(`useMapCurrentLocation`)은 `analytics`를 받아 훅 안에서 `current_location` · `location_settings_*`를 보낸다. 버튼 하나의 동작(권한 묻기 → 결과)이 훅 안에서 끝난다
@@ -140,9 +152,10 @@ MapScreen이 직접 든 저장 장소 상태 | \bset(?:Is)?SavedPlaces(?:Loading
 MapScreen useState | \buseState[<(] | src/pages/map/MapScreen.tsx
 MapScreen effect | \buse(?:Layout)?Effect\( | src/pages/map/MapScreen.tsx
 지도 🤝 주석 | 🤝 | src/pages/map
+MapScreen useRef | \buseRef[<(] | src/pages/map/MapScreen.tsx
 ```
-- 기준값(`45f7289`): 저장 장소 상태 10개(1파일), 다시 받기 신호 3개(1파일), 바뀜 콜백 4개(2파일), 직접 불러오는 곳 10개(8파일), MapScreen `useState` 22개, effect 8개, 지도 🤝 16개(3파일, MapScreen 14개)
-- 둘째~넷째 줄은 #805 계획 파일의 지표를 이어받았다. 아래 세 줄은 범위를 MapScreen 전체 기준 2로 넓히며 더했다
+- 기준값(`45f7289`): 저장 장소 상태 10개(1파일), 다시 받기 신호 3개(1파일), 바뀜 콜백 4개(2파일), 직접 불러오는 곳 10개(8파일), MapScreen `useState` 22개, effect 8개, 지도 🤝 16개(3파일, MapScreen 14개), MapScreen `useRef` 7개
+- 둘째~넷째 줄은 #805 계획 파일의 지표를 이어받았다. 다섯째~일곱째 줄은 범위를 MapScreen 전체 기준 2로 넓히며 더했다. 마지막 줄(`useRef`)은 3단계 카메라에서 ref 4개를 옮기며 더했다(기준값은 `45f7289`에서 잼)
 
 ## 결정 기록
 <!-- YYYY-MM-DD · 결정 · 이유. 중요한 선택을 할 때마다 한 줄씩 -->
@@ -160,3 +173,5 @@ MapScreen effect | \buse(?:Layout)?Effect\( | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 위치 훅은 `src/pages/map/`에 두고 App.tsx는 그대로 둔다 · App은 권한을 묻기만 하고 지도 이동 · 지도 안내 문구가 없다. 둘이 같이 쓰는 권한 함수는 이미 `src/lib/location-permission`에 있다
 - 2026-12-29 · 검색 훅은 검색(검색어 · 포커스 · 결과 · 서버 검색 · 늦은 응답 버리기)만 갖고 카테고리 · 분석 이벤트는 갖지 않는다. 결과 뒤의 일(카테고리로 거르기 · 이벤트 · 상세 닫기 · 높이 · 카메라)은 MapScreen이 `onResult`에서 한다 · 훅이 무엇을 가질지 먼저 정하고 이벤트는 그에 따랐다(사용자 지적). 카테고리는 칩 · 핀 · 목록 · 폴더가 함께 쓰는 배치 상태다. 이벤트 위치는 "포도와 얘기할 것"에 남겼다
 - 2026-12-29 · 카메라 훅과 위치 훅은 합치지 않는다 · 같이 쓰는 상태가 없고(내 위치 이동은 네이티브가 하고 카메라 훅은 지도가 알린 카메라로만 안다), 바뀌는 이유가 다르다(권한 정책 vs 시트 배치 · 지도 옮기기). 두 이동이 서로를 알아야 하는 요구가 생기면 다시 본다
+- 2026-12-29 · 카메라 훅은 보이는 범위(`visibleBounds`)를 갖고, "맞춰" 신호만 보내며 맞출 점은 MapScreen이 고른다 · 범위는 카메라와 한 소식으로 온다. 맞출 점을 고르려면 검색 · 폴더 · 카테고리를 알아야 해 카메라 일이 아니다
+- 2026-12-29 · 숨은 탭의 카메라 소식 무시는 카메라 훅이 아니라 MapScreen이 한다 · 처음엔 훅에 넘기려 했으나, 숨었을 때 무시하는 지도 소식이 카메라 · 지도 오류 · 끌기 세 개라 지도 전체의 규칙이다(사용자 질문으로 확인)

@@ -4,7 +4,6 @@ import React, {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -17,7 +16,6 @@ import {
 } from 'react-native';
 import {
   ALL_CATEGORY,
-  CATEGORY_CHIPS_HEIGHT,
   CATEGORY_CHIPS_TOP_GAP,
   CategoryFilterChips,
   filterPlacesByCategory,
@@ -46,7 +44,6 @@ import {
 import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
 import type { Place } from '../../entities/place/types';
 import type { PlaceReel } from '../../entities/info/types';
-import { ONBOARDING_MAP_CENTER } from '../../entities/onboarding/data';
 import {
   refreshSavedPlaces,
   useSavedPlaces,
@@ -80,17 +77,16 @@ import { PlaceDetailSection } from './components/PlaceDetailSection';
 import { PlaceFolderList } from './components/PlaceFolderList';
 import {
   COLLAPSED_HANDLE_HEIGHT,
+  getListPlaceCameraBottomInset,
   getMapSheetLayout,
+  getSheetCameraBottomInset,
   SHEET_CORNER_RADIUS,
 } from './mapSheetLayout';
+import { useMapCamera } from './useMapCamera';
 import { useMapCurrentLocation } from './useMapCurrentLocation';
 import { useMapSearch } from './useMapSearch';
 import { useSheetListScrollMemory } from './useSheetListScrollMemory';
-import {
-  MapView,
-  type MapCamera,
-  type MapVisibleBounds,
-} from './components/MapView';
+import { MapView, type MapCamera } from './components/MapView';
 import { CurrentLocationButton } from './components/CurrentLocationButton';
 import { MapMessage } from './components/MapMessage';
 
@@ -138,22 +134,8 @@ export function MapScreen({
   const [mapLayers, setMapLayers] = useState<MapLayer[]>([]);
   const openedFolderId = findFolderDetailLayer(mapLayers)?.folderId ?? null;
   const openedPlace = findPlaceDetailLayer(mapLayers);
+  const selectedPlaceId = openedPlace?.place.id;
   const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
-  // 🤝 지도 카메라 위치·줌(아래 이동 요청 id도). 검색 · 폴더 · 카테고리 · 시트 목록이 바꾸고 지도가 따라감
-  const [mapCenter, setMapCenter] = useState(
-    isGuest
-      ? ONBOARDING_MAP_CENTER
-      : { latitude: 37.5448, longitude: 127.0557 },
-  );
-  const [mapZoomLevel, setMapZoomLevel] = useState(14);
-  const lastMapCameraRef = useRef<MapCamera>({
-    ...mapCenter,
-    zoomLevel: mapZoomLevel,
-    bottomInset: 0,
-  });
-  const [cameraFitRequestId, setCameraFitRequestId] = useState(0);
-  // 같은 좌표로 다시 옮길 때도 지도가 움직이도록, 좌표와 별개로 이동 요청을 보낸다.
-  const [cameraMoveRequestId, setCameraMoveRequestId] = useState(0);
   // 🤝 시트 높이 단계. 내 위치 버튼 · 지도 카메라 여백 · 시트(MapBottomSheet) · 시트 목록 · 뒤로 스와이프 영역이 같이 씀
   const [snapIndex, setSnapIndex] = useState<SheetSnapIndex>(1);
   const isPlaceDetailVisible = openedPlace !== null;
@@ -182,21 +164,6 @@ export function MapScreen({
   useEffect(() => {
     if (isGuest && isSheetExpanded) showGuestLoginPrompt();
   }, [isGuest, isSheetExpanded]);
-  const detailCameraRef = useRef<MapCamera | null>(null);
-  // 목록에서 연 상세는 열리기 전 카메라 대신 이 카메라의 하단 여백을 씁니다.
-  const listPlaceCameraRef = useRef<{
-    placeId: string;
-    camera: MapCamera;
-  } | null>(null);
-  // 핀을 눌러 연 상세는 핀을 누를 때의 카메라 하단 여백을 씁니다.
-  const markerCameraRef = useRef<{
-    placeId: string;
-    camera: MapCamera;
-  } | null>(null);
-  if (!isPlaceDetailVisible) {
-    detailCameraRef.current = null;
-    markerCameraRef.current = null;
-  }
   // 🤝 지도 위 안내 문구. 지도 오류 · 내 위치 · 장소 불러오기가 쓰고 안내가 보여 줌
   const [mapMessage, setMapMessage] = useState<string | null>(null);
   const { locationGranted, currentLocationRequestId, requestCurrentLocation } =
@@ -230,6 +197,13 @@ export function MapScreen({
     detailBottomOffset,
     isDetail: isPlaceDetailVisible,
   });
+  const mapCamera = useMapCamera({
+    isGuest,
+    selectedPlaceId: selectedPlaceId ?? null,
+    sheetBottomInset: getSheetCameraBottomInset(sheetLayout, snapIndex),
+    listPlaceBottomInset: getListPlaceCameraBottomInset(sheetLayout, topInset),
+  });
+  const { visibleBounds } = mapCamera;
   // 🤝 시트 위치 값. 시트가 끌어 움직이고, 내 위치 버튼이 따라 움직입니다.
   const [sheetTranslateY] = useState(() => new Animated.Value(0));
   // 뒤로 스와이프를 시작할 수 있는 곳(시트 위쪽 ~ 시트 아래를 덮는 하단 탭 위)을 App에 알립니다.
@@ -249,10 +223,6 @@ export function MapScreen({
   const listScroll = useSheetListScrollMemory();
 
   const screenReaderEnabled = useScreenReaderEnabled();
-  // 🤝 지도에 지금 보이는 범위. 지도가 알려 주고 시트 목록이 그 안의 장소만 보여 줌
-  const [visibleBounds, setVisibleBounds] = useState<MapVisibleBounds | null>(
-    null,
-  );
   useEffect(() => {
     // 탭이 숨겨진 채 마운트돼 있으므로, 다시 보일 때마다 목록을 새로 읽는다.
     if (isGuest || !isActive) return;
@@ -322,7 +292,7 @@ export function MapScreen({
         current.filter(layer => layer.kind !== 'placeDetail'),
       );
       setSnapIndex(1);
-      focusMapOnPlaces(visiblePlaces);
+      mapCamera.focusOnPlaces(visiblePlaces);
     },
   });
   const pinColorByPlaceId = useMemo(
@@ -383,47 +353,6 @@ export function MapScreen({
     [openedFolder, placesWithCoordinates, searchedPlaces],
   );
 
-  const focusMapOnPlaces = (places: Place[]) => {
-    if (places.length >= 2) {
-      setCameraFitRequestId(requestId => requestId + 1);
-    } else if (
-      places[0]?.latitude !== undefined &&
-      places[0]?.longitude !== undefined
-    ) {
-      setMapCenter({
-        latitude: places[0].latitude,
-        longitude: places[0].longitude,
-      });
-      setMapZoomLevel(16);
-      setCameraMoveRequestId(requestId => requestId + 1);
-    }
-  };
-
-  // 핀과 달리 목록은 지도를 움직이지 않으므로, 상세가 열릴 중간 높이 위로 장소를 옮겨 보여줍니다.
-  const focusMapOnListPlace = (place: Place) => {
-    if (place.latitude === undefined || place.longitude === undefined) return;
-    const sheetVisibleHeight = sheetLayout.visibleHeights[1];
-
-    // 지도는 하단 여백만 받으므로, 위를 덮는 검색창·칩 높이만큼 여백을 줄여
-    // 칩 아래부터 시트 위까지 보이는 영역의 가운데에 장소를 둡니다.
-    const topOverlayHeight =
-      topInset +
-      SEARCH_BAR_TOP_GAP +
-      SEARCH_BAR_HEIGHT +
-      CATEGORY_CHIPS_TOP_GAP +
-      CATEGORY_CHIPS_HEIGHT;
-    listPlaceCameraRef.current = {
-      placeId: place.id,
-      camera: {
-        latitude: place.latitude,
-        longitude: place.longitude,
-        zoomLevel: 16,
-        bottomInset: Math.max(0, sheetVisibleHeight - topOverlayHeight),
-      },
-    };
-    focusMapOnPlaces([place]);
-  };
-
   // 시트 목록(장소 탭 · 열린 폴더)에서 장소를 눌렀을 때 상세를 엽니다.
   const selectListPlace = (place: Place, position: number) => {
     listScroll.rememberBeforeOpen();
@@ -437,7 +366,7 @@ export function MapScreen({
       };
       captureSavedPlaceSelected(posthog, { ...viewContext, position });
     }
-    focusMapOnListPlace(place);
+    mapCamera.focusOnListPlace(place);
     openPlace(place, viewContext);
   };
 
@@ -465,7 +394,7 @@ export function MapScreen({
     clearSearch();
     // 끝까지 올린 시트는 지도를 덮으므로, 폴더 장소가 지도에 보이도록 중간 높이로 내린다.
     if (isSheetExpanded) setSnapIndex(1);
-    focusMapOnPlaces(
+    mapCamera.focusOnPlaces(
       allPlacesWithCoordinates.filter(place =>
         place.folderIds.includes(folderId),
       ),
@@ -487,7 +416,7 @@ export function MapScreen({
     setSelectedCategory(category);
     // 보관함처럼 검색은 유지하고, 검색 결과를 새 카테고리로 다시 걸러 지도를 맞춥니다.
     if (searchMatches) {
-      focusMapOnPlaces(filterPlacesByCategory(searchMatches, category));
+      mapCamera.focusOnPlaces(filterPlacesByCategory(searchMatches, category));
     }
   };
 
@@ -553,26 +482,6 @@ export function MapScreen({
     };
   }, [analytics, backAction, goBack, isActive, onNestedBackStateChange]);
 
-  const selectedPlaceId = openedPlace?.place.id;
-  if (isPlaceDetailVisible && !detailCameraRef.current) {
-    // Keep the map padding unchanged while the detail sheet opens.
-    const markerCamera =
-      listPlaceCameraRef.current?.placeId === selectedPlaceId
-        ? listPlaceCameraRef.current?.camera ?? null
-        : markerCameraRef.current?.placeId === selectedPlaceId
-        ? markerCameraRef.current?.camera ?? null
-        : null;
-    detailCameraRef.current = {
-      ...(markerCamera ?? lastMapCameraRef.current),
-    };
-  }
-  const cameraBottomInset =
-    isPlaceDetailVisible && detailCameraRef.current
-      ? detailCameraRef.current.bottomInset
-      : isSheetExpanded
-      ? 0
-      : sheetLayout.visibleHeights[snapIndex];
-
   const handlePressMarker = (placeId: string, camera: MapCamera) => {
     const place = markerPlaces.find(candidate => candidate.id === placeId);
     if (!place) return;
@@ -589,8 +498,7 @@ export function MapScreen({
       captureSavedPlaceSelected(posthog, viewContext);
     }
 
-    listPlaceCameraRef.current = null;
-    markerCameraRef.current = { placeId: place.id, camera };
+    mapCamera.rememberMarkerCamera(place.id, camera);
     openPlace(place, viewContext);
   };
 
@@ -600,23 +508,6 @@ export function MapScreen({
     Keyboard.dismiss();
     // 중간 높이 시트는 지도를 가리지 않도록 접습니다.
     setSnapIndex(current => (current === 1 ? 2 : current));
-  };
-
-  const handleMapCameraChange = (
-    camera: Omit<MapCamera, 'bottomInset'>,
-    bounds: MapVisibleBounds | null,
-  ) => {
-    if (!isActive) return;
-    // 제스처 중에는 범위를 모르므로 이전 범위를 바로 지웁니다.
-    if (!bounds) {
-      setVisibleBounds(null);
-      return;
-    }
-    lastMapCameraRef.current = {
-      ...camera,
-      bottomInset: cameraBottomInset,
-    };
-    setVisibleBounds(bounds);
   };
 
   // 폴더 목록에서 사라진 폴더(지운 직후 등)의 페이지는 그리지 않습니다.
@@ -711,13 +602,13 @@ export function MapScreen({
           {/* 지도입니다. 시트 밖(밑)에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다. */}
           <MapView
             bottom={bottomNavigationOffset}
-            latitude={mapCenter.latitude}
-            longitude={mapCenter.longitude}
-            zoomLevel={mapZoomLevel}
-            cameraMoveRequestId={cameraMoveRequestId}
+            latitude={mapCamera.mapCenter.latitude}
+            longitude={mapCamera.mapCenter.longitude}
+            zoomLevel={mapCamera.mapZoomLevel}
+            cameraMoveRequestId={mapCamera.cameraMoveRequestId}
             cameraFitPointsJson={cameraFitPointsJson}
-            cameraFitRequestId={cameraFitRequestId}
-            cameraBottomInset={cameraBottomInset}
+            cameraFitRequestId={mapCamera.cameraFitRequestId}
+            cameraBottomInset={mapCamera.cameraBottomInset}
             places={markerPlaces}
             selectedPlaceId={selectedPlaceId}
             pinColorByPlaceId={pinColorByPlaceId}
@@ -729,7 +620,11 @@ export function MapScreen({
             }}
             onPressMarker={handlePressMarker}
             onPanStart={handleMapPanStart}
-            onCameraChange={handleMapCameraChange}
+            onCameraChange={(camera, bounds) => {
+              // 숨은 탭의 지도가 보낸 소식은 무시합니다(지도 오류 · 끌기와 같이).
+              if (!isActive) return;
+              mapCamera.handleCameraChange(camera, bounds);
+            }}
           />
           {/* 시트 하나를 위아래로 끌고(MapBottomSheet), 그 안에 페이지(목록 · 폴더 상세 · 장소 상세)를 쌓습니다(SwipeBackStack).
               뒤로 스와이프하면 시트 안의 내용만 옆으로 밀립니다. */}
