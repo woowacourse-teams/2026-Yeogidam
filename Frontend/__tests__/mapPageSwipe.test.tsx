@@ -193,7 +193,7 @@ test('시트 틀은 하나이고 스택은 그 안에서 내용만 쌓으며 목
   expect(frames).toHaveLength(1);
   const stack = frames[0].findByType(SwipeBackStack);
   expect(stack.props.activeKey).toBe('placeDetail');
-  expect(stack.props.backKey).toBe('list');
+  expect(stack.props.backKey).toBe('placeFolderList');
   // 손잡이는 틀에 있어 스와이프해도 밀리지 않습니다.
   expect(
     stack.findAllByProps({ accessibilityLabel: '검색 결과 펼치기' }),
@@ -204,7 +204,9 @@ test('시트 틀은 하나이고 스택은 그 안에서 내용만 쌓으며 목
       .findAllByType(PlaceDetailContent),
   ).toHaveLength(1);
   await act(async () => stack.props.onBack());
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
+  );
   expect(renderer.root.findByType(FlatList)).toBe(originalList);
   await openDetail(renderer);
   expect(
@@ -237,8 +239,10 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
 
   const stack = renderer.root.findByType(SwipeBackStack);
   expect(stack.props.activeKey).toBe('folderDetail');
-  expect(stack.props.backKey).toBe('list');
-  const listScreen = renderer.root.findByProps({ testID: 'back-screen-list' });
+  expect(stack.props.backKey).toBe('placeFolderList');
+  const listScreen = renderer.root.findByProps({
+    testID: 'back-screen-placeFolderList',
+  });
   expect(
     listScreen.findAllByType(Text).map(node => node.props.children),
   ).toContain('폴더 목록 내용');
@@ -251,7 +255,9 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
   });
   await act(async () => detailHandle.props.onPress());
   // 높이만 바뀌는 뒤로가기는 없으므로, 펼쳐도 뒤에는 목록이 깔립니다.
-  expect(renderer.root.findByType(SwipeBackStack).props.backKey).toBe('list');
+  expect(renderer.root.findByType(SwipeBackStack).props.backKey).toBe(
+    'placeFolderList',
+  );
   expect(
     renderer.root.findAllByProps({ testID: 'back-screen-state-back' }),
   ).toHaveLength(0);
@@ -273,10 +279,12 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
   await act(async () =>
     renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
-  expect(renderer.root.findByProps({ testID: 'back-screen-list' })).toBe(
-    listScreen,
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
   );
+  expect(
+    renderer.root.findByProps({ testID: 'back-screen-placeFolderList' }),
+  ).toBe(listScreen);
   expect(
     renderer.root.findAllByProps({ testID: 'back-screen-folderDetail' }),
   ).toHaveLength(0);
@@ -293,12 +301,14 @@ test('펼친 상세에서 뒤로가기하면 높이를 거치지 않고 바로 �
   const expandedStack = renderer.root.findByType(SwipeBackStack);
   expect(expandedStack.props.enabled).toBe(true);
   expect(expandedStack.props.activeKey).toBe('placeDetail');
-  expect(expandedStack.props.backKey).toBe('list');
+  expect(expandedStack.props.backKey).toBe('placeFolderList');
   expect(
     renderer.root.findAllByProps({ testID: 'back-screen-state-back' }),
   ).toHaveLength(0);
   await act(async () => expandedStack.props.onBack());
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
+  );
   await act(async () => renderer.unmount());
 });
 
@@ -343,7 +353,9 @@ test('상세를 닫으면 목록은 지금 높이 그대로 보이고, 접힌 �
   await act(async () =>
     renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
+  );
   expect(sheetY()).toBe(middle);
 
   await act(async () => controls.current?.openPlace(place));

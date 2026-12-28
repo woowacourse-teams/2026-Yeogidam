@@ -21,17 +21,20 @@ const placeDetail: MapLayer = {
 };
 
 test('쌓은 페이지가 없으면 목록이 지금 페이지이고 뒤로 갈 페이지가 없다', () => {
-  expect(getMapLayerKeys([])).toEqual({ activeKey: 'list', backKey: null });
+  expect(getMapLayerKeys([])).toEqual({
+    activeKey: 'placeFolderList',
+    backKey: null,
+  });
 });
 
 test('맨 위 레이어가 지금 페이지, 그 아래가 뒤로 갈 페이지다', () => {
   expect(getMapLayerKeys([folderDetail])).toEqual({
     activeKey: 'folderDetail',
-    backKey: 'list',
+    backKey: 'placeFolderList',
   });
   expect(getMapLayerKeys([placeDetail])).toEqual({
     activeKey: 'placeDetail',
-    backKey: 'list',
+    backKey: 'placeFolderList',
   });
   expect(getMapLayerKeys([folderDetail, placeDetail])).toEqual({
     activeKey: 'placeDetail',

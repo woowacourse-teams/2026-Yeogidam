@@ -53,8 +53,8 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 ├─ MapMessage             표시: 안내 문구가 있을 때만
 └─ MapBottomSheet         표시: snapIndex를 받아 높이를 맞추고, 끌어서 바뀌면 onSnapChange
    └─ SwipeBackStack      표시: 스택의 Section을 겹쳐 그리고, 시트 안에서 스와이프하면 onBack
-      ├─ 목록 Section(PlaceListSection·FolderListSection, 토글)
-      ├─ FolderSection
+      ├─ PlaceFolderList   장소·폴더 목록 페이지(토글 + SavedPlaceList·FolderListSection)
+      ├─ FolderDetailSection
       └─ PlaceDetailSection
 ```
 처음 정한 트리(`MapBottomSheet` 아래 children으로 셋 중 하나)에 시트 안 스택을 그려 넣은 것이다.
@@ -163,3 +163,7 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 - 2026-12-28 · 5단계 ①에서는 검색창·칩·내 위치 버튼·안내 문구를 시트가 스택 위에서 `renderOverlay`로 한 번만 그리게 하고, ②에서 MapScreen이 시트 위치 값을 들면 MapScreen이 직접 그리고 `renderOverlay`를 지운다 · 내 위치 버튼이 시트 위치 값(`translateY`)을 읽어야 하는데 ①에서는 그 값이 아직 시트 안에 있다. ①과 ② 사이에는 상세에서 스와이프하는 동안 내 위치 버튼이 상세 시트 높이에 남아 있다가 놓으면 목록 높이로 옮겨 간다(시트가 아직 둘이라서). ②에서 시트가 하나가 되면 없어진다
 - 2026-12-28 · 5단계 ②에서 접힘 위치는 지금처럼 목록(하단 탭 위 기준)과 상세(화면 바닥 기준)를 따로 두고, 접힌 상세를 닫으면 시트가 새 접힘 위치로 탭 높이(64)만큼 올라간다. 펼침·중간은 이미 같아 닫아도 움직이지 않는다 · 접혔을 때는 스와이프 미리보기가 보이는 띠가 좁아 미리보기와 놓은 뒤 모습이 달라도 눈에 띄지 않고, 상세가 닫히면 어차피 하단 탭이 다시 나타나 시트가 함께 올라가는 것이 자연스럽다. 위치를 맞추면(목록을 내리거나 상세를 올리거나 가운데서 만나거나) 배포된 접힌 목록·상세 모습이 바뀌어 고르지 않았다
 - 2026-12-28 · 5단계 ②에서 지도(`renderMap`)도 시트 밖으로 빼 MapScreen이 직접 그린다. 시트 높이 계산(`getSheetLayout`)은 MapScreen이 불러 시트에 넘긴다 · 지도 카메라 아래 여백이 시트 높이에 달려 있어 시트가 그려 주고 있었다. 계산을 MapScreen이 하면 `MapPageState`가 없어지고 목표 트리대로 MapView가 MapScreen 바로 아래에 온다
+- 2026-12-28 · 5단계 ③에서 접힌 본문 제스처(끌면 시트가 움직이고 탭하면 펼침)는 `MapBottomSheet`가 스택 전체를 한 번 감싸 처리하고, Section은 버튼·줄을 누를 때 펼치지 않게 알리는 콜백만 받는다. 높이 단계는 MapScreen이 props로 넘긴다. 페이지 모드와 상세 본문 당겨 내리기는 장소 상세만 시트에서 받는다 · 목록·폴더 상세·장소 상세가 같은 제스처를 각자 감싸고 있었다. 모든 Section에 시트 도구 묶음을 건네면 쓰지 않는 Section까지 시트 끌기를 알아야 한다
+- 2026-12-28 · 목록 스크롤 기억은 지우지 않고 훅으로 빼 MapScreen에서 부른다. 장소 목록(`MapListSection`)·폴더 상세의 장소 목록(`FolderDetailSection`)이 기록·복원하고, 장소를 열 때(`selectPlace`) 위치를 저장한다 · 상세를 열면 지도 범위가 바뀌어 목록 내용이 바뀌므로 목록 화면이 마운트된 채여도 스크롤을 되살려야 한다(사용자 확인). 세 곳이 같이 쓰고 ref 여섯 개가 엮여 있어 기준 2대로 훅으로 빼고 공통 부모에서 부른다. 🤝 주석은 지운다
+- 2026-12-28 · 맨 아래 페이지 이름을 `list`에서 `placeFolderList`로, 그 내용 컴포넌트를 `PlaceFolderList`(표시 컴포넌트)로 바꾼다 · `list`는 목록 틀(`BottomSheetList`)·`listLayout`과 겹쳐 페이지인지 틀인지 헷갈렸다. `placeFolderList` → `folderDetail` → `placeDetail`로 무엇의 목록·상세인지 같은 방식으로 읽힌다. 스크롤 기억을 훅으로 빼고 나면 토글과 목록 고르기만 남아 자기 상태·effect가 없어, 기준 1대로 Section을 붙이지 않는다
+- 2026-12-28 · ③-a에서는 스크롤 기억 훅을 시트(지금의 공통 부모)에서 부르고, ③-b에서 `selectPlace`와 함께 MapScreen으로 옮긴다 · 단계를 나눠, Section을 빼는 것과 부르는 곳을 옮기는 것을 따로 확인하려고
