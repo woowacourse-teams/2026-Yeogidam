@@ -8,6 +8,7 @@ import {
   type PanResponderGestureState,
   ScrollView,
   Text,
+  type TextProps,
 } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
@@ -20,6 +21,7 @@ import {
   resetSavedLibraryForTesting,
 } from '../src/entities/info/savedLibraryStore';
 import type {SavedPlaceListItem} from '../src/entities/info/types';
+import {focusAccessibility} from '../src/lib/accessibility';
 import {showAlert} from '../src/lib/app-alert';
 import type {HistoryReel} from '../src/entities/content/types';
 import {
@@ -47,6 +49,10 @@ jest.mock('../src/entities/info/api', () => ({
   getSavedPlaces: jest.fn(),
 }));
 jest.mock('../src/lib/app-alert', () => ({showAlert: jest.fn()}));
+jest.mock('../src/lib/accessibility', () => ({
+  ...jest.requireActual('../src/lib/accessibility'),
+  focusAccessibility: jest.fn(),
+}));
 
 const LONG_CAPTION =
   '성수동에서 주말에도 웨이팅 없이 갈 수 있는 감성 카페 5곳을 모아봤어요. 1. 카페 온월 - 시그니처 라떼가 정말 맛있어요 2. 담다식당 - 점심 한정 메뉴 꼭 드세요';
@@ -102,6 +108,7 @@ async function render(onBack = jest.fn()) {
 
 beforeEach(() => {
   mockPostHog.capture.mockClear();
+  jest.mocked(focusAccessibility).mockClear();
   jest.mocked(saveMediaPlace).mockReset().mockResolvedValue('99');
   jest.mocked(deleteSavedPlaces).mockReset().mockResolvedValue(undefined);
   jest.mocked(reportHistoryReel).mockReset().mockResolvedValue(undefined);
@@ -566,17 +573,19 @@ describe('화면 끌기', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  test('시트를 펼쳐서 캡션이 닫힐 때는 caption_close를 기록하지 않고 읽어 주지도 않는다', async () => {
+  test('시트를 펼쳐서 캡션이 닫힐 때는 caption_close를 기록하지 않고 읽어 주거나 포커스를 옮기지도 않는다', async () => {
     const announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     const {renderer, drag, openCaption, sheetHeader} = await renderWithDrag();
     await openCaption();
     announceSpy.mockClear();
+    jest.mocked(focusAccessibility).mockClear();
 
     expect(await drag(sheetHeader(), windowHeight * 0.8, -400)).toBe(true);
     await wait(300);
     expect(texts(renderer)).not.toContain('접기');
     expect(pressedButtons()).toEqual(['caption_open']);
     expect(announceSpy).not.toHaveBeenCalled();
+    expect(focusAccessibility).not.toHaveBeenCalled();
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });
@@ -695,6 +704,28 @@ describe('스크린 리더', () => {
       renderer.root.findByProps({accessibilityLabel: '캡션 접기'}).props.onPress(),
     );
     expect(announceSpy).toHaveBeenCalledWith('캡션 접힘');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('캡션을 펼치면 캡션 본문으로, 접으면 접힌 캡션으로 포커스를 옮긴다', async () => {
+    const {renderer} = await render();
+    const press = (accessibilityLabel: string) =>
+      ReactTestRenderer.act(async () =>
+        renderer.root.findByProps({accessibilityLabel}).props.onPress(),
+      );
+    // 포커스를 받은 글자를 스크린 리더가 읽는 내용. 접힌 캡션은 앞에 '캡션,'을 붙여 읽습니다.
+    const focusedReading = () => {
+      const [ref] = jest.mocked(focusAccessibility).mock.lastCall!;
+      const {accessibilityLabel, children} = ref.current!.props as TextProps;
+      return accessibilityLabel ?? children;
+    };
+
+    await press('캡션 전체 보기');
+    expect(focusedReading()).toBe(LONG_CAPTION);
+
+    await press('캡션 접기');
+    expect(focusedReading()).toBe(`캡션, ${LONG_CAPTION}`);
+    expect(focusAccessibility).toHaveBeenCalledTimes(2);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
