@@ -1,0 +1,101 @@
+---
+branch: refactor/#829
+base: 2cfa6334
+started: 2026-12-28
+owner: goodsmell
+log:
+---
+
+<!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
+base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metrics.mjs plan --set-base <브랜치·커밋>
+머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
+log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
+
+# 보관함 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 저장 장소와 게시물을 `savedLibraryStore`에서 읽고, 공유 진행, 편집과 삭제, 최근 검색어를 훅으로 뺀다
+
+기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의, #806)을 따른다. 이슈 #829, 상위 #758. 기준 1 기록(#773, #797)에서 "기준 2에서 본다"고 넘긴 항목이 출발점이다.
+
+## 문제
+- `SavedBoxScreen`(1908줄)에 화면 배치와 저장 장소, 게시물 불러오기, 공유 진행 추적, 삭제, 검색 기록 저장이 함께 있다. 상태 22개, `useRef` 20개, effect 16개다.
+- #808에서 만든 `savedLibraryStore`를 읽는 화면이 아직 없다. 보관함은 `getSavedPlaces()`와 `getSavedMedia()`를 직접 부르고, 공유가 완료되면 저장 장소를 5번, 게시물을 최대 5번 다시 받는다.
+- 저장 장소를 화면의 상태, 모듈 변수 `cachedSavedPlaces`, 기기 캐시 `savedLibraryCache` 세 곳에 따로 둔다. 한 곳에서 지워도 다른 곳에는 남는다.
+
+## 기준 2에 대어 본 결과
+
+순수 함수 → 훅 → 컴포넌트에 둠 순서로 판단했다. 훅을 부르는 자리는 "어디서 부르나" 1~3번을 따른다.
+
+### SavedBoxScreen
+
+| 대상 | 판단 | 이유 |
+|---|---|---|
+| 저장 장소: `places`, `error`, `isLoading`, `fetchSavedPlaces`, `cachedSavedPlaces`, `hasLoadedPlacesRef` | store의 `useSavedPlaces`로 읽음(어디서 부르나 3번) | 지도, 폴더, 릴스 상세도 같은 장소를 쓴다 |
+| 게시물: `postReels`, `postCursor`, `isLoadingPosts`, `postError`, `loadPostPage` | store의 `useSavedPosts`로 읽음(3번) | 화면을 다시 만들어도 남아야 한다 |
+| 앱을 켤 때 읽는 기기 캐시: `startupCache`, `hasPostsFromCacheRef` | store가 앱을 켤 때 넣음 | 화면이 따로 들고 있으면, 서버 응답이 오기 전에 지운 장소가 화면에 남는다 |
+| 공유 완료 뒤 여러 번 다시 받기: `completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` | 지움 | store가 폴러를 구독해 새 완료를 보면 한 번 받는다 |
+| 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
+| 편집과 삭제: `isEditing`, `selectedIds`, `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수 | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기, 삭제 오류 배너가 같이 쓴다 |
+| 최근 검색어: `recentSearches`, `isRecentSearchesHydrated`와 effect 2개 | 훅 `useRecentSearches`로 빼고 Screen에서 부름(2번) | 상태와 effect 네 개가 엮여 있다. 헤더의 검색과 최근 검색어 누르기가 함께 부르는 `submitSearch`가 검색어를 더한다 |
+| 빈 결과 안내 고르기 `emptyResult` | 순수 함수 | 상태 없이 계산만 한다. 54줄이고 값 14개를 본다 |
+| 방금 저장한 공유를 최근 공유 앞에 끼우기 `recentRowReels`, 같은 공유 목록인지 보는 `isSameHistoryReels` | 순수 함수. `useShareProgress`가 부름 | 상태 없이 계산만 한다 |
+| `ReelProcessingStatus` 객체 만들기(6곳) | 순수 함수 | 같은 다섯 칸을 여섯 번 적었다 |
+| 오류 배너를 띄울지 | Screen에 둠 | 상태 하나다. 배너, 헤더 위치, 화면 조회 분석이 같이 쓴다 |
+| `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침, 스크롤 위치 복원, 뒤로가기 | Screen에 둠 | 배치 상태다 |
+| 삭제 확인창 | Screen에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 삭제 함수를 부른다(#827과 같음) |
+| `AUTH401_001`이 나면 로그인 화면으로 보내기, 시작 성능 기록 | Screen에 둠 | store에는 화면 이동이 없고, 성능은 화면에 그려진 때를 잰다 |
+
+### 다른 컴포넌트
+
+| 대상 | 판단 | 이유 |
+|---|---|---|
+| `RecentSharesSection`의 장소 수 | 그대로 둠 | 이미 훅 `useExtractedPlaceCounts`로 있고 그 영역에서 부른다(1번) |
+| `LinkDialogSection`의 입력 글자, 오류, 저장 중 | 그대로 둠 | 서버 호출은 받은 `onSaveLink`가 한다. 이 영역만 쓰는 상태 3개다 |
+| `useSavedLibrarySearch` | 그대로 둠 | 이미 훅이고 Screen에서 부른다 |
+| 나머지 표시 컴포넌트 | 그대로 둠 | 보여지는 것에 대한 상태뿐이고 서버 호출이 없다 |
+
+## 범위
+- 바꿀 것
+  - `src/entities/info/savedLibraryStore.ts`, `src/entities/info/savedLibraryCache.ts`, `src/entities/content/recent-shares-poller.ts`
+  - `src/pages/saved-box/SavedBoxScreen.tsx`, 같은 폴더에 훅과 순수 함수 파일 추가(#827의 `pages/reel-detail/`과 같은 자리)
+- 바꾸지 않을 것
+  - 분석 이벤트 이름, 그리고 #829 "고려 사항"과 결정 기록에 적은 것을 뺀 나머지 동작
+  - 장소 상세와 지도의 북마크(`usePlaceBookmark`), 릴스 상세의 장소 저장(`saveMediaPlace`)이 store를 거치지 않는 것 → 각 화면에 기준 2를 적용할 때
+  - `React.memo`와 `useCallback`을 새로 넣기 → 넣는 조건이 아직 "정하지 않은 것"이다
+  - 게시물 삭제가 실패했을 때 재시도가 장소 삭제를 부르는 버그 → 별도 PR(#758)
+  - Library를 Saved-box로 바꾸는 이름 정리 → 기준 3
+
+## 계획
+- [ ] 1. 응답이 버려지는 두 경우(#832 승인 댓글)를 보는 테스트를 먼저 만든 뒤, `savedLibraryStore`가 응답을 넣는 규칙 바꾸기
+- [ ] 2. `savedLibraryStore`에 게시물 삭제, 시간 초과 확인, 다시 시도 더하기. 폴러에 `markRecentSharesDeleted` 더하기
+- [ ] 3. 기기 캐시를 store에 넣고 보관함을 store에 연결하기
+- [ ] 4. `useRecentSearches`, `useShareProgress`, `useSavedBoxEdit`로 빼기. 옮긴 상태의 🤝 주석 지우기
+- [ ] 5. `emptyResult`, `recentRowReels`, `ReelProcessingStatus` 만들기를 순수 함수로 빼고 테스트하기
+- [ ] 6. 전체 jest, `npx tsc --noEmit`, eslint, report
+- [ ] 7. 시뮬레이터에서 바뀐 동작 확인 뒤 PR(`refactor/#756`으로)
+
+## 비교 기준
+- 기준 커밋: `2cfa6334` (`refactor/#756`, #832 머지 직후)
+- 렌더 수 시나리오: 보관함(`savedBoxRenderCount`)
+- 실기기 기준값: 구조 정리가 목표라 따로 재지 않는다
+
+| 항목 | 값 | 기기·방법 |
+|---|---|---|
+
+## 핵심 지표
+<!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
+```refactor-metrics
+Screen의 useState | useState[(<] | src/pages/saved-box/SavedBoxScreen.tsx
+Screen의 useRef | useRef[(<] | src/pages/saved-box/SavedBoxScreen.tsx
+Screen의 useEffect | useEffect\( | src/pages/saved-box/SavedBoxScreen.tsx
+Screen의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/saved-box/SavedBoxScreen.tsx
+Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
+```
+
+지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
+
+## 결정 기록
+- 2026-12-28 · 다른 화면에서 보관함으로 돌아올 때 게시물은 필요할 때만 받음(포도 결정) · 매번 첫 페이지를 받으면 내려 본 게시물이 50개로 줄어든다. 받지 못했거나 마지막 요청이 실패했으면 받는다. 화면이 새로 만들어질 때(앱을 켤 때, 보관함 탭을 다시 누를 때)는 항상 받아 #584를 지킨다. 저장 장소는 지금처럼 보일 때마다 받는다
+- 2026-12-28 · 저장 장소를 받지 못했다는 배너는 보관함을 보는 동안 실패한 것만 띄움(포도 결정) · store는 가려져 있을 때도 실패를 `error`에 남긴다. 그대로 띄우면 돌아올 때 배너가 생겨 화면이 밀린다. 한 번도 받지 못했으면 오류를 보여 준다
+- 2026-12-28 · 게시물을 지우면 지운 것만 뺌(포도 결정) · 첫 페이지를 다시 받으면 100개에서 1개를 지워도 50개가 남는다. 다음 페이지가 있으면 이어서 받는다. 서버가 함께 지운 장소를 알려 주지 않아(204) 저장 장소는 다시 받는다
+- 2026-12-28 · 기기 캐시를 store에 넣음(포도 결정) · 화면이 들고 있으면 서버 응답 전에 지운 장소가 화면에 남는다. 임시 복사본에서 두 방법을 돌려 확인했다. 지도를 연결하면(#831) 지도에도 캐시의 장소가 먼저 보인다
+- 2026-12-28 · 지운 게시물 표시는 폴러에서 함(포도 결정) · `useSavedBoxEdit`와 `useShareProgress`가 서로 몰라도 된다. 지우기 전에 나간 공유 목록 응답이 늦게 와도 표시가 남는다
+- 2026-12-28 · store와 폴러, 보관함을 PR 하나로 올림. 두부와 미리 맞추지 않고, 겹치는 것은 기준 3에서 봄(포도 결정) · 두부도 이미 작업하고 있다. store와 폴러 커밋을 앞에 모아 둔다
