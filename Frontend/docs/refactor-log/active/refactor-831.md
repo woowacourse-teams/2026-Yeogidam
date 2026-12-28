@@ -39,7 +39,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - PR #833 리뷰를 기다리는 것: 뒤로가기 버튼 순서("가장 최근에 한 것부터"로 바꿀지), 폴더 줄(`FolderListRow`)의 `onRowPressIn`. 답에 따라 이 브랜치나 따로 이슈로 한다
 
 ## 계획
-- [ ] 1. 현황 파악: 저장 장소(MapScreen vs store, 정리함), 그리고 기준 2 후보 묶음마다 상태·effect·누가 쓰는지와 기준 2 판단
+- [x] 1. 현황 파악: 저장 장소(MapScreen vs store, 정리함), 그리고 기준 2 후보 묶음마다 상태·effect·누가 쓰는지와 기준 2 판단
 - [ ] 2. 저장 장소: MapScreen이 store를 읽게 바꾸고 상태 3개 · 신호 · 콜백 지우기
 - [ ] 3. 기준 2 후보를 훅·순수 함수로 빼기(1단계에서 고른 것만, 묶음마다 커밋)
 - [ ] 4. 🤝 주석 정리(store·훅으로 옮긴 상태는 지움)
@@ -69,6 +69,28 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 장소 상세 북마크를 바꾼 뒤 다시 받기를 누가 부를지: `PlaceDetailSection`이 `refreshSavedPlaces()`를 직접 부르면 `onSavedPlacesChanged`가 없어진다
 - 첫 요청 전 로딩: 회원이면 `items === null`을 로딩으로 볼지
 
+### 기준 2 후보 묶음 (`45f7289` 기준 MapScreen)
+기준 2: 상태 없이 계산만 하면 순수 함수. 상태·effect가 있으면서 서버 호출 · 두 곳 이상 · 세 개 넘게 엮임 중 하나면 훅. 한 영역만 쓰면 그 Section에서, 두 영역 이상이면 공통 부모에서 부르고, 화면을 넘어 쓰면 store.
+
+| 묶음 | 상태 · ref · effect | 쓰는 곳 | 기준 2 판단 | 제안 |
+|---|---|---|---|---|
+| 위치 권한 · 첫 내 위치 | `locationGranted`, `currentLocationRequestId`, ref `didRequestInitialCurrentLocation`, effect 2(권한 구독, 첫 요청), `handleCurrentLocation`(권한 묻기 · 분석 · 실패 안내) | 지도(내 위치 점 · 이동), 내 위치 버튼 | 다섯 개가 엮임, 두 영역 | 훅 `useMapCurrentLocation`, MapScreen에서 부름. 실패 안내는 `mapMessage`를 바꾸는 콜백으로 받음 |
+| 검색 | `searchKeywordStore`, `hasActiveSearch`, `isSearchFocused`, `searchMatches`, ref `searchRequestIdRef`, `handleSearch`(`searchSavedPlaces` 서버 호출 · 늦은 응답 버림 · 실패 시 기기 안 검색), `handleSearchKeywordChange` | 검색창, 시트 목록(빈 안내), 지도 핀, 뒤로가기 | 서버 호출, 두 영역 이상 | 훅 `useMapSearch`, MapScreen에서 부름. 결과가 왔을 때 상세 닫기 · 높이 · 카메라 · 분석은 MapScreen이 콜백으로 넘김 |
+| 지도 카메라 | `mapCenter`, `mapZoomLevel`, `cameraFitRequestId`, `cameraMoveRequestId`, ref 4(`lastMapCameraRef`, `detailCameraRef`, `listPlaceCameraRef`, `markerCameraRef`), `focusMapOnPlaces`, `focusMapOnListPlace`, `cameraBottomInset` 계산, `handleMapCameraChange` | 지도, 그리고 검색 · 폴더 · 카테고리 · 목록 · 핀이 카메라를 옮김 | 여덟 개 넘게 엮임 | 훅 `useMapCamera`, MapScreen에서 부름. `cameraBottomInset` 계산은 순수 함수로. #830이 MapScreen 나누기 전에 옮기라고 한 "카메라 등" |
+| 페이지 스택 · 높이 · 뒤로가기 | `mapLayers`, `snapIndex`, `openPlace` · `closePlace` · `popLayer` · `goBack`, effect 3(상세 열림 알림, 비회원 펼침 안내, 안드로이드 뒤로가기) | 지도, 검색창, 시트, 시트 안 스택, 내 위치 버튼, App | 다섯 개 넘게 엮임, 두 영역 이상 | 훅 후보. 다만 `goBack`이 검색 상태 · 폴더 닫기(분석)까지 건드려 경계가 검색 훅과 맞물린다. 규칙은 이미 순수 함수(`mapPages.ts`). 스택 · 높이(`useMapPages`)와 안드로이드 뒤로가기 등록만 뺄지, 그대로 둘지 3단계 전에 정함 |
+| 목록 · 핀 계산 | 상태 없음. `allPlacesWithCoordinates` → `folderScopedPlaces` → `placesWithCoordinates` · `searchedPlaces` → `placeList` · `markerPlaces` · `pinColorByPlaceId` · `cameraFitPointsJson` · `placeListEmptyState` | 지도 핀, 시트 목록, 카메라 | 계산만 함, 단계마다 이미 순수 함수(`mapPlaces`) | 그대로 둠. 저장 장소가 store로 바뀌면 첫 단계(`toSavedPlaceDisplayPlace` · 중복 제거)만 더함 |
+
+### 그대로 두는 상태
+- 배치 상태: `mapHeight`, `sheetView`(장소/폴더 탭), `selectedCategory`. effect 없이 두 영역 이상이 읽고 바꾸는 값이라 기준 1 "Screen에 남기는 것"이다.
+- `mapMessage`: 지도 오류 · 내 위치 · 저장 장소가 쓰고 안내가 보여 준다. 두 영역 이상이 쓰는 값이라 MapScreen에 둔다(🤝 문구에서 "장소 불러오기"는 store로 옮긴 뒤 고친다).
+- `visibleBounds`: 지도가 알려 주고 시트 목록이 읽는다. 카메라 훅에 넣을지는 3단계에서 본다.
+- `usePlaceFolders`, `useSheetListScrollMemory`, `useScreenReaderEnabled`: 이미 훅이다.
+
+### 기준 2 후보: 3단계 전에 정할 것
+- 훅으로 뺄 묶음과 순서. 제안: 위치 → 검색 → 카메라 → (페이지 스택)
+- 페이지 스택 · 뒤로가기를 훅으로 뺄지
+- 훅이 MapScreen 상태를 바꿔야 할 때(검색 결과로 상세 닫기 · 높이) 콜백으로 받을지, 훅이 그 상태를 같이 가질지
+
 ## 비교 기준
 - 기준 커밋: `45f7289`
 - 렌더 수 시나리오: 지도 저장 장소 폴링(`map.savedPlacesPoll.`), 지도 검색 입력(`map.search.`). 둘 다 이미 있어 새로 추가할 테스트는 없다
@@ -95,3 +117,4 @@ MapScreen effect | \buse(?:Layout)?Effect\( | src/pages/map/MapScreen.tsx
 - 2026-12-29 · `refactor/#830`에서 따고 PR base도 `refactor/#830`으로 연다 · #830 결정 기록대로. #830이 `refactor/#756`에 머지되면 `refactor/#756`을 merge해 base를 바꾼다(squash 머지라 rebase하면 #830 커밋이 다시 들어옴)
 - 2026-12-29 · 1단계: 지도는 store와 같은 일(폴러 구독 · 완료 감지 · 다시 받기 · 폴더 소속 맞추기)을 따로 하고 있다. 옮기면 공유 완료 뒤 다시 받기 횟수(5 → 1), 숨은 채 받기, 첫 요청 전 로딩이 달라진다 · 2단계에서 정할 것 세 가지를 뽑았다
 - 2026-12-29 · 범위를 저장 장소 store 적용에서 MapScreen 전체 기준 2 적용으로 넓히고, #830에서 넘겨받은 것을 적는다. 1단계를 다시 연다 · 이슈 제목이 "지도 화면에 기준 2 적용"이고 수정 항목은 저장 장소만 적혀 있었다(사용자 확인). #830이 MapScreen 나누기를 "상태를 store·훅으로 옮긴 뒤"로 미뤄, 이번에 상태를 옮겨야 다시 볼 수 있다
+- 2026-12-29 · 1단계(기준 2 후보): 위치 · 검색 · 카메라는 훅 조건에 맞고 MapScreen에서 부른다. 페이지 스택 · 뒤로가기는 조건에 맞지만 검색과 맞물려 따로 정한다. 목록 · 핀 계산은 이미 순수 함수라 그대로 둔다 · 묶음마다 상태 · effect · 쓰는 곳을 세어 기준 2에 맞췄다
