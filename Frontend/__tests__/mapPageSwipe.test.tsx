@@ -69,12 +69,9 @@ const place: Place = {
 };
 const places = [place];
 const guestReelsByPlace = { one: [] };
-const renderPage = (sheet: React.ReactNode, page: MapPageState) => (
-  <View testID={`map-frame-${page.isDetail ? 'detail' : 'list'}`}>
-    <Text>지도 배경</Text>
+const renderOverlay = (page: MapPageState) => (
+  <View testID={`map-overlay-${page.isDetail ? 'detail' : 'list'}`}>
     <Text>검색창</Text>
-    {sheet}
-    <Text>하단 메뉴</Text>
   </View>
 );
 type SheetProps = React.ComponentProps<typeof MapSheetStackSection>;
@@ -118,7 +115,7 @@ function ControlledSheet({
       bottomTabOffset={80}
       places={places}
       guestReelsByPlace={guestReelsByPlace}
-      renderPage={renderPage}
+      renderOverlay={renderOverlay}
       {...props}
       // 폴더는 테스트가 openedFolder로 열고 닫으므로 그 값으로 폴더 상세 레이어를 깝니다.
       layers={[
@@ -208,20 +205,26 @@ test('핀 상세 진입과 복귀 중 공유 지도는 한 인스턴스를 유�
   expect(unmount).toHaveBeenCalledTimes(1);
 });
 
-test('스와이프 레이어가 지도·검색창·시트·하단 메뉴 전체를 포함하고 목록 인스턴스를 유지한다', async () => {
+test('검색창 같은 위에 뜨는 것은 스택 밖에 하나만 그리고, 스택은 시트만 쌓으며 목록 인스턴스를 유지한다', async () => {
   const renderer = await render();
   const originalList = renderer.root.findByType(FlatList);
   await openDetail(renderer);
   const stack = renderer.root.findByType(SwipeBackStack);
   expect(stack.props.activeKey).toBe('placeDetail');
   expect(stack.props.backKey).toBe('list');
-  const foreground = renderer.root.findByProps({
-    testID: 'back-screen-placeDetail',
-  });
-  expect(foreground.findByProps({ testID: 'map-frame-detail' })).toBeDefined();
+  // 스와이프해도 밀리지 않도록 스택 밖에 한 번만, 지금 보이는 시트 기준으로 그립니다.
+  const overlays = (root: TestRenderer.ReactTestInstance) =>
+    root
+      .findAll(node => typeof node.type === 'string')
+      .map(node => node.props.testID)
+      .filter(id => typeof id === 'string' && id.startsWith('map-overlay'));
+  expect(overlays(renderer.root)).toEqual(['map-overlay-detail']);
+  expect(overlays(stack)).toEqual([]);
   expect(
-    foreground.findAllByType(Text).map(node => node.props.children),
-  ).toEqual(expect.arrayContaining(['지도 배경', '검색창', '하단 메뉴']));
+    renderer.root
+      .findByProps({ testID: 'back-screen-placeDetail' })
+      .findAllByType(PlaceDetailContent),
+  ).toHaveLength(1);
   await act(async () => stack.props.onBack());
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
   expect(renderer.root.findByType(FlatList)).toBe(originalList);
@@ -306,7 +309,7 @@ test('펼친 상세에서 뒤로가기하면 높이를 거치지 않고 바로 �
   const renderer = await render();
   await openDetail(renderer);
   const handle = renderer.root
-    .findByProps({ testID: 'map-frame-detail' })
+    .findByProps({ testID: 'back-screen-placeDetail' })
     .findByProps({ accessibilityLabel: '검색 결과 펼치기' });
   await act(async () => handle.props.onPress());
   const expandedStack = renderer.root.findByType(SwipeBackStack);
@@ -351,11 +354,10 @@ test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이
   const renderer = await render({ initialSnapIndex: 2, controls });
   const getListTranslation = () => {
     const stack = renderer.root.findByType(SwipeBackStack);
-    const frame = stack.props.screens.find(
+    // 목록 화면에 넣은 시트(BottomSheetFrame)의 위치 값입니다.
+    const sheet = stack.props.screens.find(
       (screen: { key: string }) => screen.key === 'list',
     ).content;
-    // renderPage가 받은 시트(BottomSheetFrame)의 위치 값입니다.
-    const sheet = frame.props.children[2];
     return sheet.props.translateY;
   };
   const listTranslation = getListTranslation();

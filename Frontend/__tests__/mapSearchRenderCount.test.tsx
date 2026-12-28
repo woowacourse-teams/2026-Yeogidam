@@ -74,11 +74,10 @@ jest.mock('../src/pages/map/components/MapSheetStackSection', () => {
   return {
     COLLAPSED_SHEET_HEIGHT: 100,
     LIST_TOP_GAP: 0,
-    MapSheetStackSection: jest.fn(({renderMap, renderPage}) => (
+    MapSheetStackSection: jest.fn(({renderMap, renderOverlay}) => (
       <>
         {renderMap?.(page)}
-        {renderPage(null, {...page, isBackPreview: true})}
-        {renderPage(null, page)}
+        {renderOverlay?.(page)}
       </>
     )),
   };
@@ -149,7 +148,7 @@ test(`장소 ${PLACE_COUNT}곳이 있어도 검색어를 입력하는 동안 지
   // 첫 글자에서 뒤로 가기 버튼이 생기므로 한 번은 다시 그리고, 그 뒤 글자는 검색창만 다시 그린다.
   expect(MapSheetStackSection).toHaveBeenCalledTimes(1);
   expect(GoogleMapNativeComponent).toHaveBeenCalledTimes(1);
-  expect(renderer.root.findAllByType(SearchBar).map(bar => bar.props.value)).toEqual(['카페', '카페']);
+  expect(renderer.root.findAllByType(SearchBar).map(bar => bar.props.value)).toEqual(['카페']);
   await act(async () => renderer.unmount());
 });
 
@@ -161,6 +160,6 @@ test('검색어를 모두 지우면 지도 화면을 한 번 다시 그려 검�
   await typeInto(renderer, '');
 
   expect(MapSheetStackSection).toHaveBeenCalledTimes(1);
-  expect(renderer.root.findAllByType(SearchBar).map(bar => bar.props.value)).toEqual(['', '']);
+  expect(renderer.root.findAllByType(SearchBar).map(bar => bar.props.value)).toEqual(['']);
   await act(async () => renderer.unmount());
 });

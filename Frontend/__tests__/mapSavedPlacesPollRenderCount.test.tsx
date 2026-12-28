@@ -81,11 +81,10 @@ jest.mock('../src/pages/map/components/MapSheetStackSection', () => {
   return {
     COLLAPSED_SHEET_HEIGHT: 100,
     LIST_TOP_GAP: 0,
-    MapSheetStackSection: jest.fn(({renderMap, renderPage}) => (
+    MapSheetStackSection: jest.fn(({renderMap, renderOverlay}) => (
       <>
         {renderMap?.(page)}
-        {renderPage(null, {...page, isBackPreview: true})}
-        {renderPage(null, page)}
+        {renderOverlay?.(page)}
       </>
     )),
   };

@@ -733,10 +733,10 @@ export function MapScreen({
     );
   };
 
-  const renderMapPage = (sheet: React.ReactNode, page: MapPageState) => {
+  // 시트 위에 뜨는 것들입니다. 스택 밖에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다.
+  const renderMapOverlay = (page: MapPageState) => {
     return (
-      <View style={styles.mapStage} pointerEvents="box-none">
-        {sheet}
+      <View style={styles.mapOverlay} pointerEvents="box-none">
         <CurrentLocationButton
           translateY={page.translateY}
           bottom={page.sheetBottomOffset + page.sheetHeight + 16}
@@ -754,7 +754,7 @@ export function MapScreen({
             topInset={topInset}
             onPressBack={
               hasActiveSearch ||
-              (!page.isBackPreview && isSearchFocused) ||
+              isSearchFocused ||
               page.isDetail ||
               openedFolderId !== null
                 ? goBack
@@ -800,7 +800,7 @@ export function MapScreen({
           onBackGestureRegionChange={onBackGestureRegionChange}
           pageHeight={mapHeight}
           renderMap={renderMap}
-          renderPage={renderMapPage}
+          renderOverlay={renderMapOverlay}
           topInset={topInset}
           bottomTabOffset={bottomNavigationOffset}
           detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
@@ -852,8 +852,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fafafa',
   },
-  mapStage: {
-    flex: 1,
+  // 스택 안 화면(끌 때 그림자 elevation 12)보다 위에 그립니다.
+  mapOverlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 20,
+    elevation: 20,
   },
   searchOverlay: {
     position: 'absolute',

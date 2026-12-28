@@ -73,9 +73,8 @@ import {
   type SheetSnapIndex,
 } from '../mapPages';
 
-// 지도 화면 한 장(검색창·칩 + 시트 카드)의 정보입니다. MapScreen은 이 값으로 지도·검색창·내 위치 버튼을 맞춥니다.
+// 지금 보이는 시트의 정보입니다. MapScreen은 이 값으로 지도와 내 위치 버튼을 맞춥니다.
 export type MapPageState = {
-  isBackPreview?: boolean;
   isDetail: boolean;
   isExpanded: boolean;
   place: Place | null;
@@ -89,9 +88,10 @@ type MapSheetStackSectionProps = {
   /** 지정하면 장소 상세의 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
   pageHeight: number;
-  renderPage: (sheet: React.ReactNode, page: MapPageState) => React.ReactNode;
-  /** Keep the native map outside the sheet navigation stack. */
+  /** 지도입니다. 스택 밑에 한 번만 그려 스와이프해도 밀리지 않습니다. */
   renderMap?: (page: MapPageState) => React.ReactNode;
+  /** 검색창·칩·내 위치 버튼처럼 시트 위에 뜨는 것입니다. 스택 위에 한 번만 그려 스와이프해도 밀리지 않습니다. */
+  renderOverlay?: (page: MapPageState) => React.ReactNode;
   isActive?: boolean;
   onBackGestureRegionChange?: (region: BackGestureRegion) => void;
   places: Place[];
@@ -180,8 +180,8 @@ type ListPage = 'places' | 'folders' | 'folderDetail';
 export function MapSheetStackSection({
   onOpenReel,
   pageHeight,
-  renderPage,
   renderMap,
+  renderOverlay,
   isActive = true,
   onBackGestureRegionChange,
   places,
@@ -1101,35 +1101,21 @@ export function MapSheetStackSection({
     listTranslateY.stopAnimation();
     listTranslateY.setValue(listOffset);
   }, [listOffset, listTranslateY, selectedPlace]);
-  // renderMap·renderPage에 넘기는 장 하나의 정보입니다. 장소가 있으면 상세 시트, 없으면 목록 시트의 높이·바닥을 씁니다.
-  const toPageState = (
-    place: Place | null,
-    {
-      visibleHeight,
-      ...rest
-    }: Pick<MapPageState, 'isBackPreview' | 'isExpanded' | 'translateY'> & {
-      visibleHeight: number;
-    },
-  ): MapPageState => ({
-    ...rest,
-    isDetail: place !== null,
-    place,
-    sheetHeight: place ? detailLayout.height : listLayout.height,
-    sheetBottomOffset: place ? 0 : bottomTabOffset,
-    sheetVisibleHeight: visibleHeight,
-  });
   const layerKeys = getMapLayerKeys(layers);
-  // 끌고 있는 시트의 지금 보이는 높이입니다.
-  const liveVisibleHeight = sheetHeight - currentOffset.current;
+  // 지금 보이는 시트의 정보입니다. 장소 상세면 상세 시트, 아니면 목록 시트의 높이·바닥을 씁니다.
+  const activePage: MapPageState = {
+    isDetail: selectedPlace !== null,
+    isExpanded,
+    place: selectedPlace,
+    sheetHeight,
+    sheetBottomOffset: selectedPlace ? 0 : bottomTabOffset,
+    // 끌고 있는 시트의 지금 보이는 높이입니다.
+    sheetVisibleHeight: sheetHeight - currentOffset.current,
+    translateY,
+  };
   return (
     <View style={styles.page}>
-      {renderMap?.(
-        toPageState(selectedPlace, {
-          isExpanded,
-          visibleHeight: liveVisibleHeight,
-          translateY,
-        }),
-      )}
+      {renderMap?.(activePage)}
       <SwipeBackStack
         transparent={!!renderMap}
         gestureRegion={{ top: backGestureTop, bottom: backGestureBottom }}
@@ -1141,55 +1127,16 @@ export function MapSheetStackSection({
         onBack={onPopLayer}
         enabled={isActive}
         screens={[
-          {
-            key: 'list',
-            content: renderPage(
-              renderListPage(hasFolderDetail),
-              toPageState(null, {
-                isBackPreview: hasFolderDetail,
-                isExpanded:
-                  (hasFolderDetail ? backSnapIndex : listSnapIndex) === 0,
-                visibleHeight: hasFolderDetail
-                  ? listHeight - folderListOffset
-                  : selectedPlace
-                  ? listHeight - listOffset
-                  : liveVisibleHeight,
-                translateY: hasFolderDetail ? folderListOffset : listTranslateY,
-              }),
-            ),
-          },
+          { key: 'list', content: renderListPage(hasFolderDetail) },
           ...(hasFolderDetail
-            ? [
-                {
-                  key: 'folderDetail',
-                  content: renderPage(
-                    renderListPage(),
-                    toPageState(null, {
-                      isExpanded: listSnapIndex === 0,
-                      visibleHeight: liveVisibleHeight,
-                      translateY: listTranslateY,
-                    }),
-                  ),
-                },
-              ]
+            ? [{ key: 'folderDetail', content: renderListPage() }]
             : []),
           ...(selectedPlace
-            ? [
-                {
-                  key: 'placeDetail',
-                  content: renderPage(
-                    renderDetailPage(),
-                    toPageState(selectedPlace, {
-                      isExpanded,
-                      visibleHeight: liveVisibleHeight,
-                      translateY,
-                    }),
-                  ),
-                },
-              ]
+            ? [{ key: 'placeDetail', content: renderDetailPage() }]
             : []),
         ]}
       />
+      {renderOverlay?.(activePage)}
       {isGuest ? null : (
         <FolderSelectSection
           visible={folderSelectPlace !== null}
