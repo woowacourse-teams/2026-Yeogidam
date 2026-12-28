@@ -2,11 +2,13 @@ import React from 'react';
 import {
   AccessibilityInfo,
   Dimensions,
+  Image,
   Linking,
   PanResponder,
   type PanResponderCallbacks,
   type PanResponderGestureState,
   ScrollView,
+  StyleSheet,
   Text,
   type TextProps,
 } from 'react-native';
@@ -320,6 +322,70 @@ test('이미지 영역에는 원본 이동 터치가 없고 재생 버튼도 없
     renderer.root.findAllByProps({accessibilityLabel: '원본 게시물 열기'}),
   ).toHaveLength(0);
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+describe('게시물 사진의 위치와 높이', () => {
+  // 접힌 시트의 윗선이 600일 때입니다. size가 없으면 사진을 아직 불러오기 전입니다.
+  async function photoFrame({
+    size,
+    windowWidth = 390,
+  }: {
+    size?: {width: number; height: number};
+    windowWidth?: number;
+  }) {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ReelPostImage
+          collapsedTop={600}
+          reel={reel}
+          windowHeight={844}
+          windowWidth={windowWidth}
+        />,
+      );
+    });
+    const photo = () =>
+      renderer.root.findAllByType(Image).find(image => image.props.onLoad)!;
+    if (size) {
+      await ReactTestRenderer.act(async () =>
+        photo().props.onLoad({nativeEvent: {source: size}}),
+      );
+    }
+    const {top, height} = StyleSheet.flatten(photo().props.style);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+    return {top, height};
+  }
+
+  test.each([
+    ['불러오기 전에는 시트 위 공간을 모두 쓴다', {}, {top: 0, height: 600}],
+    [
+      '릴스는 맨 위부터 가로에 꽉 채운다',
+      {size: {width: 1080, height: 1920}},
+      {top: 0, height: 390 * (16 / 9)},
+    ],
+    [
+      '세로가 가로의 1.6배인 사진부터 릴스로 본다',
+      {size: {width: 1000, height: 1600}},
+      {top: 0, height: 390 * (16 / 9)},
+    ],
+    [
+      '1.6배보다 짧은 사진은 시트 윗선을 넘지 않는다',
+      {size: {width: 1000, height: 1590}},
+      {top: 0, height: 600},
+    ],
+    [
+      '정사각형 사진은 남은 공간의 가운데보다 조금 아래에 둔다',
+      {size: {width: 1080, height: 1080}},
+      {top: 126, height: 390},
+    ],
+    [
+      '화면 폭이 좁아도 릴스는 시트 윗선까지 닿는다',
+      {size: {width: 1080, height: 1920}, windowWidth: 320},
+      {top: 0, height: 600},
+    ],
+  ])('%s', async (_, input, expected) => {
+    expect(await photoFrame(input)).toEqual(expected);
+  });
 });
 
 test('장소를 불러오지 못하면 안내 문구를 보여 준다', async () => {
