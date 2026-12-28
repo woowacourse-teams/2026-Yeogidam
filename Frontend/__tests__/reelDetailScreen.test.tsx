@@ -400,6 +400,10 @@ describe('캡션과 장소 영역의 위치', () => {
       .mockReturnValue({width: 390, height: 844, scale: 3, fontScale: 1});
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   const press = (renderer: ReactTestRenderer.ReactTestRenderer, props: object) =>
     ReactTestRenderer.act(async () => renderer.root.findByProps(props).props.onPress());
   const captionScroll = (renderer: ReactTestRenderer.ReactTestRenderer) =>
@@ -407,14 +411,49 @@ describe('캡션과 장소 영역의 위치', () => {
   const placesScroll = (renderer: ReactTestRenderer.ReactTestRenderer) =>
     renderer.root.findAllByType(ScrollView).find(scroll => !scroll.props.onScroll)!;
 
-  test('접힌 캡션은 시트 바로 위에 놓인다', async () => {
-    const {renderer} = await render();
+  const collapsedCaptionStyle = (renderer: ReactTestRenderer.ReactTestRenderer) => {
     let wrap = renderer.root.findAllByProps({accessibilityLabel: '작성자 seongsu_cafe'})[0].parent!;
     while (typeof wrap.type !== 'string') {
       wrap = wrap.parent!;
     }
+    const {bottom, opacity} = StyleSheet.flatten(wrap.props.style);
+    return {bottom, opacity};
+  };
+  // 캡션과 시트의 애니메이션이 끝날 때까지 시간을 넘깁니다.
+  const finishAnimation = () =>
+    ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
 
-    expect(StyleSheet.flatten(wrap.props.style)).toMatchObject({bottom: 244, opacity: 1});
+  test('접힌 캡션은 시트 바로 위에 놓인다', async () => {
+    const {renderer} = await render();
+
+    expect(collapsedCaptionStyle(renderer)).toEqual({bottom: 244, opacity: 1});
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('캡션을 펼치면 접힌 캡션이 사라지고, 접으면 다시 보인다', async () => {
+    jest.useFakeTimers();
+    const {renderer} = await render();
+
+    await press(renderer, {accessibilityLabel: '캡션 전체 보기'});
+    await finishAnimation();
+    expect(collapsedCaptionStyle(renderer)).toEqual({bottom: 244, opacity: 0});
+
+    await press(renderer, {accessibilityLabel: '캡션 접기'});
+    await finishAnimation();
+    expect(collapsedCaptionStyle(renderer)).toEqual({bottom: 244, opacity: 1});
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('시트를 펼치면 접힌 캡션이 시트를 따라 올라가며 사라진다', async () => {
+    jest.useFakeTimers();
+    const {renderer} = await render();
+
+    await press(renderer, {accessibilityHint: '두 번 탭하면 목록을 펼쳐요'});
+    await finishAnimation();
+    // 펼친 시트의 윗선은 250입니다.
+    expect(collapsedCaptionStyle(renderer)).toEqual({bottom: 844 - 250, opacity: 0});
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
