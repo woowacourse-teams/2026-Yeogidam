@@ -6,7 +6,7 @@ import { resolvePlaceCategoryCode } from '../../../entities/place/category';
 import type { Place } from '../../../entities/place/types';
 import { GOOGLE_MAP_ZOOM_STYLES_JSON } from '../googleMapStyles';
 import subwayStations from '../subwayStations.json';
-import { COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT } from './MapSheetStackSection';
+import { COLLAPSED_LIST_SHEET_VISIBLE_HEIGHT } from '../mapSheetLayout';
 
 // 국가철도공단 도시광역철도 역사정보(2026-06-30 기준)를 변환한 역 목록으로, Google 지도에 직접 그립니다.
 const SUBWAY_STATIONS_JSON = JSON.stringify(subwayStations);

@@ -5,17 +5,15 @@ import {
   FlatList,
   PanResponder,
   Text,
-  View,
   type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { Place } from '../src/entities/place/types';
 import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
-import {
-  MapSheetStackSection,
-  type MapPageState,
-} from '../src/pages/map/components/MapSheetStackSection';
+import { MapSheetStackSection } from '../src/pages/map/components/MapSheetStackSection';
+import { BottomSheetFrame } from '../src/pages/map/components/BottomSheetFrame';
+import { getMapSheetLayout } from '../src/pages/map/mapSheetLayout';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 import * as placeBookmark from '../src/pages/place-detail/usePlaceBookmark';
 import * as infoApi from '../src/entities/info/api';
@@ -69,18 +67,25 @@ const place: Place = {
 };
 const places = [place];
 const guestReelsByPlace = { one: [] };
-const renderOverlay = (page: MapPageState) => (
-  <View testID={`map-overlay-${page.isDetail ? 'detail' : 'list'}`}>
-    <Text>검색창</Text>
-  </View>
-);
+const valueOf = (value: Animated.Value) =>
+  (value as unknown as { __getValue: () => number }).__getValue();
 type SheetProps = React.ComponentProps<typeof MapSheetStackSection>;
 type ControlledProps = Omit<
   SheetProps,
-  'layers' | 'snapIndex' | 'onSnapChange' | 'onOpenPlace' | 'onPopLayer'
+  | 'layers'
+  | 'layout'
+  | 'translateY'
+  | 'snapIndex'
+  | 'onSnapChange'
+  | 'onOpenPlace'
+  | 'onPopLayer'
 >;
-type SheetControls = { openPlace: (target: Place) => void };
-// MapScreen처럼 열린 장소 상세와 시트 높이 단계를 들고 시트를 그립니다.
+type SheetControls = {
+  openPlace: (target: Place) => void;
+  setSnapIndex: (snapIndex: SheetSnapIndex) => void;
+  translateY: Animated.Value;
+};
+// MapScreen처럼 열린 장소 상세, 시트 높이 단계와 위치 값을 들고 시트를 그립니다.
 function ControlledSheet({
   initialSnapIndex = 1,
   controls,
@@ -94,6 +99,15 @@ function ControlledSheet({
   const [snapIndex, setSnapIndex] = React.useState(initialSnapIndex);
   const [placeLayers, setPlaceLayers] = React.useState<MapLayer[]>([]);
   const openedPlace = findPlaceDetailLayer(placeLayers);
+  const [translateY] = React.useState(() => new Animated.Value(0));
+  // 화면 높이 800, 하단 탭 80인 화면입니다.
+  const layout = getMapSheetLayout({
+    pageHeight: 800,
+    topInset: 0,
+    bottomTabOffset: 80,
+    detailBottomOffset: 0,
+    isDetail: openedPlace !== null,
+  });
   const openPlace = (
     target: Place,
     viewContext: MapPlaceDetailLayer['viewContext'] = null,
@@ -103,20 +117,19 @@ function ControlledSheet({
         kind: 'placeDetail',
         place: target,
         viewContext,
-        entrySnapIndex: snapIndex,
       },
     ]);
     setSnapIndex(1);
   };
-  if (controls) controls.current = { openPlace };
+  if (controls) controls.current = { openPlace, setSnapIndex, translateY };
   return (
     <MapSheetStackSection
-      pageHeight={800}
       bottomTabOffset={80}
       places={places}
       guestReelsByPlace={guestReelsByPlace}
-      renderOverlay={renderOverlay}
       {...props}
+      layout={layout}
+      translateY={translateY}
       // 폴더는 테스트가 openedFolder로 열고 닫으므로 그 값으로 폴더 상세 레이어를 깝니다.
       layers={[
         ...(props.openedFolder
@@ -128,9 +141,9 @@ function ControlledSheet({
       onSnapChange={setSnapIndex}
       onOpenPlace={openPlace}
       // MapScreen처럼 맨 위 페이지를 닫습니다: 장소 상세가 있으면 그것을, 없으면 폴더 상세를.
+      // 높이 단계는 바꾸지 않습니다(지금 높이 그대로).
       onPopLayer={() => {
         if (openedPlace) {
-          setSnapIndex(openedPlace.entrySnapIndex);
           setPlaceLayers([]);
           return;
         }
@@ -172,54 +185,19 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('핀 상세 진입과 복귀 중 공유 지도는 한 인스턴스를 유지한다', async () => {
-  const mount = jest.fn();
-  const unmount = jest.fn();
-  function NativeMap({ selectedId }: { selectedId: string | null }) {
-    React.useEffect(() => {
-      mount();
-      return () => unmount();
-    }, []);
-    return <View testID="shared-map" accessibilityLabel={selectedId ?? ''} />;
-  }
-  const renderer = await render({
-    renderMap: page => <NativeMap selectedId={page.place?.id ?? null} />,
-  });
-  const map = renderer.root.findByType(NativeMap);
-  expect(
-    renderer.root.findByType(SwipeBackStack).findAllByType(NativeMap),
-  ).toHaveLength(0);
-  for (let entry = 0; entry < 2; entry += 1) {
-    await openDetail(renderer);
-    expect(renderer.root.findByType(NativeMap)).toBe(map);
-    expect(map.props.selectedId).toBe(place.id);
-    await act(async () =>
-      renderer.root.findByType(SwipeBackStack).props.onBack(),
-    );
-    expect(renderer.root.findByType(NativeMap)).toBe(map);
-    expect(map.props.selectedId).toBeNull();
-  }
-  expect(mount).toHaveBeenCalledTimes(1);
-  expect(unmount).not.toHaveBeenCalled();
-  await act(async () => renderer.unmount());
-  expect(unmount).toHaveBeenCalledTimes(1);
-});
-
-test('검색창 같은 위에 뜨는 것은 스택 밖에 하나만 그리고, 스택은 시트만 쌓으며 목록 인스턴스를 유지한다', async () => {
+test('시트 틀은 하나이고 스택은 그 안에서 내용만 쌓으며 목록 인스턴스를 유지한다', async () => {
   const renderer = await render();
   const originalList = renderer.root.findByType(FlatList);
   await openDetail(renderer);
-  const stack = renderer.root.findByType(SwipeBackStack);
+  const frames = renderer.root.findAllByType(BottomSheetFrame);
+  expect(frames).toHaveLength(1);
+  const stack = frames[0].findByType(SwipeBackStack);
   expect(stack.props.activeKey).toBe('placeDetail');
   expect(stack.props.backKey).toBe('list');
-  // 스와이프해도 밀리지 않도록 스택 밖에 한 번만, 지금 보이는 시트 기준으로 그립니다.
-  const overlays = (root: TestRenderer.ReactTestInstance) =>
-    root
-      .findAll(node => typeof node.type === 'string')
-      .map(node => node.props.testID)
-      .filter(id => typeof id === 'string' && id.startsWith('map-overlay'));
-  expect(overlays(renderer.root)).toEqual(['map-overlay-detail']);
-  expect(overlays(stack)).toEqual([]);
+  // 손잡이는 틀에 있어 스와이프해도 밀리지 않습니다.
+  expect(
+    stack.findAllByProps({ accessibilityLabel: '검색 결과 펼치기' }),
+  ).toHaveLength(0);
   expect(
     renderer.root
       .findByProps({ testID: 'back-screen-placeDetail' })
@@ -268,9 +246,9 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
     listScreen.findAllByType(Text).map(node => node.props.children),
   ).not.toContain('폴더 상세');
 
-  const detailHandle = renderer.root
-    .findByProps({ testID: 'back-screen-folderDetail' })
-    .findByProps({ accessibilityLabel: '검색 결과 펼치기' });
+  const detailHandle = renderer.root.findByProps({
+    accessibilityLabel: '검색 결과 펼치기',
+  });
   await act(async () => detailHandle.props.onPress());
   // 높이만 바뀌는 뒤로가기는 없으므로, 펼쳐도 뒤에는 목록이 깔립니다.
   expect(renderer.root.findByType(SwipeBackStack).props.backKey).toBe('list');
@@ -308,9 +286,9 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
 test('펼친 상세에서 뒤로가기하면 높이를 거치지 않고 바로 닫힌다', async () => {
   const renderer = await render();
   await openDetail(renderer);
-  const handle = renderer.root
-    .findByProps({ testID: 'back-screen-placeDetail' })
-    .findByProps({ accessibilityLabel: '검색 결과 펼치기' });
+  const handle = renderer.root.findByProps({
+    accessibilityLabel: '검색 결과 펼치기',
+  });
   await act(async () => handle.props.onPress());
   const expandedStack = renderer.root.findByType(SwipeBackStack);
   expect(expandedStack.props.enabled).toBe(true);
@@ -326,7 +304,7 @@ test('펼친 상세에서 뒤로가기하면 높이를 거치지 않고 바로 �
 
 test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카테고리 칩 아래에서 멈춘다', async () => {
   const create = jest.spyOn(PanResponder, 'create');
-  // 시트가 자기 위치 값을 만들므로, 모든 Animated.Value의 setValue를 엿봅니다.
+  // 시트 위치 값은 감싸개가 만들므로, 모든 Animated.Value의 setValue를 엿봅니다.
   const setValue = jest.spyOn(Animated.Value.prototype, 'setValue');
   const renderer = await render();
   const handlers = create.mock.calls[0][0];
@@ -345,41 +323,38 @@ test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카�
   expect(stack.props.transitionKey).toBe(0);
   // 쌓인 페이지가 없으면 목록에서 스와이프해도 할 일이 없습니다.
   expect(stack.props.backKey).toBeNull();
-  expect(stack.props.gestureRegion.top).toBe(listTop);
   await act(async () => renderer.unmount());
 });
 
-test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이에 고정되고 복귀 후 내려가지 않는다', async () => {
+test('상세를 닫으면 목록은 지금 높이 그대로 보이고, 접힌 상세를 닫으면 하단 탭 높이만큼 올라간다', async () => {
   const controls: { current: SheetControls | null } = { current: null };
   const renderer = await render({ initialSnapIndex: 2, controls });
-  const getListTranslation = () => {
-    const stack = renderer.root.findByType(SwipeBackStack);
-    // 목록 화면에 넣은 시트(BottomSheetFrame)의 위치 값입니다.
-    const sheet = stack.props.screens.find(
-      (screen: { key: string }) => screen.key === 'list',
-    ).content;
-    return sheet.props.translateY;
-  };
-  const listTranslation = getListTranslation();
-  expect(listTranslation.__getValue()).toBe(585);
-  // 지도에서 핀을 누른 것처럼 MapScreen 쪽에서 상세를 엽니다.
+  const sheetY = () => valueOf(controls.current!.translateY);
+  // 접힌 목록: 800 - 하단 탭 80 - 접힌 높이(손잡이 44 + 91)
+  expect(sheetY()).toBe(585);
+  // 지도에서 핀을 누른 것처럼 MapScreen 쪽에서 상세를 엽니다. 상세는 중간 높이로 열립니다.
   await act(async () => controls.current?.openPlace(place));
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
     'placeDetail',
   );
-  // Check the native node, not only the numeric destination passed to render.
-  expect(getListTranslation()).toBe(listTranslation);
-  expect(listTranslation.__getValue()).toBe(585);
-  const springsBeforeBack = jest.mocked(Animated.spring).mock.calls.length;
+  const middle = sheetY();
+  expect(middle).toBeCloseTo(800 * 0.42);
+  // 상세를 연 높이(접힘)로 돌아가지 않고 지금 높이(중간) 그대로 목록을 보여 줍니다.
   await act(async () =>
     renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
-  expect(getListTranslation()).toBe(listTranslation);
-  expect(listTranslation.__getValue()).toBe(585);
-  expect(jest.mocked(Animated.spring).mock.calls.length).toBe(
-    springsBeforeBack,
+  expect(sheetY()).toBe(middle);
+
+  await act(async () => controls.current?.openPlace(place));
+  await act(async () => controls.current?.setSnapIndex(2));
+  // 접힌 상세: 하단 탭이 숨어 화면 바닥 위로 접힌 높이만큼 보입니다.
+  expect(sheetY()).toBe(800 - 135);
+  await act(async () =>
+    renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
+  // 목록은 하단 탭 위로 보여야 하므로 탭 높이만큼 올라갑니다.
+  expect(sheetY()).toBe(585);
   await act(async () => renderer.unmount());
 });
 

@@ -54,8 +54,6 @@ jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
   FolderSelectSection: () => null,
 }));
 jest.mock('../src/pages/map/components/MapSheetStackSection', () => ({
-  COLLAPSED_SHEET_HEIGHT: 100,
-  LIST_TOP_GAP: 0,
   MapSheetStackSection: () => null,
 }));
 jest.mock('../spec/GoogleMapNativeComponent', () => () => null);

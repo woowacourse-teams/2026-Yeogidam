@@ -13,8 +13,6 @@ export const COLLAPSED_HANDLE_HEIGHT = 44;
 
 type BottomSheetFrameProps = {
   height: number;
-  /** 화면 아래에서 시트 바닥까지 띄울 거리입니다. 목록은 하단 탭 높이, 상세는 0입니다. */
-  bottom: number;
   translateY: Animated.Value | number;
   /** 손잡이를 끌 때 쓰는 제스처입니다. 끌기 상태는 시트를 쓰는 쪽이 갖습니다. */
   handlePanHandlers: GestureResponderHandlers;
@@ -25,7 +23,6 @@ type BottomSheetFrameProps = {
 // 지도 시트의 둥근 카드와 손잡이를 그립니다. 높이·위치·끌기는 받아서 그리기만 합니다.
 export function BottomSheetFrame({
   height,
-  bottom,
   translateY,
   handlePanHandlers,
   onPressHandle,
@@ -33,7 +30,8 @@ export function BottomSheetFrame({
 }: BottomSheetFrameProps) {
   return (
     <Animated.View
-      style={[styles.sheet, { height, bottom, transform: [{ translateY }] }]}
+      // 시트는 화면 바닥까지 놓입니다. 목록일 때는 하단 탭이 아랫부분을 덮습니다.
+      style={[styles.sheet, { height, transform: [{ translateY }] }]}
     >
       <View {...handlePanHandlers}>
         <Pressable

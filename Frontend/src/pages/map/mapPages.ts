@@ -12,8 +12,6 @@ export type MapPlaceDetailLayer = {
   kind: 'placeDetail';
   place: Place;
   viewContext: SavedPlaceViewContext | null;
-  /** 상세를 열 때 시트가 있던 높이입니다. 상세를 닫으면 이 높이로 돌아갑니다. */
-  entrySnapIndex: SheetSnapIndex;
 };
 export type MapLayer = MapFolderDetailLayer | MapPlaceDetailLayer;
 export type MapPageKey = 'list' | MapLayer['kind'];

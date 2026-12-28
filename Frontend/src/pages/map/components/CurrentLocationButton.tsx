@@ -9,7 +9,7 @@ import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
 } from '../../../components/SearchBar';
-import { COLLAPSED_SHEET_HEIGHT, LIST_TOP_GAP } from './MapSheetStackSection';
+import { COLLAPSED_SHEET_HEIGHT, LIST_TOP_GAP } from '../mapSheetLayout';
 
 type CurrentLocationButtonProps = {
   // 시트 위쪽 위치입니다. 버튼이 시트를 따라 움직이고, 이 값으로 흐려집니다.

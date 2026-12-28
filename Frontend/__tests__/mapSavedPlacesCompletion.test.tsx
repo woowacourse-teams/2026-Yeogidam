@@ -54,18 +54,9 @@ jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
 jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
   FolderSelectSection: () => null,
 }));
+// 지도는 MapScreen이 직접 그려 지도 영역(onCameraChanged)을 보낼 수 있습니다.
 jest.mock('../src/pages/map/components/MapSheetStackSection', () => ({
-  COLLAPSED_SHEET_HEIGHT: 100,
-  LIST_TOP_GAP: 0,
-  // 지도만 그려 지도 영역(onCameraChanged)을 보낼 수 있게 합니다.
-  MapSheetStackSection: ({renderMap}: {renderMap: (page: object) => React.ReactNode}) =>
-    renderMap({
-      isDetail: false,
-      sheetHeight: 0,
-      sheetBottomOffset: 0,
-      sheetVisibleHeight: 0,
-      translateY: 0,
-    }),
+  MapSheetStackSection: () => null,
 }));
 let mockMapProps: {onCameraChanged?: (event: object) => void} = {};
 jest.mock('../spec/GoogleMapNativeComponent', () => (props: object) => {

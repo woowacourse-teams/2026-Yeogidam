@@ -18,7 +18,6 @@ const placeDetail: MapLayer = {
   kind: 'placeDetail',
   place,
   viewContext: null,
-  entrySnapIndex: 1,
 };
 
 test('쌓은 페이지가 없으면 목록이 지금 페이지이고 뒤로 갈 페이지가 없다', () => {

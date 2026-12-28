@@ -68,27 +68,10 @@ jest.mock('../src/lib/location-permission', () => ({
   ensureLocationPermission: jest.fn(() => Promise.resolve(false)),
 }));
 // 실제 시트처럼 지도와, 뒤로 가기 미리보기·지금 화면 두 페이지를 그립니다.
-jest.mock('../src/pages/map/components/MapSheetStackSection', () => {
-  const page = {
-    isDetail: false,
-    isExpanded: false,
-    place: null,
-    sheetHeight: 300,
-    sheetBottomOffset: 0,
-    sheetVisibleHeight: 300,
-    translateY: 0,
-  };
-  return {
-    COLLAPSED_SHEET_HEIGHT: 100,
-    LIST_TOP_GAP: 0,
-    MapSheetStackSection: jest.fn(({renderMap, renderOverlay}) => (
-      <>
-        {renderMap?.(page)}
-        {renderOverlay?.(page)}
-      </>
-    )),
-  };
-});
+// 지도·검색창은 MapScreen이 직접 그리므로, 시트는 몇 번 그려지는지만 셉니다.
+jest.mock('../src/pages/map/components/MapSheetStackSection', () => ({
+  MapSheetStackSection: jest.fn(() => null),
+}));
 jest.mock('../spec/GoogleMapNativeComponent', () => jest.fn(() => null));
 
 const poller = jest.requireMock('../src/entities/content/recent-shares-poller') as {

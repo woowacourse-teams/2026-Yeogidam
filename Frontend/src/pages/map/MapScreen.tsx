@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Animated,
   BackHandler,
   Keyboard,
   Platform,
@@ -69,10 +70,8 @@ import {
   getPinColorByPlaceId,
   getPlaceList,
 } from './mapPlaces';
-import {
-  MapSheetStackSection,
-  type MapPageState,
-} from './components/MapSheetStackSection';
+import { MapSheetStackSection } from './components/MapSheetStackSection';
+import { getMapSheetLayout } from './mapSheetLayout';
 import {
   MapView,
   type MapCamera,
@@ -196,26 +195,24 @@ export function MapScreen({
   const [snapIndex, setSnapIndex] = useState<SheetSnapIndex>(1);
   const isPlaceDetailVisible = openedPlace !== null;
   const isSheetExpanded = snapIndex === 0;
-  // 장소 상세를 열고 시트를 중간 높이로 올립니다. 지금 높이는 상세를 닫을 때 돌아갈 높이로 기억합니다.
+  // 장소 상세를 열고 시트를 중간 높이로 올립니다.
   const openPlace = useCallback(
     (place: Place, viewContext: SavedPlaceViewContext | null) => {
       // 상세 위에서 핀을 누르면 쌓지 않고 맨 위 상세를 바꿉니다.
       setMapLayers(current => [
         ...current.filter(layer => layer.kind !== 'placeDetail'),
-        { kind: 'placeDetail', place, viewContext, entrySnapIndex: snapIndex },
+        { kind: 'placeDetail', place, viewContext },
       ]);
       setSnapIndex(1);
     },
-    [snapIndex],
+    [],
   );
-  // 장소 상세를 닫고 상세를 열 때의 높이로 돌아갑니다.
+  // 장소 상세를 닫습니다. 시트는 지금 높이 그대로 목록을 보여 줍니다.
   const closePlace = useCallback(() => {
-    if (!openedPlace) return;
-    setSnapIndex(openedPlace.entrySnapIndex);
     setMapLayers(current =>
       current.filter(layer => layer.kind !== 'placeDetail'),
     );
-  }, [openedPlace]);
+  }, []);
   useEffect(() => {
     onPlaceDetailVisibleChange?.(isPlaceDetailVisible);
   }, [isPlaceDetailVisible, onPlaceDetailVisibleChange]);
@@ -299,6 +296,17 @@ export function MapScreen({
   }, [isGuest]);
   const bottomNavigationOffset =
     BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset);
+  const detailBottomOffset = getBottomNavigationBarOffset(bottomInset);
+  // 시트 높이와 높이 단계별 위치입니다. 장소 상세면 접힘 위치만 바닥 쪽으로 내려갑니다(하단 탭이 숨음).
+  const sheetLayout = getMapSheetLayout({
+    pageHeight: mapHeight,
+    topInset,
+    bottomTabOffset: bottomNavigationOffset,
+    detailBottomOffset,
+    isDetail: isPlaceDetailVisible,
+  });
+  // 🤝 시트 위치 값. 시트가 끌어 움직이고, 내 위치 버튼이 따라 움직입니다.
+  const [sheetTranslateY] = useState(() => new Animated.Value(0));
 
   const screenReaderEnabled = useScreenReaderEnabled();
   // 🤝 지도에 지금 보이는 범위. 지도가 알려 주고 시트 목록이 그 안의 장소만 보여 줌
@@ -649,13 +657,15 @@ export function MapScreen({
     };
   }, [analytics, backAction, goBack, isActive, onNestedBackStateChange]);
 
-  const renderMap = (page: MapPageState) => {
-    if (page.isDetail && !detailCameraRef.current) {
+  // 지도입니다. 시트 밖(밑)에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다.
+  const renderMap = () => {
+    const selectedPlaceId = openedPlace?.place.id;
+    if (isPlaceDetailVisible && !detailCameraRef.current) {
       // Keep the map padding unchanged while the detail sheet opens.
       const markerCamera =
-        listPlaceCameraRef.current?.placeId === page.place?.id
+        listPlaceCameraRef.current?.placeId === selectedPlaceId
           ? listPlaceCameraRef.current?.camera ?? null
-          : markerCameraRef.current?.placeId === page.place?.id
+          : markerCameraRef.current?.placeId === selectedPlaceId
           ? markerCameraRef.current?.camera ?? null
           : null;
       detailCameraRef.current = {
@@ -663,11 +673,11 @@ export function MapScreen({
       };
     }
     const cameraBottomInset =
-      page.isDetail && detailCameraRef.current
+      isPlaceDetailVisible && detailCameraRef.current
         ? detailCameraRef.current.bottomInset
-        : page.isExpanded
+        : isSheetExpanded
         ? 0
-        : page.sheetVisibleHeight;
+        : sheetLayout.visibleHeights[snapIndex];
     return (
       <MapView
         bottom={bottomNavigationOffset}
@@ -679,7 +689,7 @@ export function MapScreen({
         cameraFitRequestId={cameraFitRequestId}
         cameraBottomInset={cameraBottomInset}
         places={markerPlaces}
-        selectedPlaceId={page.place?.id}
+        selectedPlaceId={selectedPlaceId}
         pinColorByPlaceId={pinColorByPlaceId}
         showsCurrentLocation={locationGranted}
         currentLocationRequestId={currentLocationRequestId}
@@ -734,14 +744,14 @@ export function MapScreen({
   };
 
   // 시트 위에 뜨는 것들입니다. 스택 밖에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다.
-  const renderMapOverlay = (page: MapPageState) => {
+  const renderMapOverlay = () => {
     return (
       <View style={styles.mapOverlay} pointerEvents="box-none">
         <CurrentLocationButton
-          translateY={page.translateY}
-          bottom={page.sheetBottomOffset + page.sheetHeight + 16}
+          translateY={sheetTranslateY}
+          bottom={sheetLayout.height + 16}
           topInset={topInset}
-          disabled={page.isExpanded}
+          disabled={isSheetExpanded}
           onPress={handleCurrentLocation}
         />
         <View pointerEvents="box-none" style={styles.searchOverlay}>
@@ -755,7 +765,7 @@ export function MapScreen({
             onPressBack={
               hasActiveSearch ||
               isSearchFocused ||
-              page.isDetail ||
+              isPlaceDetailVisible ||
               openedFolderId !== null
                 ? goBack
                 : undefined
@@ -793,17 +803,16 @@ export function MapScreen({
       style={styles.container}
       onLayout={event => setMapHeight(event.nativeEvent.layout.height)}
     >
+      {mapHeight > 0 ? renderMap() : null}
       {mapHeight > 0 ? (
         <MapSheetStackSection
           onOpenReel={onOpenReel}
           isActive={isActive}
           onBackGestureRegionChange={onBackGestureRegionChange}
-          pageHeight={mapHeight}
-          renderMap={renderMap}
-          renderOverlay={renderMapOverlay}
-          topInset={topInset}
+          layout={sheetLayout}
+          translateY={sheetTranslateY}
           bottomTabOffset={bottomNavigationOffset}
-          detailBottomOffset={getBottomNavigationBarOffset(bottomInset)}
+          detailBottomOffset={detailBottomOffset}
           places={placeList}
           // 시트가 탭·열린 폴더를 보고 장소 목록·폴더 목록·열린 폴더 페이지를 고른다. 비회원은 토글 없이 장소 목록만.
           sheetView={isGuest ? undefined : sheetView}
@@ -843,6 +852,7 @@ export function MapScreen({
           }
         />
       ) : null}
+      {mapHeight > 0 ? renderMapOverlay() : null}
     </View>
   );
 }
