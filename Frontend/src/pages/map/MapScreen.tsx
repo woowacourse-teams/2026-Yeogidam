@@ -85,6 +85,7 @@ import {
   getMapSheetLayout,
   SHEET_CORNER_RADIUS,
 } from './mapSheetLayout';
+import { useMapCurrentLocation } from './useMapCurrentLocation';
 import { useSheetListScrollMemory } from './useSheetListScrollMemory';
 import {
   MapView,
@@ -93,12 +94,6 @@ import {
 } from './components/MapView';
 import { CurrentLocationButton } from './components/CurrentLocationButton';
 import { MapMessage } from './components/MapMessage';
-
-import {
-  checkLocationPermission,
-  ensureLocationPermission,
-  subscribeLocationPermission,
-} from '../../lib/location-permission';
 
 import {
   SwipeBackStack,
@@ -138,34 +133,6 @@ export function MapScreen({
   const isGuest = useIsGuest();
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
-  // 🤝 위치 권한이 있는지. 지도(내 위치 점) · 첫 위치 요청이 같이 씀
-  const [locationGranted, setLocationGranted] = useState(false);
-  const didRequestInitialCurrentLocation = useRef(false);
-  useEffect(() => {
-    const unsubscribe = subscribeLocationPermission(setLocationGranted);
-    const refresh = () => {
-      checkLocationPermission().catch(error =>
-        console.warn('위치 권한 확인 실패', error),
-      );
-    };
-    refresh();
-    return () => {
-      unsubscribe();
-    };
-  }, []);
-  const handleCurrentLocation = async () => {
-    try {
-      const granted = await ensureLocationPermission(false, event => {
-        if (event === 'shown') analytics.modal('location_settings');
-        else analytics.button(`location_settings_${event}`);
-      });
-      analytics.button('current_location', { permission_granted: granted });
-      if (granted) setCurrentLocationRequestId(requestId => requestId + 1);
-    } catch {
-      analytics.button('current_location', { permission_granted: false });
-      setMapMessage('위치 권한을 확인하지 못했어요. 다시 시도해 주세요.');
-    }
-  };
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets();
   const [mapHeight, setMapHeight] = useState(0);
   const [searchKeywordStore] = useState(createSearchKeywordStore);
@@ -251,23 +218,10 @@ export function MapScreen({
     detailCameraRef.current = null;
     markerCameraRef.current = null;
   }
-  // 🤝 내 위치로 가 달라는 요청. 내 위치 버튼이 올리면 지도가 이동
-  const [currentLocationRequestId, setCurrentLocationRequestId] = useState(0);
-
-  useEffect(() => {
-    if (
-      isGuest ||
-      !locationGranted ||
-      didRequestInitialCurrentLocation.current
-    ) {
-      return;
-    }
-
-    didRequestInitialCurrentLocation.current = true;
-    setCurrentLocationRequestId(requestId => requestId + 1);
-  }, [isGuest, locationGranted]);
   // 🤝 지도 위 안내 문구. 지도 오류 · 내 위치 · 장소 불러오기가 쓰고 안내가 보여 줌
   const [mapMessage, setMapMessage] = useState<string | null>(null);
+  const { locationGranted, currentLocationRequestId, requestCurrentLocation } =
+    useMapCurrentLocation({ isGuest, analytics, onError: setMapMessage });
   // 저장한 장소 목록은 store가 들고, 공유가 끝나면 store가 다시 받습니다.
   const savedPlacesState = useSavedPlaces();
   const savedPlaces = useMemo<Place[]>(() => {
@@ -878,7 +832,7 @@ export function MapScreen({
               bottom={sheetLayout.height + 16}
               topInset={topInset}
               disabled={isSheetExpanded}
-              onPress={handleCurrentLocation}
+              onPress={requestCurrentLocation}
             />
             <View pointerEvents="box-none" style={styles.searchOverlay}>
               <MapSearchBar

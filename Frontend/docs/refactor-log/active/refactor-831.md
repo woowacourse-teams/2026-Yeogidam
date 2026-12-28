@@ -103,6 +103,14 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 받는 중에 완료를 감지하면 새 요청을 보내지 않고 받는 중인 요청을 같이 쓴다(store의 중복 요청 막기)
 - 테스트: `mapSavedPlacesCompletion`은 옛 동작(최대 5번 재조회, 지도 안의 요청 경쟁)을 보던 두 테스트를 지우고 "완료 뒤 다시 받은 장소가 목록에 보인다"로 바꿨다. 폴러 · 재조회 세부는 `savedLibraryStore` 테스트가 본다. 지도 테스트 4개 파일에 `resetSavedLibraryForTesting()`을 넣었다(store가 모듈 전역이라 테스트끼리 섞임)
 
+## 3단계: 훅으로 빼기
+
+### 위치 → `useMapCurrentLocation`
+- 옮긴 것: 상태 2개(`locationGranted` · `currentLocationRequestId`), ref `didRequestInitialCurrentLocation`, effect 2개(권한 구독, 회원의 첫 자동 이동), 내 위치 버튼 핸들러. 🤝 2개를 지웠다
+- MapScreen은 `useMapCurrentLocation({ isGuest, analytics, onError: setMapMessage })`를 부르고, 지도에 `locationGranted` · `currentLocationRequestId`를, 내 위치 버튼에 `requestCurrentLocation`을 넘긴다
+- 위치는 `src/pages/map/`. 권한 값 자체는 이미 `src/lib/location-permission`이 앱 전체에 나눠 주고, App.tsx는 권한을 묻기만 해서 이 훅을 쓰지 않는다
+- 테스트 `mapCurrentLocation`(4개)을 옮기기 전 코드에 맞춰 먼저 쓰고, 옮긴 뒤 그대로 통과하는 것을 확인했다. 지도가 받는 값과 안내 문구로만 봐서 위치 로직이 어디 있든 같은 테스트다
+
 ## 비교 기준
 - 기준 커밋: `45f7289`
 - 렌더 수 시나리오: 지도 저장 장소 폴링(`map.savedPlacesPoll.`), 지도 검색 입력(`map.search.`). 둘 다 이미 있어 새로 추가할 테스트는 없다
@@ -134,3 +142,6 @@ MapScreen effect | \buse(?:Layout)?Effect\( | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 2단계: 북마크를 바꾼 뒤 다시 받기는 `PlaceDetailSection`이 `refreshSavedPlaces()`를 직접 부른다 · store가 있어 MapScreen을 거칠 이유가 없고, `onSavedPlacesChanged` prop이 없어진다
 - 2026-12-29 · 2단계: 회원이면 `items === null`(첫 응답 전)을 불러오는 중으로 본다 · 첫 요청 전 한 번 그릴 때 "저장한 장소 없음"이 잠깐 보이지 않게
 - 2026-12-29 · 3단계 순서는 위치 → 검색 → 카메라, 페이지 스택 · 뒤로가기는 그 셋을 뺀 뒤 정한다. 훅이 MapScreen 상태를 바꿔야 하면 콜백으로 받고 그 상태를 가지지 않는다 · 1단계 제안 그대로(사용자 확인)
+- 2026-12-29 · 위치 훅은 `analytics`를 넘겨받는다 · MapScreen이 이미 `useScreenAnalytics('map')`를 부르고 있어 같은 화면 분석 객체를 둘 만들지 않는다
+- 2026-12-29 · 위치 훅 테스트는 훅 단독이 아니라 MapScreen을 그려 지도가 받는 값으로 본다 · 옮기기 전 코드에서도 같은 테스트를 돌려 동작이 같은지 확인하려고
+- 2026-12-29 · 위치 훅은 `src/pages/map/`에 두고 App.tsx는 그대로 둔다 · App은 권한을 묻기만 하고 지도 이동 · 지도 안내 문구가 없다. 둘이 같이 쓰는 권한 함수는 이미 `src/lib/location-permission`에 있다
