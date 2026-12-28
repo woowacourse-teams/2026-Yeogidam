@@ -56,8 +56,8 @@ function translation(renderer: TestRenderer.ReactTestRenderer, key: string) {
 }
 function routeOpacity(renderer: TestRenderer.ReactTestRenderer, key: string) {
   const screen = renderer.root.findByProps({ testID: `back-screen-${key}` });
-  const animated = screen.findAll(node =>
-    StyleSheet.flatten(node.props.style)?.transform !== undefined,
+  const animated = screen.findAll(
+    node => StyleSheet.flatten(node.props.style)?.transform !== undefined,
   )[0];
   return StyleSheet.flatten(animated.props.style).opacity;
 }
@@ -336,7 +336,8 @@ describe('버튼으로 화면을 열고 닫을 때의 전환', () => {
   const mountedMapScreens = (renderer: TestRenderer.ReactTestRenderer) =>
     renderer.root.findAll(
       node =>
-        typeof node.type === 'string' && node.props.testID === 'back-screen-map',
+        typeof node.type === 'string' &&
+        node.props.testID === 'back-screen-map',
     );
   const finishAnimations = () =>
     act(async () => {
@@ -380,14 +381,10 @@ describe('버튼으로 화면을 열고 닫을 때의 전환', () => {
     const renderer = await renderRoute('map');
     await act(async () => renderer.update(routes('saved')));
 
-    expect(
-      mountedMapScreens(renderer),
-    ).toHaveLength(1);
+    expect(mountedMapScreens(renderer)).toHaveLength(1);
     expect(unmounts).not.toHaveBeenCalledWith('map');
     await finishAnimations();
-    expect(
-      mountedMapScreens(renderer),
-    ).toHaveLength(0);
+    expect(mountedMapScreens(renderer)).toHaveLength(0);
     await act(async () => renderer.unmount());
   });
 
@@ -396,13 +393,9 @@ describe('버튼으로 화면을 열고 닫을 때의 전환', () => {
     await act(async () => renderer.update(routes('saved')));
     await act(async () => renderer.update(routes('map')));
 
-    expect(
-      mountedMapScreens(renderer),
-    ).toHaveLength(1);
+    expect(mountedMapScreens(renderer)).toHaveLength(1);
     await finishAnimations();
-    expect(
-      mountedMapScreens(renderer),
-    ).toHaveLength(1);
+    expect(mountedMapScreens(renderer)).toHaveLength(1);
     await act(async () => renderer.unmount());
   });
 
@@ -420,9 +413,7 @@ describe('버튼으로 화면을 열고 닫을 때의 전환', () => {
     );
 
     expect(Animated.timing).not.toHaveBeenCalled();
-    expect(
-      mountedMapScreens(renderer),
-    ).toHaveLength(0);
+    expect(mountedMapScreens(renderer)).toHaveLength(0);
     await act(async () => renderer.unmount());
   });
 });
@@ -530,4 +521,47 @@ test('모달이 열려 있는 동안에는 가장자리 터치를 가져가지 �
     modalRenderer.unmount();
     renderer.unmount();
   });
+});
+
+test('시트 안 모양(sheet)은 뒤 화면을 어둡게 하지 않고 시트 카드 배경색과 둥근 윗모서리를 쓴다', async () => {
+  const { colors } = require('@design-system/tokens');
+  const backgrounds = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root
+      .findAll(node => typeof node.type === 'string')
+      .map(node => StyleSheet.flatten(node.props.style)?.backgroundColor)
+      .filter(Boolean);
+  const stack = (appearance?: 'screen' | 'sheet') => (
+    <SwipeBackStack
+      screens={screens}
+      activeKey="map"
+      backKey="saved"
+      onBack={jest.fn()}
+      appearance={appearance}
+      topCornerRadius={28}
+    />
+  );
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(stack());
+  });
+  // 기본(화면 전환)은 화면마다 어둡게 하는 막과 흰 배경이 있습니다.
+  expect(backgrounds(renderer)).toContain('#000000');
+  expect(backgrounds(renderer)).toContain('#ffffff');
+
+  await act(async () => renderer.update(stack('sheet')));
+  expect(backgrounds(renderer)).not.toContain('#000000');
+  expect(backgrounds(renderer)).not.toContain('#ffffff');
+  expect(backgrounds(renderer)).toContain(colors.bg.screen);
+  // 윗모서리는 카드와 같은 값으로 늘 둥급니다.
+  const sheetContent = renderer.root
+    .findAll(node => typeof node.type === 'string')
+    .map(node => StyleSheet.flatten(node.props.style))
+    .find(
+      style =>
+        style?.backgroundColor === colors.bg.screen &&
+        style?.borderTopLeftRadius !== undefined,
+    );
+  expect(sheetContent?.borderTopLeftRadius).toBe(28);
+  expect(sheetContent?.borderTopRightRadius).toBe(28);
+  await act(async () => renderer.unmount());
 });

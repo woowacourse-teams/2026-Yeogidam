@@ -12,6 +12,8 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
+import { colors } from '@design-system/tokens';
+
 import { isAnyModalOpen } from '../modalPresence';
 
 const BACK_EDGE_WIDTH = 40;
@@ -20,6 +22,14 @@ const ROUTE_TRANSITION_DURATION_MS = 200;
 export type BackGestureRegion = { top: number; bottom: number };
 
 export type BackScreen = { key: string; content: React.ReactNode };
+
+/**
+ * 뒤로 스와이프할 때의 모습입니다.
+ * - screen: 화면 전체가 넘어갑니다. 앞 화면은 모서리가 둥글어지고 그림자가 지며, 뒤 화면은 어두웠다 밝아집니다.
+ * - sheet: 시트 카드 안에서 내용만 넘어갑니다. 카드 배경색을 쓰고, 어둡게 하지 않고 옅은 그림자만 둡니다.
+ *   윗모서리는 topCornerRadius(카드와 같은 값)로 늘 둥글어, 밀린 앞 화면이 카드 한 장처럼 보입니다.
+ */
+export type SwipeBackAppearance = 'screen' | 'sheet';
 
 type ScreenMotion = {
   translation: Animated.Value;
@@ -52,6 +62,8 @@ export function SwipeBackStack({
   onSwipeStart,
   gestureRegion,
   animateRoute,
+  appearance = 'screen',
+  topCornerRadius = 0,
 }: {
   screens: BackScreen[];
   activeKey: string;
@@ -65,6 +77,9 @@ export function SwipeBackStack({
   gestureRegion?: BackGestureRegion;
   /** true를 돌려주는 화면은 버튼으로 열고 닫을 때 페이드로 전환됩니다. */
   animateRoute?: (key: string) => boolean;
+  appearance?: SwipeBackAppearance;
+  /** appearance가 sheet일 때 화면 윗모서리 둥글기입니다. 시트 카드와 같은 값을 넘깁니다. */
+  topCornerRadius?: number;
 }) {
   const { width } = useWindowDimensions();
   const containerRef = useRef<View>(null);
@@ -428,7 +443,10 @@ export function SwipeBackStack({
     <View
       ref={containerRef}
       onLayout={measureBounds}
-      style={styles.container}
+      style={[
+        styles.container,
+        appearance === 'sheet' && styles.sheetBackground,
+      ]}
       {...responder.panHandlers}
     >
       {/* 닫히는 화면을 다른 위치에 그리면 React가 다시 마운트하므로 같은 목록에 둡니다. */}
@@ -444,6 +462,8 @@ export function SwipeBackStack({
           exiting={screen.key === exitingScreen.current?.key}
           dragging={dragging}
           motion={motions.get(screen.key)!}
+          appearance={appearance}
+          topCornerRadius={topCornerRadius}
         />
       ))}
       {enabled && backKey ? (
@@ -467,6 +487,8 @@ function RetainedBackScreen({
   exiting = false,
   dragging,
   motion,
+  appearance,
+  topCornerRadius,
 }: {
   screen: BackScreen;
   active: boolean;
@@ -474,7 +496,10 @@ function RetainedBackScreen({
   exiting?: boolean;
   dragging: boolean;
   motion: ScreenMotion;
+  appearance: SwipeBackAppearance;
+  topCornerRadius: number;
 }) {
+  const isSheet = appearance === 'sheet';
   // Each native view keeps its own animation values even when its role changes.
   return (
     <Animated.View
@@ -496,7 +521,11 @@ function RetainedBackScreen({
       <Animated.View
         style={[
           styles.animatedScreen,
-          active && dragging ? styles.shadow : null,
+          active && dragging
+            ? isSheet
+              ? styles.sheetShadow
+              : styles.shadow
+            : null,
           {
             opacity: motion.routeOpacity,
             transform: [{ translateX: motion.translation }],
@@ -504,13 +533,26 @@ function RetainedBackScreen({
         ]}
       >
         <Animated.View
-          style={[styles.content, { borderRadius: motion.radius }]}
+          style={[
+            styles.content,
+            isSheet
+              ? [
+                  styles.sheetBackground,
+                  {
+                    borderTopLeftRadius: topCornerRadius,
+                    borderTopRightRadius: topCornerRadius,
+                  },
+                ]
+              : { borderRadius: motion.radius },
+          ]}
         >
           {screen.content}
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.scrim, { opacity: motion.shade }]}
-          />
+          {isSheet ? null : (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.scrim, { opacity: motion.shade }]}
+            />
+          )}
         </Animated.View>
       </Animated.View>
     </Animated.View>
@@ -543,4 +585,13 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 12,
   },
+  // 시트 안에서는 경계만 알아볼 만큼 옅게 둡니다.
+  sheetShadow: {
+    shadowColor: colors.text.primary,
+    shadowOffset: { width: -2, height: 0 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  sheetBackground: { backgroundColor: colors.bg.screen },
 });

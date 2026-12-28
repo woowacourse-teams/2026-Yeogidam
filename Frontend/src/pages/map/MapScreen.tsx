@@ -80,7 +80,11 @@ import { type SheetListControl } from './components/SheetList';
 import { FolderDetailSection } from './components/FolderDetailSection';
 import { PlaceDetailSection } from './components/PlaceDetailSection';
 import { PlaceFolderList } from './components/PlaceFolderList';
-import { getMapSheetLayout } from './mapSheetLayout';
+import {
+  COLLAPSED_HANDLE_HEIGHT,
+  getMapSheetLayout,
+  SHEET_CORNER_RADIUS,
+} from './mapSheetLayout';
 import { useSheetListScrollMemory } from './useSheetListScrollMemory';
 import {
   MapView,
@@ -879,7 +883,7 @@ export function MapScreen({
     return (
       <View
         // 시트는 화면 바닥까지 놓이고 목록일 때는 하단 탭이 아랫부분을 덮으므로, 목록은 탭 위에서 끝냅니다.
-        style={[styles.sheetListPage, { marginBottom: bottomNavigationOffset }]}
+        style={[styles.sheetPage, { marginBottom: bottomNavigationOffset }]}
       >
         {!showsBackFolder && openedFolderItem ? (
           <FolderDetailSection
@@ -912,19 +916,21 @@ export function MapScreen({
   const renderPlaceDetailPage = (sheet: MapBottomSheetContent) => {
     if (!openedPlace) return null;
     return (
-      <PlaceDetailSection
-        place={openedPlace.place}
-        viewContext={openedPlace.viewContext}
-        guestReelsByPlace={isGuest ? {} : undefined}
-        onOpenReel={onOpenReel}
-        onAuthenticationRequired={onAuthenticationRequired}
-        onSavedPlacesChanged={() =>
-          setSavedPlacesRefreshSignal(signal => signal + 1)
-        }
-        onBack={popLayer}
-        detailBottomOffset={detailBottomOffset}
-        sheet={sheet.detail}
-      />
+      <View style={styles.sheetPage}>
+        <PlaceDetailSection
+          place={openedPlace.place}
+          viewContext={openedPlace.viewContext}
+          guestReelsByPlace={isGuest ? {} : undefined}
+          onOpenReel={onOpenReel}
+          onAuthenticationRequired={onAuthenticationRequired}
+          onSavedPlacesChanged={() =>
+            setSavedPlacesRefreshSignal(signal => signal + 1)
+          }
+          onBack={popLayer}
+          detailBottomOffset={detailBottomOffset}
+          sheet={sheet.detail}
+        />
+      </View>
     );
   };
 
@@ -950,6 +956,9 @@ export function MapScreen({
             transitionKey={snapIndex}
             onBack={popLayer}
             enabled={isActive}
+            // 시트 카드 안에서 내용만 넘어가므로 카드 배경색과 옅은 그림자만 씁니다.
+            appearance="sheet"
+            topCornerRadius={SHEET_CORNER_RADIUS}
             // 스택이 시트 안에 있어 시트에 닿은 터치만 받으므로 따로 영역을 두지 않습니다.
             // 시트가 움직여도 스택의 화면 위치를 다시 재지 않기 때문이기도 합니다.
             screens={[
@@ -992,8 +1001,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fafafa',
   },
-  sheetListPage: {
+  // 시트 안 페이지입니다. 시트 카드 맨 위부터 그려지고, 그 위에 뜬 손잡이만큼 위를 비웁니다.
+  sheetPage: {
     flex: 1,
+    paddingTop: COLLAPSED_HANDLE_HEIGHT,
   },
   // 스택 안 화면(끌 때 그림자 elevation 12)보다 위에 그립니다.
   mapOverlay: {

@@ -21,6 +21,7 @@ import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import type { SheetSnapIndex } from '../mapPages';
 import {
   COLLAPSED_HANDLE_HEIGHT,
+  SHEET_CORNER_RADIUS,
   type MapSheetLayout,
 } from '../mapSheetLayout';
 
@@ -67,6 +68,7 @@ type MapBottomSheetProps = {
   /** 장소 상세가 열렸는지입니다. 상세만 끝까지 올리면 화면 꼭대기에 붙는 페이지가 됩니다. */
   hasDetail: boolean;
   onGuestExpandInteraction?: () => void;
+  /** 시트 카드 맨 위부터 그려집니다. 손잡이가 그 위에 뜨므로 페이지는 손잡이 높이(COLLAPSED_HANDLE_HEIGHT)만큼 위를 비웁니다. */
   children: (content: MapBottomSheetContent) => React.ReactNode;
 };
 
@@ -468,16 +470,6 @@ export function MapBottomSheet({
           { height: sheetHeight, transform: [{ translateY }] },
         ]}
       >
-        <View {...panResponder.panHandlers}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="검색 결과 펼치기"
-            onPress={toggleSheet}
-            style={styles.handleArea}
-          >
-            <View style={styles.pill} />
-          </Pressable>
-        </View>
         <View
           // 접힌 시트는 내용을 끌거나 눌러도 펼쳐집니다. 줄·버튼을 누르면 onInteractivePressIn으로 막습니다.
           {...(activeSnapIndex === 2 ? panResponder.panHandlers : {})}
@@ -486,6 +478,20 @@ export function MapBottomSheet({
           style={styles.body}
         >
           {children(content)}
+        </View>
+        <View
+          // 손잡이는 내용 위에 띄웁니다. 내용은 카드 맨 위부터 그려져, 뒤로 스와이프하면 카드가 통째로 넘어가는 것처럼 보입니다.
+          {...panResponder.panHandlers}
+          style={styles.handleOverlay}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="검색 결과 펼치기"
+            onPress={toggleSheet}
+            style={styles.handleArea}
+          >
+            <View style={styles.pill} />
+          </Pressable>
         </View>
       </Animated.View>
     </View>
@@ -499,8 +505,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: colors.bg.screen,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: SHEET_CORNER_RADIUS,
+    borderTopRightRadius: SHEET_CORNER_RADIUS,
     overflow: 'hidden',
     shadowColor: colors.text.primary,
     shadowOpacity: 0.15,
@@ -524,5 +530,11 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+  },
+  handleOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
 });

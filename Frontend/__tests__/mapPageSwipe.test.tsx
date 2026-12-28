@@ -19,7 +19,10 @@ import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderTog
 import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
 import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
 import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
-import { getMapSheetLayout } from '../src/pages/map/mapSheetLayout';
+import {
+  getMapSheetLayout,
+  SHEET_CORNER_RADIUS,
+} from '../src/pages/map/mapSheetLayout';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 import * as placeBookmark from '../src/pages/place-detail/usePlaceBookmark';
 import * as infoApi from '../src/entities/info/api';
@@ -189,6 +192,8 @@ function ControlledSheet({
             transitionKey={snapIndex}
             onBack={popLayer}
             enabled
+            appearance="sheet"
+            topCornerRadius={SHEET_CORNER_RADIUS}
             screens={[
               {
                 key: 'placeFolderList',

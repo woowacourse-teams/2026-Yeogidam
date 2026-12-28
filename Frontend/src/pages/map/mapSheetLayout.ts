@@ -10,6 +10,8 @@ import type { SheetSnapIndex } from './mapPages';
 
 /** 시트 손잡이 영역 높이입니다. 접힌 시트에서는 이 높이만큼 손잡이가 보입니다. */
 export const COLLAPSED_HANDLE_HEIGHT = 44;
+/** 시트 카드 윗모서리 둥글기입니다. 시트 안에서 넘어가는 페이지도 같은 값으로 둥글게 합니다. */
+export const SHEET_CORNER_RADIUS = 28;
 export const COLLAPSED_SHEET_HEIGHT = 84;
 const COLLAPSED_CONTENT_VISIBLE_HEIGHT = 91;
 // 목록 시트를 끝까지 내렸을 때 지도 위로 보이는 높이입니다.
