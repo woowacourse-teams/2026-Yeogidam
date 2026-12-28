@@ -632,6 +632,21 @@ test('북마크에 실패하면 안내하고 아이콘을 그대로 둔 채 다�
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('북마크 해제에 실패하면 해제하지 못했다고 안내하고 아이콘을 그대로 둔 채 다시 누를 수 있다', async () => {
+  jest.mocked(deleteSavedPlaces).mockRejectedValue({message: '네트워크 오류'});
+  const {renderer} = await render();
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '카페 온월 북마크하기'}).props.onPress();
+  });
+  const button = () => renderer.root.findByProps({accessibilityLabel: '카페 온월 북마크 해제'});
+  await ReactTestRenderer.act(async () => {
+    button().props.onPress();
+  });
+  expect(showAlert).toHaveBeenCalledWith('북마크를 해제하지 못했어요.', '네트워크 오류');
+  expect(button().props.disabled).toBe(false);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('성공 게시물 제보는 확인 뒤 한 번 호출하고 완료 상태로 막는다', async () => {
   const {renderer} = await render();
   const sheetScroll = renderer.root.findAllByType(ScrollView).find(scroll =>

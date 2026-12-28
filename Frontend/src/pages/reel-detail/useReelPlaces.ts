@@ -104,7 +104,10 @@ export function useReelPlaces({reel, onNotice}: UseReelPlacesOptions) {
       trackActionFinished(posthog, actionName, 'failure', {
         failure_type: (error as {errorCode?: string}).errorCode ?? 'unknown',
       });
-      showAlert('장소를 저장하지 못했어요.', (error as {message?: string}).message);
+      showAlert(
+        item.savedPlaceId ? '북마크를 해제하지 못했어요.' : '장소를 저장하지 못했어요.',
+        (error as {message?: string}).message,
+      );
     } finally {
       setSavingPlaceIds(current => {
         const next = new Set(current);

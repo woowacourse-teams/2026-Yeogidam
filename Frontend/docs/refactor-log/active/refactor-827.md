@@ -64,7 +64,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 범위
 - 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 장소 상세 `usePlaceBookmark.ts`와 같은 자리인 `pages/reel-detail/`에, `ReelCaptionSection.tsx`를 `components/`에 추가)
 - 바꾸지 않을 것
-  - 분석 이벤트 이름, 그리고 이전 버튼과 원본 버튼 위의 동작(결정 기록에 적음)을 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
+  - 분석 이벤트 이름, 그리고 이전 버튼과 원본 버튼 위의 동작과 북마크 해제 실패 문구(결정 기록에 적음)를 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
   - `React.memo`, `CopyToastProvider` 값 고정 → `memo`, `useCallback`을 넣는 조건은 AGENTS.md "아직 정하지 않은 것"이다. Provider는 `place-detail` 폴더라 범위 밖이기도 하다
   - Screen의 다시 export 4개(`App.tsx`와 테스트가 import)
@@ -99,7 +99,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 제보 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelReportSection.tsx
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 170, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 112줄 늘었다(훅 파일 3개와 `ReelCaptionSection`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`).
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 170, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 115줄 늘었다(훅 파일 3개와 `ReelCaptionSection`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`).
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -115,3 +115,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 접힌 캡션과 펼친 캡션을 `ReelCaptionSection`으로 묶고 `useReelCaption`을 없앰(같은 날 나눈 훅을 바꿈, 포도 결정) · `captionProgress`와 포커스 ref 2개는 두 캡션만 쓰는데, 두 캡션이 Screen 바로 아래에 따로 있어 Screen을 거쳤다. #817에서는 끌기 제스처가 캡션 상태와 스크롤을 읽어 뺄 묶음이 없었고, 제스처를 `ReelCaptionOverlay`로 옮긴 뒤에는 `isCaptionOpen`만 시트와 같이 쓴다. Section이 받는 props 11개 중 그대로 지나가는 것은 `topInset`, `windowWidth` 2개다
 - 2026-12-28 · 캡션이 닫히는 두 경우의 차이는 그대로 둠 · 사용자가 접으면 Section의 `toggleCaption(false)`가 `caption_close`를 기록하고 "캡션 접힘"을 읽어 준다. 시트를 펼쳐서 닫힐 때는 Screen의 `closeCaption`(전 이름 `closeCaptionSilently`)이 상태만 바꾼다
 - 2026-12-28 · 포커스가 가는 곳을 보는 테스트를 묶기 전 코드에서 먼저 통과시킴 · 그 전에는 펼칠 때 포커스를 접힌 캡션으로 보내도 테스트가 모두 통과했다. jest는 ref가 붙은 글자까지만 본다. 두 ref는 `Text`에 붙어 있는데 iOS의 `Text`는 포커스 이동 요청을 받지 못한다는 주석이 `PlaceDetailHeader`에 있어, VoiceOver가 실제로 옮겨 가는지는 실기기에서 본다
+- 2026-12-28 · 이전 버튼과 원본 버튼 위에서 바뀐 동작을 그대로 둠(포도 결정) · 막으려면 두 버튼의 `pressRetentionOffset`을 0으로 줄여야 하는데, 캡션이 접혀 있을 때의 버튼까지 바뀐다. 버튼 위에서 끌어 캡션을 닫던 동작이 돌아오지도 않는다. PR 본문의 바뀐 동작에 적는다
+- 2026-12-28 · `useReelPlaces`를 나누지 않음 · 장소 불러오기, 북마크, 장소 상세에서 바뀐 북마크 반영이 모두 `placesState`를 바꾼다. 북마크 여부(`savedPlaceId`)가 장소 데이터 안에 있어서다. 나누면 `placesState`를 바꾸는 함수를 Section이 받아 다른 훅에 넘기기만 해야 한다
+- 2026-12-28 · 북마크 해제에 실패하면 "북마크를 해제하지 못했어요."로 안내함(포도 결정) · 저장과 해제가 실패 문구를 같이 써서 해제에 실패해도 "장소를 저장하지 못했어요."가 떴다. #603부터 있던 문제라 옮긴 커밋과 나눠 고친다
+- 2026-12-28 · 저장 장소를 처음 받는 중에 해제가 먼저 끝나면 store가 `isLoading: true`로 남는 것을 찾고 고치지 않음 · `deleteSavedPlacesInStore`가 받던 응답을 버리고 다시 받지 않는다. 다음에 `refreshSavedPlaces`를 부르면 풀린다. 지금은 store를 읽는 화면이 없어 생기지 않으니, 보관함(#829)이 화면에 보일 때 다시 받는 코드를 남길지 정할 때 같이 본다
