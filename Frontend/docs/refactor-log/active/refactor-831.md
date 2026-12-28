@@ -40,7 +40,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ## 계획
 - [x] 1. 현황 파악: 저장 장소(MapScreen vs store, 정리함), 그리고 기준 2 후보 묶음마다 상태·effect·누가 쓰는지와 기준 2 판단
-- [ ] 2. 저장 장소: MapScreen이 store를 읽게 바꾸고 상태 3개 · 신호 · 콜백 지우기
+- [x] 2. 저장 장소: MapScreen이 store를 읽게 바꾸고 상태 3개 · 신호 · 콜백 지우기
 - [ ] 3. 기준 2 후보를 훅·순수 함수로 빼기(1단계에서 고른 것만, 묶음마다 커밋)
 - [ ] 4. 🤝 주석 정리(store·훅으로 옮긴 상태는 지움)
 - [ ] 5. MapScreen을 Section으로 나눌지 다시 보기(#830에서 넘겨받음). 목록 시트 110ms 멈춤도 다시 재 보기
@@ -91,6 +91,18 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 페이지 스택 · 뒤로가기를 훅으로 뺄지
 - 훅이 MapScreen 상태를 바꿔야 할 때(검색 결과로 상세 닫기 · 높이) 콜백으로 받을지, 훅이 그 상태를 같이 가질지
 
+## 2단계: 저장 장소를 store에서 읽기
+- MapScreen: `useSavedPlaces()`로 읽고, `toSavedPlaceDisplayPlace` · 중복 제거는 `useMemo`로 한다. 탭이 보일 때 `refreshSavedPlaces()`를 부르고, 실패하면 `mapMessage`에 오류 문구를 띄운다
+- 지운 것: 상태 3개(`savedPlaces` · `isSavedPlacesLoading` · `savedPlacesLoadFailed`), 신호 `savedPlacesRefreshSignal`, ref `completedReelIdsRef`, 폴러 구독 effect, 재조회 간격 상수 2개, 🤝 2개
+- `PlaceDetailSection`: `onSavedPlacesChanged` prop을 없애고, 북마크를 바꾼 뒤 상세를 벗어나면 `refreshSavedPlaces()`를 직접 부른다
+- 로딩: 회원이면 `items === null`이고 오류가 없을 때도 불러오는 중으로 본다
+- 달라진 동작
+  - 공유 완료 뒤 다시 받기 5번 → 1번. 받은 목록이 같으면 store가 알리지 않아 지도가 다시 그려지지 않는다(렌더 수 커밋 4 → 0)
+  - 지도가 숨어 있어도 마운트돼 있으면 완료 뒤 store가 다시 받는다
+  - 공유 완료 · 북마크로 store가 다시 받다 실패하면 `mapMessage`는 뜨지 않고, 목록의 "불러오지 못함" 안내만 보인다. 지도가 직접 부른 요청(탭이 보일 때)의 실패는 전처럼 `mapMessage`를 띄운다
+  - 받는 중에 완료를 감지하면 새 요청을 보내지 않고 받는 중인 요청을 같이 쓴다(store의 중복 요청 막기)
+- 테스트: `mapSavedPlacesCompletion`은 옛 동작(최대 5번 재조회, 지도 안의 요청 경쟁)을 보던 두 테스트를 지우고 "완료 뒤 다시 받은 장소가 목록에 보인다"로 바꿨다. 폴러 · 재조회 세부는 `savedLibraryStore` 테스트가 본다. 지도 테스트 4개 파일에 `resetSavedLibraryForTesting()`을 넣었다(store가 모듈 전역이라 테스트끼리 섞임)
+
 ## 비교 기준
 - 기준 커밋: `45f7289`
 - 렌더 수 시나리오: 지도 저장 장소 폴링(`map.savedPlacesPoll.`), 지도 검색 입력(`map.search.`). 둘 다 이미 있어 새로 추가할 테스트는 없다
@@ -118,3 +130,7 @@ MapScreen effect | \buse(?:Layout)?Effect\( | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 1단계: 지도는 store와 같은 일(폴러 구독 · 완료 감지 · 다시 받기 · 폴더 소속 맞추기)을 따로 하고 있다. 옮기면 공유 완료 뒤 다시 받기 횟수(5 → 1), 숨은 채 받기, 첫 요청 전 로딩이 달라진다 · 2단계에서 정할 것 세 가지를 뽑았다
 - 2026-12-29 · 범위를 저장 장소 store 적용에서 MapScreen 전체 기준 2 적용으로 넓히고, #830에서 넘겨받은 것을 적는다. 1단계를 다시 연다 · 이슈 제목이 "지도 화면에 기준 2 적용"이고 수정 항목은 저장 장소만 적혀 있었다(사용자 확인). #830이 MapScreen 나누기를 "상태를 store·훅으로 옮긴 뒤"로 미뤄, 이번에 상태를 옮겨야 다시 볼 수 있다
 - 2026-12-29 · 1단계(기준 2 후보): 위치 · 검색 · 카메라는 훅 조건에 맞고 MapScreen에서 부른다. 페이지 스택 · 뒤로가기는 조건에 맞지만 검색과 맞물려 따로 정한다. 목록 · 핀 계산은 이미 순수 함수라 그대로 둔다 · 묶음마다 상태 · effect · 쓰는 곳을 세어 기준 2에 맞췄다
+- 2026-12-29 · 2단계: 공유 완료 뒤 다시 받기는 store 값(1번)을 따른다 · #805(#808 리뷰)에서 백엔드가 장소 저장과 완료를 한 트랜잭션으로 묶어 정한 값이다
+- 2026-12-29 · 2단계: 북마크를 바꾼 뒤 다시 받기는 `PlaceDetailSection`이 `refreshSavedPlaces()`를 직접 부른다 · store가 있어 MapScreen을 거칠 이유가 없고, `onSavedPlacesChanged` prop이 없어진다
+- 2026-12-29 · 2단계: 회원이면 `items === null`(첫 응답 전)을 불러오는 중으로 본다 · 첫 요청 전 한 번 그릴 때 "저장한 장소 없음"이 잠깐 보이지 않게
+- 2026-12-29 · 3단계 순서는 위치 → 검색 → 카메라, 페이지 스택 · 뒤로가기는 그 셋을 뺀 뒤 정한다. 훅이 MapScreen 상태를 바꿔야 하면 콜백으로 받고 그 상태를 가지지 않는다 · 1단계 제안 그대로(사용자 확인)

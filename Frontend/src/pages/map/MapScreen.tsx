@@ -25,10 +25,7 @@ import {
 } from '../../components/CategoryFilterChips';
 import type { PlaceFolderView } from './components/PlaceFolderToggle';
 import { getPlaceResultEmptyState } from './components/PlaceList';
-import {
-  syncSavedPlaceFolderIds,
-  usePlaceFolders,
-} from '../../lib/usePlaceFolders';
+import { usePlaceFolders } from '../../lib/usePlaceFolders';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePostHog } from 'posthog-react-native';
 import {
@@ -50,8 +47,11 @@ import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
 import type { Place } from '../../entities/place/types';
 import type { PlaceReel } from '../../entities/info/types';
 import { ONBOARDING_MAP_CENTER } from '../../entities/onboarding/data';
-import { getSavedPlaces, searchSavedPlaces } from '../../entities/info/api';
-import { subscribeRecentShares } from '../../entities/content/recent-shares-poller';
+import { searchSavedPlaces } from '../../entities/info/api';
+import {
+  refreshSavedPlaces,
+  useSavedPlaces,
+} from '../../entities/info/savedLibraryStore';
 import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
@@ -123,8 +123,6 @@ type MapScreenProps = {
   onAuthenticationRequired?: () => void;
 };
 
-const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
-const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
 // 시트 목록 끝이 하단 탭에 가리지 않도록 더 두는 여백입니다.
 const SHEET_LIST_BOTTOM_CLEARANCE = 92;
 
@@ -270,49 +268,24 @@ export function MapScreen({
   }, [isGuest, locationGranted]);
   // 🤝 지도 위 안내 문구. 지도 오류 · 내 위치 · 장소 불러오기가 쓰고 안내가 보여 줌
   const [mapMessage, setMapMessage] = useState<string | null>(null);
-  // 🤝 저장한 장소 목록(불러오는 중 · 실패 포함). 지도 핀 · 시트 목록이 같이 씀
-  const [savedPlaces, setSavedPlaces] = useState<Place[]>([]);
-  const [isSavedPlacesLoading, setIsSavedPlacesLoading] = useState(true);
-  const [savedPlacesLoadFailed, setSavedPlacesLoadFailed] = useState(false);
-  // 🤝 저장 장소를 다시 읽으라는 신호. 공유가 끝나거나 장소 상세에서 북마크를 바꾸면 오름
-  const [savedPlacesRefreshSignal, setSavedPlacesRefreshSignal] = useState(0);
-  const completedReelIdsRef = useRef<Set<string> | null>(null);
-
-  // 첫 공유 목록에 이미 완료된 릴스가 있어도, 첫 장소 조회 이후 완료됐을 수 있다.
-  useEffect(() => {
-    if (isGuest) {
-      completedReelIdsRef.current = null;
-      return;
-    }
-    const subscription = subscribeRecentShares({
-      intervalMs: SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS,
-      onResult: ({ reels }) => {
-        const completedIds = new Set(
-          reels
-            .filter(reel => reel.processing_status === 'COMPLETED')
-            .map(reel => String(reel.id)),
-        );
-        const previousIds = completedReelIdsRef.current;
-        completedReelIdsRef.current = completedIds;
-        if (!previousIds) {
-          if (completedIds.size > 0) {
-            setSavedPlacesRefreshSignal(signal => signal + 1);
-          }
-          return;
-        }
-        for (const id of completedIds) {
-          if (!previousIds.has(id)) {
-            setSavedPlacesRefreshSignal(signal => signal + 1);
-            return;
-          }
-        }
-      },
-    });
-    return () => {
-      subscription.unsubscribe();
-      completedReelIdsRef.current = null;
-    };
-  }, [isGuest]);
+  // 저장한 장소 목록은 store가 들고, 공유가 끝나면 store가 다시 받습니다.
+  const savedPlacesState = useSavedPlaces();
+  const savedPlaces = useMemo<Place[]>(() => {
+    if (isGuest || !savedPlacesState.items) return [];
+    return Array.from(
+      new Map(
+        savedPlacesState.items
+          .map(toSavedPlaceDisplayPlace)
+          .map(place => [place.id, place]),
+      ).values(),
+    );
+  }, [isGuest, savedPlacesState.items]);
+  // 회원은 첫 응답이 오기 전(items가 null)에도 불러오는 중으로 봅니다.
+  const isSavedPlacesLoading =
+    !isGuest &&
+    (savedPlacesState.isLoading ||
+      (savedPlacesState.items === null && savedPlacesState.error === null));
+  const savedPlacesLoadFailed = !isGuest && savedPlacesState.error !== null;
   const bottomNavigationOffset =
     BOTTOM_NAVIGATION_BAR_HEIGHT + getBottomNavigationBarOffset(bottomInset);
   const detailBottomOffset = getBottomNavigationBarOffset(bottomInset);
@@ -348,63 +321,19 @@ export function MapScreen({
     null,
   );
   useEffect(() => {
-    if (isGuest) {
-      setSavedPlaces([]);
-      setSavedPlacesLoadFailed(false);
-      setIsSavedPlacesLoading(false);
-      return;
-    }
     // 탭이 숨겨진 채 마운트돼 있으므로, 다시 보일 때마다 목록을 새로 읽는다.
-    if (!isActive) return;
+    if (isGuest || !isActive) return;
     let isMounted = true;
-
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    const refresh = async (attempt: number) => {
-      try {
-        const savedPlaceItems = await getSavedPlaces();
-        if (!isMounted) return;
-        syncSavedPlaceFolderIds(savedPlaceItems);
-        setSavedPlacesLoadFailed(false);
-        setSavedPlaces(
-          Array.from(
-            new Map(
-              savedPlaceItems
-                .map(toSavedPlaceDisplayPlace)
-                .map(place => [place.id, place]),
-            ).values(),
-          ),
-        );
-      } catch (error) {
-        if (isMounted) {
-          setSavedPlacesLoadFailed(true);
-          setMapMessage(
-            (error as Error).message ?? '저장한 장소를 불러오지 못했어요.',
-          );
-        }
-      } finally {
-        if (isMounted) setIsSavedPlacesLoading(false);
-      }
-
-      // 공유 완료 직후에는 자동 저장 장소가 목록에 늦게 반영될 수 있습니다.
-      // 추출 장소가 0건일 수도 있어 짧은 기간만 재조회합니다.
-      if (
-        isMounted &&
-        savedPlacesRefreshSignal > 0 &&
-        attempt + 1 < COMPLETED_PLACE_REFRESH_DELAYS_MS.length
-      ) {
-        timeoutId = setTimeout(
-          () => refresh(attempt + 1).catch(() => undefined),
-          COMPLETED_PLACE_REFRESH_DELAYS_MS[attempt + 1],
-        );
-      }
-    };
-    refresh(0).catch(() => undefined);
-
+    refreshSavedPlaces().catch(error => {
+      if (!isMounted) return;
+      setMapMessage(
+        (error as Error).message ?? '저장한 장소를 불러오지 못했어요.',
+      );
+    });
     return () => {
       isMounted = false;
-      if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [isGuest, isActive, savedPlacesRefreshSignal]);
+  }, [isGuest, isActive]);
   // 폴더에 담거나 폴더를 지운 결과가 목록을 다시 읽기 전에도 보이도록 훅의 소속을 씁니다.
   const allPlacesWithCoordinates = useMemo(
     () =>
@@ -848,9 +777,6 @@ export function MapScreen({
           guestReelsByPlace={isGuest ? {} : undefined}
           onOpenReel={onOpenReel}
           onAuthenticationRequired={onAuthenticationRequired}
-          onSavedPlacesChanged={() =>
-            setSavedPlacesRefreshSignal(signal => signal + 1)
-          }
           onBack={popLayer}
           detailBottomOffset={detailBottomOffset}
           sheet={sheet.detail}

@@ -21,6 +21,7 @@ import {
   type SavedPlaceViewContext,
 } from '../../../analytics/savedPlaceEvents';
 import { getPlaceReels } from '../../../entities/info/api';
+import { refreshSavedPlaces } from '../../../entities/info/savedLibraryStore';
 import type {
   PlaceReel,
   PlaceReelsApiError,
@@ -51,8 +52,6 @@ type PlaceDetailSectionProps = {
   /** 지정하면 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
   onAuthenticationRequired?: () => void;
-  /** 북마크가 바뀐 장소 상세를 벗어날 때 호출합니다. */
-  onSavedPlacesChanged?: () => void;
   onBack: () => void;
   /** 장소 상세에는 바텀 네비게이션이 없어 하단 안전 영역만큼만 띄웁니다. */
   detailBottomOffset: number;
@@ -67,7 +66,6 @@ export function PlaceDetailSection({
   guestReelsByPlace,
   onOpenReel,
   onAuthenticationRequired,
-  onSavedPlacesChanged,
   onBack,
   detailBottomOffset,
   sheet,
@@ -98,7 +96,10 @@ export function PlaceDetailSection({
     isReelsLoading,
     analyticsSource: 'map',
     onAuthenticationRequired,
-    onLeaveAfterChange: onSavedPlacesChanged,
+    // 북마크를 바꾼 뒤 상세를 벗어나면 저장 장소를 다시 받아 지도 핀 · 목록에 반영합니다.
+    onLeaveAfterChange: () => {
+      refreshSavedPlaces().catch(() => undefined);
+    },
   });
   const capturedPlaceViewIdRef = useRef<string | null>(null);
   const previousPlaceId = useRef(place.id);

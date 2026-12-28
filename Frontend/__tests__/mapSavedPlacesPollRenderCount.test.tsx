@@ -14,6 +14,7 @@ import GoogleMapNativeComponent from '../spec/GoogleMapNativeComponent';
 import type {RecentSharesSnapshot} from '../src/entities/content/recent-shares-poller';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {MapScreen} from '../src/pages/map/MapScreen';
 import {MapBottomSheet} from '../src/pages/map/components/MapBottomSheet';
 import {recordRenderMetric} from '../test-utils/renderMetrics';
@@ -112,6 +113,7 @@ function completedReel(id: string): HistoryReel {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   poller.__reset();
   // 완료된 공유에서 새로 저장된 장소가 없어, 다시 받아도 목록이 그대로인 경우를 잰다.
   jest.mocked(getSavedPlaces).mockReset().mockImplementation(() => Promise.resolve(savedPlaces));

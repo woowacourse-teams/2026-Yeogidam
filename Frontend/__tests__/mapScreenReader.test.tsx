@@ -3,6 +3,7 @@ import TestRenderer, {act} from 'react-test-renderer';
 import {AccessibilityInfo, View} from 'react-native';
 
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {MapScreen} from '../src/pages/map/MapScreen';
 import {PlaceFolderList} from '../src/pages/map/components/PlaceFolderList';
 
@@ -83,6 +84,7 @@ async function renderMap() {
 }
 
 beforeEach(() => {
+  resetSavedLibraryForTesting();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
 });
 
