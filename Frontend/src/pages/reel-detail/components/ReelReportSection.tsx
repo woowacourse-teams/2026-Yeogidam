@@ -10,25 +10,13 @@ import {useReelReport} from '../useReelReport';
 
 type ReelReportSectionProps = {
   reel: HistoryReel;
-  /**
-   * 제보 영역을 보일지. 장소를 다시 불러오는 동안에도 제보 상태가 남도록 이 컴포넌트는 늘 그려 두고,
-   * 보이지 않을 때만 아무것도 그리지 않습니다.
-   */
-  visible: boolean;
-  onReported?: (reelId: string) => void;
   trackButton: (buttonName: string) => void;
   trackModal: (modalName: string) => void;
 };
 
 /** 장소 목록 아래 "장소가 빠졌거나 잘못 찾았나요?" 제보 영역. 확인창을 띄우고 제보를 보냅니다. */
-export function ReelReportSection({
-  reel,
-  visible,
-  onReported,
-  trackButton,
-  trackModal,
-}: ReelReportSectionProps) {
-  const {isReported, isReporting, report} = useReelReport({reel, onReported});
+export function ReelReportSection({reel, trackButton, trackModal}: ReelReportSectionProps) {
+  const {isReported, isReporting, report} = useReelReport(reel);
 
   const confirmReport = useCallback(() => {
     if (isReported || isReporting) return;
@@ -49,10 +37,6 @@ export function ReelReportSection({
       },
     ]);
   }, [isReported, isReporting, report, trackButton, trackModal]);
-
-  if (!visible) {
-    return null;
-  }
 
   return (
     <View style={styles.reportSection}>

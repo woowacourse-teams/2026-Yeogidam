@@ -475,17 +475,6 @@ function App() {
   const [myPageOverlay, setMyPageOverlay] = useState<MyPageOverlay>(null);
   // 보관함에서 연 게시물 상세. 내 정보 오버레이처럼 현재 탭 위에 한 겹 더 쌓습니다.
   const [reelDetail, setReelDetail] = useState<HistoryReel | null>(null);
-  const reportedReelIdsRef = useRef(new Set<string>());
-  const openReelDetail = useCallback((reel: HistoryReel) => {
-    setReelDetail(
-      reportedReelIdsRef.current.has(reel.id) && reel.reported !== true
-        ? {...reel, reported: true}
-        : reel,
-    );
-  }, []);
-  useEffect(() => {
-    if (isAuthenticated === false) reportedReelIdsRef.current.clear();
-  }, [isAuthenticated]);
   // 게시물 상세 ↔ 장소 상세를 오가며 쌓는 화면들입니다. 기존 화면(보관함·지도 등) 위에 한 겹씩 올라가고,
   // 뒤로가기는 맨 위부터 하나씩 벗겨 냅니다.
   const [detailLayers, setDetailLayers] = useState<DetailLayer[]>([]);
@@ -493,13 +482,9 @@ function App() {
     setDetailLayers(current => [...current, {kind: 'place', place}]);
   }, []);
   const openReelFromPlace = useCallback((placeReel: PlaceReel) => {
-    const reel = placeReelToHistoryReel(placeReel);
     setDetailLayers(current => [
       ...current,
-      {
-        kind: 'reel',
-        reel: reportedReelIdsRef.current.has(reel.id) ? {...reel, reported: true} : reel,
-      },
+      {kind: 'reel', reel: placeReelToHistoryReel(placeReel)},
     ]);
   }, []);
   const popDetailLayer = useCallback(() => {
@@ -1579,7 +1564,7 @@ function App() {
           onInitialFailureExit={() => setHistoryFailureEntry(null)}
           isActive={currentScreen === 'history' && myPageOverlay === null}
           onNestedBackStateChange={reportHistoryBackState}
-          onOpenReel={openReelDetail}
+          onOpenReel={setReelDetail}
           onRequireLogin={requestLogin}
         />
       );
@@ -1653,7 +1638,7 @@ function App() {
               openMainScreen('history');
               setHistoryFailureEntry(reel);
             }}
-            onOpenReel={openReelDetail}
+            onOpenReel={setReelDetail}
             onOpenDetail={(place, context) =>
               openDetailFrom('saved', place, context)
             }
@@ -1913,7 +1898,6 @@ function App() {
               reel={reelDetail}
               onBack={() => setReelDetail(null)}
               onOpenPlace={isAuthenticated === false ? undefined : openPlaceFromReel}
-              onReported={reelId => reportedReelIdsRef.current.add(reelId)}
             />,
             true,
           ),
@@ -1935,7 +1919,6 @@ function App() {
                   reel={layer.reel}
                   onBack={popDetailLayer}
                   onOpenPlace={openPlaceFromReel}
-                  onReported={reelId => reportedReelIdsRef.current.add(reelId)}
                 />,
                 true,
               ),

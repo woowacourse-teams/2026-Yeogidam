@@ -26,7 +26,6 @@ type ReelPlacesSectionProps = {
   onOpenPlace?: (place: Place) => void;
   /** 북마크 결과를 화면 아래 토스트로 띄웁니다. 토스트는 Screen이 그립니다. */
   onNotice: (message: string) => void;
-  onReported?: (reelId: string) => void;
   trackButton: (buttonName: string) => void;
   trackModal: (modalName: string) => void;
 };
@@ -41,7 +40,6 @@ export function ReelPlacesSection({
   bottomInset,
   onOpenPlace,
   onNotice,
-  onReported,
   trackButton,
   trackModal,
 }: ReelPlacesSectionProps) {
@@ -163,17 +161,15 @@ export function ReelPlacesSection({
             );
           })
         )}
-        <ReelReportSection
-          onReported={onReported}
-          reel={reel}
-          trackButton={trackButton}
-          trackModal={trackModal}
-          visible={
-            placesState.status === 'ready' &&
-            reel.processing_status === 'COMPLETED' &&
-            !isGuest
-          }
-        />
+        {placesState.status === 'ready' &&
+        reel.processing_status === 'COMPLETED' &&
+        !isGuest ? (
+          <ReelReportSection
+            reel={reel}
+            trackButton={trackButton}
+            trackModal={trackModal}
+          />
+        ) : null}
       </ScrollView>
     </>
   );

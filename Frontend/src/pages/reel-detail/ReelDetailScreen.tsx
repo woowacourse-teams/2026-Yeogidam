@@ -33,13 +33,12 @@ export {
 type ReelDetailScreenProps = {
   reel: HistoryReel;
   onBack: () => void;
-  onReported?: (reelId: string) => void;
   /** 지정하면 '찾은 장소' 항목을 눌렀을 때 해당 장소 상세로 이동합니다. */
   onOpenPlace?: (place: Place) => void;
 };
 
 /** 공유한 게시물 하나의 상세. 원본 이미지 위에 캡션을, 아래 시트에 찾은 장소를 보여 줍니다. */
-export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDetailScreenProps) {
+export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenProps) {
   const analytics = useScreenAnalytics('reel_detail');
   const insets = useSafeAreaInsets();
   const {height: windowHeight, width: windowWidth} = useWindowDimensions();
@@ -146,7 +145,6 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
                   }
                 : undefined
             }
-            onReported={onReported}
             onToggleSheet={() => {
               analytics.button(isSheetExpanded ? 'sheet_collapse' : 'sheet_expand');
               snapSheet(!isSheetExpanded);

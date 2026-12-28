@@ -1,25 +1,17 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useState} from 'react';
 import {usePostHog} from 'posthog-react-native';
 
 import {trackActionFinished} from '../../analytics/uiEvents';
 import {reportHistoryReel} from '../../entities/content/history-api';
+import {markReelReported, useIsReelReported} from '../../entities/content/reportedReelStore';
 import type {HistoryReel} from '../../entities/content/types';
 import {showAlert} from '../../lib/app-alert';
 
-type UseReelReportOptions = {
-  reel: HistoryReel;
-  onReported?: (reelId: string) => void;
-};
-
 /** 게시물 제보를 보내고, 이미 제보했는지와 보내는 중인지를 알려 줍니다. */
-export function useReelReport({reel, onReported}: UseReelReportOptions) {
+export function useReelReport(reel: HistoryReel) {
   const posthog = usePostHog();
-  const [isReported, setIsReported] = useState(reel.reported === true);
+  const isReported = useIsReelReported(reel);
   const [isReporting, setIsReporting] = useState(false);
-
-  useEffect(() => {
-    setIsReported(reel.reported === true);
-  }, [reel.id, reel.reported]);
 
   const report = useCallback(() => {
     setIsReporting(true);
@@ -29,8 +21,7 @@ export function useReelReport({reel, onReported}: UseReelReportOptions) {
         trackActionFinished(posthog, 'history_report', 'success', {
           screen_name: 'reel_detail',
         });
-        setIsReported(true);
-        onReported?.(reel.id);
+        markReelReported(reel.id);
       })
       .catch(() => {
         trackActionFinished(posthog, 'history_report', 'failure', {
@@ -39,7 +30,7 @@ export function useReelReport({reel, onReported}: UseReelReportOptions) {
         showAlert('제보하지 못했어요.', '잠시 후 다시 시도해주세요.');
       })
       .finally(() => setIsReporting(false));
-  }, [onReported, posthog, reel.id]);
+  }, [posthog, reel.id]);
 
   return {isReported, isReporting, report};
 }

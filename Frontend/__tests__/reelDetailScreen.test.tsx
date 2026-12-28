@@ -13,6 +13,7 @@ import {
 import ReactTestRenderer from 'react-test-renderer';
 
 import {getHistoryReelDetail, reportHistoryReel} from '../src/entities/content/history-api';
+import {clearReportedReels} from '../src/entities/content/reportedReelStore';
 import {saveMediaPlace} from '../src/entities/content/saved-media-api';
 import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
 import {
@@ -127,6 +128,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearReportedReels();
   resetSavedLibraryForTesting();
   jest.restoreAllMocks();
 });
@@ -685,6 +687,24 @@ test('제보에 실패하면 안내하고 다시 제보할 수 있다', async ()
   );
   expect(button().props.disabled).toBe(false);
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('장소 상세에서 같은 게시물을 다시 열어 제보하면 아래에 있던 화면도 제보 완료로 바뀐다', async () => {
+  const {renderer: below} = await render();
+  const {renderer: above} = await render();
+  await ReactTestRenderer.act(async () => {
+    above.root
+      .findByProps({accessibilityLabel: '장소가 빠졌거나 잘못 찾았다면 제보하기'})
+      .props.onPress();
+  });
+  const buttons = jest.mocked(showAlert).mock.calls[0][2] ?? [];
+  await ReactTestRenderer.act(async () => buttons[1]?.onPress?.());
+
+  expect(below.root.findByProps({accessibilityLabel: '제보 완료'}).props.disabled).toBe(true);
+  await ReactTestRenderer.act(async () => {
+    above.unmount();
+    below.unmount();
+  });
 });
 
 test('이미 제보한 게시물을 다시 열면 제보 완료 상태로 시작한다', async () => {

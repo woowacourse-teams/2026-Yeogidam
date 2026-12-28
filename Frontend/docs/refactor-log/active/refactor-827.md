@@ -11,13 +11,14 @@ base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metr
 머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
 log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
 
-# 릴스 상세 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 시트 끌기, 장소 불러오기와 북마크, 제보를 훅으로 빼고 캡션은 Section으로 묶는다
+# 릴스 상세 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 시트 끌기, 장소 불러오기와 북마크, 제보를 훅으로 빼고, 캡션은 Section으로 묶고, 제보한 게시물은 store로 옮긴다
 
 기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의, #806)을 따른다. 이슈 #827, 상위 #763. 기준 1 기록(#786, #817)에서 "기준 2에서 본다"고 넘긴 항목이 출발점이다.
 
 ## 문제
 - `ReelDetailScreen`에 시트 끌기 제스처와 캡션 펼치기가 한데 엮여 있다. 상태 2개(`isCaptionOpen`, `isSheetExpanded`), effect 2개(캡션 진행도 애니메이션, `sheetTop` 리스너), `useRef` 12개, `panResponder`, `snapSheet`, `toggleCaption`이 서로를 읽는다. Screen 355줄 중 절반 가까이가 이 묶음이라 영역 배치를 읽기 어렵다.
 - `ReelPlacesSection`(302줄, 300줄 신호)과 `ReelReportSection`이 API를 직접 부른다. 기준 2는 서버 호출이 있으면 훅으로 뺀다.
+- 제보한 게시물의 id를 `App.tsx`의 `reportedReelIdsRef`가 기억한다. 그래서 `onReported`가 Screen, `ReelPlacesSection`, `ReelReportSection`을 거쳐 내려간다. 기준 2는 화면을 넘어 쓰는 데이터를 store에 둔다.
 
 ## 기준 2에 대어 본 결과
 
@@ -54,7 +55,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 | 대상 | 판단 | 이유 |
 |---|---|---|
-| `isReported`, `isReporting`, `reel.reported` 맞추기 effect, `reportHistoryReel` 호출과 결과 분석 | 훅(`useReelReport`)으로 빼고 Section에서 부름(어디서 부르나 1번) | 서버 호출이 있다. 제보 영역만 쓴다. `if (!visible) return null`보다 위에서 불러, 장소를 다시 불러오는 동안에도 제보 상태가 남게 한다(지금과 같음) |
+| `isReporting`, `reportHistoryReel` 호출과 결과 분석 | 훅(`useReelReport`)으로 빼고 Section에서 부름(어디서 부르나 1번) | 서버 호출이 있다. 제보 영역만 쓴다 |
+| 이미 제보했는지: `isReported`, `reel.reported` 맞추기 effect, `App.tsx`의 `reportedReelIdsRef` | 새 store `reportedReelStore`로 옮기고 훅이 읽음(어디서 부르나 3번) | 릴스 상세가 닫힌 뒤에도 남아야 하고, 보관함, 히스토리, 장소 상세 어디서 다시 열어도 같아야 한다 |
+| 제보 영역을 보일지 `visible` | 없앰. 장소를 다 불러왔을 때만 `ReelReportSection`을 그림 | 제보 상태를 잃지 않으려고 늘 그려 두던 것이다. "제보 완료"인지는 이제 store에 있다. 보내는 중인지(`isReporting`)는 영역이 사라지면 함께 사라지지만, 그때 또 제보해도 성공으로 처리된다 |
 | 확인창과 버튼 분석(`trackButton`, `trackModal`) | Section에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 `report()`를 부른다 |
 
 ### 표시 컴포넌트
@@ -62,10 +65,11 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 `ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)의 상태는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. `ReelCaptionOverlay`에는 캡션을 끌어 닫는 제스처가 더해진다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
 
 ## 범위
-- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 장소 상세 `usePlaceBookmark.ts`와 같은 자리인 `pages/reel-detail/`에, `ReelCaptionSection.tsx`를 `components/`에 추가)
+- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 장소 상세 `usePlaceBookmark.ts`와 같은 자리인 `pages/reel-detail/`에, `ReelCaptionSection.tsx`를 `components/`에 추가). 제보한 게시물을 옮기는 `src/entities/content/reportedReelStore.ts`, `src/app/sessionSubscriptions.ts`, `App.tsx`
 - 바꾸지 않을 것
-  - 분석 이벤트 이름, 그리고 이전 버튼과 원본 버튼 위의 동작과 북마크 해제 실패 문구(결정 기록에 적음)를 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
+  - 분석 이벤트 이름, 그리고 결정 기록에 적은 세 가지(이전 버튼과 원본 버튼 위의 동작, 북마크 해제 실패 문구, 같은 게시물을 겹쳐 열었을 때의 제보 표시)를 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
+  - 히스토리 실패 상세의 제보(`HistoryFailureActionsSection`의 상태와 `HistoryScreen`의 `onReported`) → 기준 3에서 합칠지 볼 때 함께
   - `React.memo`, `CopyToastProvider` 값 고정 → `memo`, `useCallback`을 넣는 조건은 AGENTS.md "아직 정하지 않은 것"이다. Provider는 `place-detail` 폴더라 범위 밖이기도 하다
   - Screen의 다시 export 4개(`App.tsx`와 테스트가 import)
 - 렌더 수 테스트가 `useScreenAnalytics('reel_detail')` 호출 수로 Screen 렌더를 세므로, 새 훅은 이것을 부르지 않고 Screen의 `analytics`를 인자로 받는다
@@ -78,7 +82,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 5. 캡션이 닫히는 두 경우(끌어 닫기, 시트를 펼쳐서 닫힘)를 가르는 테스트를 먼저 만든 뒤, `useReelSheetGesture`를 `useReelCaption`과 `useReelSheet`로 나누기
 - [x] 6. 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮기기
 - [x] 7. 캡션을 펼치고 접을 때 스크린 리더 포커스가 가는 곳을 보는 테스트를 먼저 만든 뒤, 접힌 캡션과 펼친 캡션을 `ReelCaptionSection`으로 묶고 `useReelCaption` 지우기
-- [ ] 8. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
+- [x] 8. 제보 실패, 다른 화면에서 다시 열기, 로그아웃을 보는 테스트를 먼저 만든 뒤, 제보한 게시물을 `reportedReelStore`로 옮기기
+- [ ] 9. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -97,9 +102,10 @@ Section의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/comp
 Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 장소 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelPlacesSection.tsx
 제보 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelReportSection.tsx
+릴스 상세의 onReported | onReported | src/pages/reel-detail
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1). 결과: 0, 0, 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 170, `ReelPlacesSection` 302 → 208, `ReelReportSection` 124 → 101. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 115줄 늘었다(훅 파일 3개와 `ReelCaptionSection`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`).
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 168, `ReelPlacesSection` 302 → 204, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 112줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -119,3 +125,8 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · `useReelPlaces`를 나누지 않음 · 장소 불러오기, 북마크, 장소 상세에서 바뀐 북마크 반영이 모두 `placesState`를 바꾼다. 북마크 여부(`savedPlaceId`)가 장소 데이터 안에 있어서다. 나누면 `placesState`를 바꾸는 함수를 Section이 받아 다른 훅에 넘기기만 해야 한다
 - 2026-12-28 · 북마크 해제에 실패하면 "북마크를 해제하지 못했어요."로 안내함(포도 결정) · 저장과 해제가 실패 문구를 같이 써서 해제에 실패해도 "장소를 저장하지 못했어요."가 떴다. #603부터 있던 문제라 옮긴 커밋과 나눠 고친다
 - 2026-12-28 · 저장 장소를 처음 받는 중에 해제가 먼저 끝나면 store가 `isLoading: true`로 남는 것을 찾고 고치지 않음 · `deleteSavedPlacesInStore`가 받던 응답을 버리고 다시 받지 않는다. 다음에 `refreshSavedPlaces`를 부르면 풀린다. 지금은 store를 읽는 화면이 없어 생기지 않으니, 보관함(#829)이 화면에 보일 때 다시 받는 코드를 남길지 정할 때 같이 본다
+- 2026-12-28 · 제보한 게시물을 `App.tsx`의 ref에서 새 store `reportedReelStore`로 옮김(포도 결정) · 릴스 상세가 닫힌 뒤에도 남아야 하고 보관함, 히스토리, 장소 상세 어디서 다시 열어도 같아야 해서 "화면을 넘어 쓰는 데이터"로 보았다. ref에 있을 때는 `onReported`를 컴포넌트 3개가 넘기기만 했고, 훅에는 `reel.reported`를 상태로 옮기는 effect가, 제보 영역에는 늘 그려 두는 `visible`이 필요했다. 이제 셋 다 없다. 로그아웃하거나 회원이 바뀌면 store가 스스로 비운다
+- 2026-12-28 · `savedLibraryStore`에 넣지 않고 따로 둠 · 그 store는 서버에서 받은 저장 장소와 게시물을 담는다. 이것은 앱을 켠 동안 제보한 게시물의 id만 담고, 히스토리와 장소 상세에서 연 게시물도 들어간다
+- 2026-12-28 · 같은 게시물을 장소 상세에서 다시 열어 제보하고 돌아오면 아래에 있던 릴스 상세도 "제보 완료"로 바뀐다(전에는 "제보하기"로 남았다) · ref는 바뀌어도 화면을 다시 그리지 않았다. 그때 한 번 더 제보해도 서버가 `MEDIA409_001`을 주고 앱은 성공으로 처리해 실패로 보이지는 않았다. PR 본문의 바뀐 동작에 적는다
+- 2026-12-28 · 제보를 보내는 중에 나갔다가 다시 열면 응답이 온 뒤 "제보 완료"로 바뀐다(전에는 "제보하기"로 남았다) · 응답이 오기 전에는 버튼이 눌린다. 전에는 화면이 닫히는 0.2초 안에 다시 열었을 때만 눌리지 않았는데, 이제 다 닫힌 뒤에 다시 연 경우와 같다
+- 2026-12-28 · 장소 상세에서 연 게시물은 앱을 다시 켜면 제보했어도 "제보하기"로 보인다(전과 같음) · 장소 상세의 게시물 응답에 제보 여부가 없다. 서버 응답이 바뀌어야 해서 이번에 고치지 않는다
