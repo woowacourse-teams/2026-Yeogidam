@@ -47,8 +47,8 @@ jest.mock('../src/pages/map/components/FolderListSection', () => ({
 jest.mock('../src/pages/map/components/FolderNameDialog', () => ({
   FolderNameDialog: () => null,
 }));
-jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
-  BottomSheetViewToggle: () => null,
+jest.mock('../src/pages/map/components/PlaceFolderToggle', () => ({
+  PlaceFolderToggle: () => null,
 }));
 jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
   FolderSelectSection: () => null,

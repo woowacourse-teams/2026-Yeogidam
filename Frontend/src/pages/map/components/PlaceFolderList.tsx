@@ -2,17 +2,14 @@ import React from 'react';
 
 import type { Place } from '../../../entities/place/types';
 import type { RenderBottomSheetList } from './BottomSheetList';
-import {
-  BottomSheetViewToggle,
-  type BottomSheetView,
-} from './BottomSheetViewToggle';
+import { PlaceFolderToggle, type PlaceFolderView } from './PlaceFolderToggle';
 import { FolderListSection } from './FolderListSection';
 import { PlaceList, type PlaceResultEmptyState } from './PlaceList';
 
 type PlaceFolderListProps = {
   /** 장소/폴더 보기입니다. 지정하지 않으면(비회원) 토글 없이 장소 목록만 보여줍니다. */
-  sheetView?: BottomSheetView;
-  onChangeSheetView?: (view: BottomSheetView) => void;
+  sheetView?: PlaceFolderView;
+  onChangeSheetView?: (view: PlaceFolderView) => void;
   /** 폴더 목록을 보여 줄지입니다. 폴더 탭이거나, 폴더 상세 뒤에 비칠 때 켭니다. */
   showsFolders: boolean;
   places: Place[];
@@ -37,10 +34,7 @@ export function PlaceFolderList({
   return (
     <>
       {sheetView && onChangeSheetView ? (
-        <BottomSheetViewToggle
-          view={sheetView}
-          onChangeView={onChangeSheetView}
-        />
+        <PlaceFolderToggle view={sheetView} onChangeView={onChangeSheetView} />
       ) : null}
       {showsFolders ? (
         <FolderListSection

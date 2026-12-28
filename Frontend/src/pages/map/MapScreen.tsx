@@ -23,7 +23,7 @@ import {
   filterPlacesByCategory,
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
-import type { BottomSheetView } from './components/BottomSheetViewToggle';
+import type { PlaceFolderView } from './components/PlaceFolderToggle';
 import { getPlaceResultEmptyState } from './components/PlaceList';
 import {
   syncSavedPlaceFolderIds,
@@ -188,7 +188,7 @@ export function MapScreen({
   // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   // 🤝 장소/폴더 탭. 지도 핀 · 시트 페이지가 같이 씀
-  const [sheetView, setSheetView] = useState<BottomSheetView>('places');
+  const [sheetView, setSheetView] = useState<PlaceFolderView>('places');
   // 🤝 시트 안에 쌓은 페이지(폴더 상세 · 장소 상세). App의 detailLayers처럼 쌓고 뺀다. 목록은 맨 아래에 늘 깔려 있다.
   // 지도(핀 색·선택한 핀·카메라 여백) · 검색창 · 시트 · 뒤로가기가 같이 씀
   const [mapLayers, setMapLayers] = useState<MapLayer[]>([]);
@@ -593,7 +593,7 @@ export function MapScreen({
     openPlace(place, viewContext);
   };
 
-  const handleChangeSheetView = (view: BottomSheetView) => {
+  const handleChangeSheetView = (view: PlaceFolderView) => {
     analytics.selection('sheet_mode', view);
     setSheetView(view);
     setMapLayers(current =>

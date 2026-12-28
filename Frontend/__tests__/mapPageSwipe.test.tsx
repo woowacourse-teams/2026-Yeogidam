@@ -18,7 +18,7 @@ import {
 } from '../src/pages/map/components/BottomSheetList';
 import { FolderDetailSection } from '../src/pages/map/components/FolderDetailSection';
 import type { FolderListItem } from '../src/pages/map/components/FolderListSection';
-import type { BottomSheetView } from '../src/pages/map/components/BottomSheetViewToggle';
+import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderToggle';
 import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
 import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
 import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
@@ -47,8 +47,8 @@ jest.mock(
   () => ({ PlaceDetailActionSheet: () => null }),
 );
 // 폴더 페이지는 어느 화면에 무엇이 그려지는지만 보도록 글자로 바꿉니다.
-jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
-  BottomSheetViewToggle: () => {
+jest.mock('../src/pages/map/components/PlaceFolderToggle', () => ({
+  PlaceFolderToggle: () => {
     const { Text: MockText } = require('react-native');
     return <MockText>폴더 목록</MockText>;
   },
@@ -100,8 +100,8 @@ function ControlledSheet({
   onCloseFolder?: () => void;
   /** null이면 회원입니다(시드 게시물을 넘기지 않습니다). */
   guestReelsByPlace?: Record<string, []> | null;
-  sheetView?: BottomSheetView;
-  onChangeSheetView?: (view: BottomSheetView) => void;
+  sheetView?: PlaceFolderView;
+  onChangeSheetView?: (view: PlaceFolderView) => void;
   openedFolder?: FolderListItem | null;
 }) {
   const [snapIndex, setSnapIndex] = React.useState(initialSnapIndex);

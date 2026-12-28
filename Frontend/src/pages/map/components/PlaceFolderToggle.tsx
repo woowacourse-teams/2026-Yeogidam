@@ -1,14 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export type BottomSheetView = 'places' | 'folders';
+export type PlaceFolderView = 'places' | 'folders';
 
-export function BottomSheetViewToggle({
+export function PlaceFolderToggle({
   view,
   onChangeView,
 }: {
-  view: BottomSheetView;
-  onChangeView: (view: BottomSheetView) => void;
+  view: PlaceFolderView;
+  onChangeView: (view: PlaceFolderView) => void;
 }) {
   return (
     <View style={styles.segment}>
