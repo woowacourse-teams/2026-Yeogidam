@@ -6,9 +6,10 @@ import {
   SEARCH_BAR_HEIGHT,
   SEARCH_BAR_TOP_GAP,
 } from '../../components/SearchBar';
-import { COLLAPSED_HANDLE_HEIGHT } from './components/BottomSheetFrame';
 import type { SheetSnapIndex } from './mapPages';
 
+/** 시트 손잡이 영역 높이입니다. 접힌 시트에서는 이 높이만큼 손잡이가 보입니다. */
+export const COLLAPSED_HANDLE_HEIGHT = 44;
 export const COLLAPSED_SHEET_HEIGHT = 84;
 const COLLAPSED_CONTENT_VISIBLE_HEIGHT = 91;
 // 목록 시트를 끝까지 내렸을 때 지도 위로 보이는 높이입니다.

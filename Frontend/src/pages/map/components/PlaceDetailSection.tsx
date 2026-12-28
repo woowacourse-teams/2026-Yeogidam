@@ -9,6 +9,8 @@ import {
   PanResponder,
   Platform,
   ScrollView,
+  StyleSheet,
+  View,
   type PanResponderCallbacks,
 } from 'react-native';
 import { usePostHog } from 'posthog-react-native';
@@ -33,32 +35,13 @@ import { usePlaceBookmark } from '../../place-detail/usePlaceBookmark';
 import { usePlaceDetailData } from '../../place-detail/usePlaceDetailData';
 import type { SheetSnapIndex } from '../mapPages';
 import { FolderSelectSection } from './FolderSelectSection';
+import type { PlaceDetailSheetControls } from './MapBottomSheet';
 
 // 본문을 맨 위에서 이만큼 당기거나 이 속도(pt/ms)로 놓으면 시트를 한 단계 내립니다.
 const DETAIL_PULL_DOWN_DISTANCE = 48;
 const DETAIL_PULL_DOWN_VELOCITY = 0.5;
 const DETAIL_PAGE_BOTTOM_PADDING = 68;
 const DETAIL_ACTION_BOTTOM_PADDING = 24;
-
-// 장소 상세가 시트에서 받아 쓰는 것입니다. 목록과 달리 상세는 본문을 당겨 시트를 내리고,
-// 끝까지 올린 페이지 모드에서 스크롤을 잠가야 해서 시트를 움직이는 도구가 필요합니다.
-export type PlaceDetailSheetControls = {
-  snapIndex: SheetSnapIndex;
-  /** 끝까지 올려 시트가 화면 꼭대기에 붙은 상태입니다. 끄는 동안에도 바뀝니다. */
-  isPageMode: boolean;
-  /** 시트를 끄는 제스처입니다. 본문을 당겨 시트를 내릴 때 그대로 씁니다. */
-  dragCallbacks: PanResponderCallbacks;
-  /** 지금 끄는 제스처가 페이지 모드에서 시작했는지입니다. */
-  startedInPageMode: () => boolean;
-  /** 페이지 모드에서 끄는 동안 시트를 끈 거리(dy)만큼 따라 내립니다. */
-  followDrag: (dy: number) => void;
-  /** iOS: 본문이 맨 위에서 튕긴 거리만큼 시트를 따라 내립니다. */
-  followTopPull: (snapIndex: SheetSnapIndex, distance: number) => void;
-  /** 정한 높이 단계로 옮기고 MapScreen에 알립니다. */
-  snapToIndex: (snapIndex: SheetSnapIndex) => void;
-  /** 버튼을 누르기 시작했음을 알립니다. 접힌 시트에서 버튼을 눌렀을 때 시트가 펼쳐지지 않게 합니다. */
-  onInteractivePressIn: () => void;
-};
 
 type PlaceDetailSectionProps = {
   place: Place;
@@ -267,7 +250,8 @@ export function PlaceDetailSection({
 
   const { snapIndex } = sheet;
   return (
-    <>
+    // 지금 높이 단계에서 손잡이 아래로 보이는 높이만큼 그립니다.
+    <View style={[styles.area, { height: sheet.contentHeight }]}>
       <CopyToastProvider
         bottomOffset={detailBottomOffset + 16}
         notice={bookmark.notice}
@@ -351,6 +335,13 @@ export function PlaceDetailSection({
           onClose={() => setFolderSelectPlace(null)}
         />
       )}
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  area: {
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+});

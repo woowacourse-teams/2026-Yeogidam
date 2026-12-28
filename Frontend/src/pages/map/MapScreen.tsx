@@ -2,6 +2,7 @@ import { useScreenReaderEnabled } from '../../lib/accessibility';
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -61,6 +62,7 @@ import {
   findFolderDetailLayer,
   findPlaceDetailLayer,
   getMapBackAction,
+  getMapLayerKeys,
   type MapLayer,
   type SheetSnapIndex,
 } from './mapPages';
@@ -70,8 +72,20 @@ import {
   getPinColorByPlaceId,
   getPlaceList,
 } from './mapPlaces';
-import { MapSheetStackSection } from './components/MapSheetStackSection';
+import {
+  MapBottomSheet,
+  type MapBottomSheetContent,
+} from './components/MapBottomSheet';
+import {
+  BottomSheetList,
+  type BottomSheetListControl,
+  type RenderBottomSheetList,
+} from './components/BottomSheetList';
+import { FolderDetailSection } from './components/FolderDetailSection';
+import { PlaceDetailSection } from './components/PlaceDetailSection';
+import { PlaceFolderList } from './components/PlaceFolderList';
 import { getMapSheetLayout } from './mapSheetLayout';
+import { useSheetListScrollMemory } from './useSheetListScrollMemory';
 import {
   MapView,
   type MapCamera,
@@ -86,7 +100,10 @@ import {
   subscribeLocationPermission,
 } from '../../lib/location-permission';
 
-import type { BackGestureRegion } from '../../components/navigation/SwipeBackStack';
+import {
+  SwipeBackStack,
+  type BackGestureRegion,
+} from '../../components/navigation/SwipeBackStack';
 import {
   filterPlacesByKeyword,
   isAuthenticationError,
@@ -108,6 +125,8 @@ type MapScreenProps = {
 
 const SAVED_PLACES_COMPLETION_POLL_INTERVAL_MS = 5000;
 const COMPLETED_PLACE_REFRESH_DELAYS_MS = [0, 700, 1500, 3000, 5000];
+// 시트 목록 끝이 하단 탭에 가리지 않도록 더 두는 여백입니다.
+const SHEET_LIST_BOTTOM_CLEARANCE = 92;
 
 export function MapScreen({
   onOpenReel,
@@ -307,6 +326,21 @@ export function MapScreen({
   });
   // 🤝 시트 위치 값. 시트가 끌어 움직이고, 내 위치 버튼이 따라 움직입니다.
   const [sheetTranslateY] = useState(() => new Animated.Value(0));
+  // 뒤로 스와이프를 시작할 수 있는 곳(시트 위쪽 ~ 시트 아래를 덮는 하단 탭 위)을 App에 알립니다.
+  const backGestureTop = Math.max(0, sheetLayout.snapOffsets[snapIndex]);
+  const backGestureBottom = isPlaceDetailVisible
+    ? detailBottomOffset
+    : bottomNavigationOffset;
+  useLayoutEffect(() => {
+    if (mapHeight === 0) return;
+    onBackGestureRegionChange?.({
+      top: backGestureTop,
+      bottom: backGestureBottom,
+    });
+  }, [backGestureBottom, backGestureTop, mapHeight, onBackGestureRegionChange]);
+  // 장소 탭 목록 · 열린 폴더의 장소 목록 스크롤 기억입니다.
+  // 목록에서 장소를 열 때(selectListPlace) 위치를 저장하고, 목록은 scrollMemoryProps를 받아 걸기만 합니다.
+  const listScroll = useSheetListScrollMemory();
 
   const screenReaderEnabled = useScreenReaderEnabled();
   // 🤝 지도에 지금 보이는 범위. 지도가 알려 주고 시트 목록이 그 안의 장소만 보여 줌
@@ -517,8 +551,10 @@ export function MapScreen({
     }
   };
 
-  const handleListPlaceSelect = (place: Place, sheetVisibleHeight: number) => {
+  // 핀과 달리 목록은 지도를 움직이지 않으므로, 상세가 열릴 중간 높이 위로 장소를 옮겨 보여줍니다.
+  const focusMapOnListPlace = (place: Place) => {
     if (place.latitude === undefined || place.longitude === undefined) return;
+    const sheetVisibleHeight = sheetLayout.visibleHeights[1];
 
     // 지도는 하단 여백만 받으므로, 위를 덮는 검색창·칩 높이만큼 여백을 줄여
     // 칩 아래부터 시트 위까지 보이는 영역의 가운데에 장소를 둡니다.
@@ -538,6 +574,23 @@ export function MapScreen({
       },
     };
     focusMapOnPlaces([place]);
+  };
+
+  // 시트 목록(장소 탭 · 열린 폴더)에서 장소를 눌렀을 때 상세를 엽니다.
+  const selectListPlace = (place: Place, position: number) => {
+    listScroll.rememberBeforeOpen();
+    let viewContext: SavedPlaceViewContext | null = null;
+    if (place.savedPlaceId) {
+      viewContext = {
+        placeId: place.id,
+        savedPlaceId: place.savedPlaceId,
+        placeViewId: uuidv4(),
+        source: 'map_search_result',
+      };
+      captureSavedPlaceSelected(posthog, { ...viewContext, position });
+    }
+    focusMapOnListPlace(place);
+    openPlace(place, viewContext);
   };
 
   const handleChangeSheetView = (view: BottomSheetView) => {
@@ -798,60 +851,144 @@ export function MapScreen({
     );
   };
 
+  // 폴더 목록에서 사라진 폴더(지운 직후 등)의 페이지는 그리지 않습니다.
+  const sheetLayers = openedFolder
+    ? mapLayers
+    : mapLayers.filter(layer => layer.kind !== 'folderDetail');
+  const openedFolderItem = openedFolder
+    ? {
+        id: openedFolder.id,
+        name: openedFolder.name,
+        color: openedFolder.color,
+        // 폴더에 담긴 장소 수입니다. 폴더 목록·폴더 선택 시트와 같은 기준입니다. (#765 7-2단계)
+        count: openedFolder.savedPlaceIds.length,
+      }
+    : null;
+
+  // 목록 틀(BottomSheetList)을 쓰는 페이지(장소·폴더 목록 · 폴더 상세)입니다.
+  // preview면 폴더 상세를 뒤로 스와이프할 때 밑에 보이는 폴더 목록을 그립니다. 스크롤 기억은 지금 보이는 목록만 씁니다.
+  const renderSheetListPage = (
+    sheet: MapBottomSheetContent,
+    preview = false,
+  ) => {
+    const showsBackFolder = preview && openedFolderItem !== null;
+    // 세 목록(장소 탭·폴더 탭·열린 폴더)이 같이 쓰는 시트 목록 틀입니다. 시트 상태를 채워 건넵니다.
+    const listControl: BottomSheetListControl = {
+      scrollEnabled: snapIndex !== 2,
+      bottomPadding:
+        SHEET_LIST_BOTTOM_CLEARANCE + sheetLayout.snapOffsets[snapIndex],
+      onRowPressIn: sheet.onInteractivePressIn,
+      scrollMemoryProps: listScroll.getScrollMemoryProps(preview),
+    };
+    const renderList: RenderBottomSheetList = props => (
+      <BottomSheetList {...props} control={listControl} />
+    );
+    return (
+      <View
+        // 시트는 화면 바닥까지 놓이고 목록일 때는 하단 탭이 아랫부분을 덮으므로, 목록은 탭 위에서 끝냅니다.
+        style={[styles.sheetListPage, { marginBottom: bottomNavigationOffset }]}
+      >
+        {!showsBackFolder && openedFolderItem ? (
+          <FolderDetailSection
+            folder={openedFolderItem}
+            places={placeList}
+            onSelectPlace={selectListPlace}
+            onDeleted={folderId => {
+              if (openedFolderId === folderId) handleCloseFolder();
+            }}
+            renderList={renderList}
+            emptyState={placeListEmptyState}
+          />
+        ) : (
+          <PlaceFolderList
+            // 비회원은 토글 없이 장소 목록만 봅니다.
+            sheetView={isGuest ? undefined : sheetView}
+            onChangeSheetView={handleChangeSheetView}
+            showsFolders={showsBackFolder || sheetView === 'folders'}
+            places={placeList}
+            emptyState={placeListEmptyState}
+            onSelectPlace={selectListPlace}
+            onOpenFolder={handleOpenFolder}
+            renderList={renderList}
+          />
+        )}
+      </View>
+    );
+  };
+
+  const renderPlaceDetailPage = (sheet: MapBottomSheetContent) => {
+    if (!openedPlace) return null;
+    return (
+      <PlaceDetailSection
+        place={openedPlace.place}
+        viewContext={openedPlace.viewContext}
+        guestReelsByPlace={isGuest ? {} : undefined}
+        onOpenReel={onOpenReel}
+        onAuthenticationRequired={onAuthenticationRequired}
+        onSavedPlacesChanged={() =>
+          setSavedPlacesRefreshSignal(signal => signal + 1)
+        }
+        onBack={popLayer}
+        detailBottomOffset={detailBottomOffset}
+        sheet={sheet.detail}
+      />
+    );
+  };
+
+  // 시트 하나를 위아래로 끌고(MapBottomSheet), 그 안에 페이지(목록 · 폴더 상세 · 장소 상세)를 쌓습니다(SwipeBackStack).
+  // 뒤로 스와이프하면 시트 안의 내용만 옆으로 밀립니다.
+  const renderSheet = () => {
+    const layerKeys = getMapLayerKeys(sheetLayers);
+    return (
+      <MapBottomSheet
+        layout={sheetLayout}
+        translateY={sheetTranslateY}
+        snapIndex={snapIndex}
+        onSnapChange={setSnapIndex}
+        hasDetail={isPlaceDetailVisible}
+        onGuestExpandInteraction={isGuest ? showGuestLoginPrompt : undefined}
+      >
+        {sheet => (
+          <SwipeBackStack
+            activeKey={layerKeys.activeKey}
+            // 스와이프는 페이지만 닫습니다. 높이·검색 같은 상태는 되돌리지 않습니다.
+            backKey={layerKeys.backKey}
+            onSwipeStart={sheet.redraw}
+            transitionKey={snapIndex}
+            onBack={popLayer}
+            enabled={isActive}
+            // 스택이 시트 안에 있어 시트에 닿은 터치만 받으므로 따로 영역을 두지 않습니다.
+            // 시트가 움직여도 스택의 화면 위치를 다시 재지 않기 때문이기도 합니다.
+            screens={[
+              {
+                key: 'placeFolderList',
+                content: renderSheetListPage(sheet, openedFolderItem !== null),
+              },
+              ...(openedFolderItem
+                ? [{ key: 'folderDetail', content: renderSheetListPage(sheet) }]
+                : []),
+              ...(openedPlace
+                ? [
+                    {
+                      key: 'placeDetail',
+                      content: renderPlaceDetailPage(sheet),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+      </MapBottomSheet>
+    );
+  };
+
   return (
     <View
       style={styles.container}
       onLayout={event => setMapHeight(event.nativeEvent.layout.height)}
     >
       {mapHeight > 0 ? renderMap() : null}
-      {mapHeight > 0 ? (
-        <MapSheetStackSection
-          onOpenReel={onOpenReel}
-          isActive={isActive}
-          onBackGestureRegionChange={onBackGestureRegionChange}
-          layout={sheetLayout}
-          translateY={sheetTranslateY}
-          bottomTabOffset={bottomNavigationOffset}
-          detailBottomOffset={detailBottomOffset}
-          places={placeList}
-          // 시트가 탭·열린 폴더를 보고 장소 목록·폴더 목록·열린 폴더 페이지를 고른다. 비회원은 토글 없이 장소 목록만.
-          sheetView={isGuest ? undefined : sheetView}
-          onChangeSheetView={handleChangeSheetView}
-          openedFolder={
-            openedFolder
-              ? {
-                  id: openedFolder.id,
-                  name: openedFolder.name,
-                  color: openedFolder.color,
-                  // 폴더에 담긴 장소 수입니다. 폴더 목록·폴더 선택 시트와 같은 기준입니다. (#765 7-2단계)
-                  count: openedFolder.savedPlaceIds.length,
-                }
-              : null
-          }
-          onOpenedFolderDeleted={folderId => {
-            if (openedFolderId === folderId) handleCloseFolder();
-          }}
-          onOpenFolder={handleOpenFolder}
-          emptyState={placeListEmptyState}
-          // 폴더 목록에서 사라진 폴더(지운 직후 등)의 페이지는 그리지 않습니다.
-          layers={
-            openedFolder
-              ? mapLayers
-              : mapLayers.filter(layer => layer.kind !== 'folderDetail')
-          }
-          snapIndex={snapIndex}
-          onSnapChange={setSnapIndex}
-          onOpenPlace={openPlace}
-          onPopLayer={popLayer}
-          onListPlaceSelect={handleListPlaceSelect}
-          guestReelsByPlace={isGuest ? {} : undefined}
-          onAuthenticationRequired={onAuthenticationRequired}
-          onGuestExpandInteraction={isGuest ? showGuestLoginPrompt : undefined}
-          onSavedPlacesChanged={() =>
-            setSavedPlacesRefreshSignal(signal => signal + 1)
-          }
-        />
-      ) : null}
+      {mapHeight > 0 ? renderSheet() : null}
       {mapHeight > 0 ? renderMapOverlay() : null}
     </View>
   );
@@ -861,6 +998,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fafafa',
+  },
+  sheetListPage: {
+    flex: 1,
   },
   // 스택 안 화면(끌 때 그림자 elevation 12)보다 위에 그립니다.
   mapOverlay: {

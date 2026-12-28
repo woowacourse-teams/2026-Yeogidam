@@ -11,14 +11,24 @@ import {
 import TestRenderer, { act } from 'react-test-renderer';
 import type { Place } from '../src/entities/place/types';
 import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
-import { MapSheetStackSection } from '../src/pages/map/components/MapSheetStackSection';
-import { BottomSheetFrame } from '../src/pages/map/components/BottomSheetFrame';
+import { MapBottomSheet } from '../src/pages/map/components/MapBottomSheet';
+import {
+  BottomSheetList,
+  type RenderBottomSheetList,
+} from '../src/pages/map/components/BottomSheetList';
+import { FolderDetailSection } from '../src/pages/map/components/FolderDetailSection';
+import type { FolderListItem } from '../src/pages/map/components/FolderListSection';
+import type { BottomSheetView } from '../src/pages/map/components/BottomSheetViewToggle';
+import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
+import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
+import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
 import { getMapSheetLayout } from '../src/pages/map/mapSheetLayout';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 import * as placeBookmark from '../src/pages/place-detail/usePlaceBookmark';
 import * as infoApi from '../src/entities/info/api';
 import {
   findPlaceDetailLayer,
+  getMapLayerKeys,
   type MapLayer,
   type MapPlaceDetailLayer,
   type SheetSnapIndex,
@@ -66,40 +76,39 @@ const place: Place = {
   fullAddress: '서울 광진구',
 };
 const places = [place];
-const guestReelsByPlace = { one: [] };
+const defaultGuestReelsByPlace = { one: [] as [] };
 const valueOf = (value: Animated.Value) =>
   (value as unknown as { __getValue: () => number }).__getValue();
-type SheetProps = React.ComponentProps<typeof MapSheetStackSection>;
-type ControlledProps = Omit<
-  SheetProps,
-  | 'layers'
-  | 'layout'
-  | 'translateY'
-  | 'snapIndex'
-  | 'onSnapChange'
-  | 'onOpenPlace'
-  | 'onPopLayer'
->;
 type SheetControls = {
   openPlace: (target: Place) => void;
   setSnapIndex: (snapIndex: SheetSnapIndex) => void;
   translateY: Animated.Value;
 };
-// MapScreen처럼 열린 장소 상세, 시트 높이 단계와 위치 값을 들고 시트를 그립니다.
+// MapScreen처럼 열린 장소 상세, 시트 높이 단계와 위치 값을 들고
+// 시트(MapBottomSheet) 안에 스택과 목록 · 폴더 상세 · 장소 상세를 그립니다.
 function ControlledSheet({
   initialSnapIndex = 1,
   controls,
   onCloseFolder,
-  ...props
-}: Partial<ControlledProps> & {
+  guestReelsByPlace = defaultGuestReelsByPlace,
+  sheetView,
+  onChangeSheetView,
+  openedFolder = null,
+}: {
   initialSnapIndex?: SheetSnapIndex;
   controls?: { current: SheetControls | null };
   onCloseFolder?: () => void;
+  /** null이면 회원입니다(시드 게시물을 넘기지 않습니다). */
+  guestReelsByPlace?: Record<string, []> | null;
+  sheetView?: BottomSheetView;
+  onChangeSheetView?: (view: BottomSheetView) => void;
+  openedFolder?: FolderListItem | null;
 }) {
   const [snapIndex, setSnapIndex] = React.useState(initialSnapIndex);
   const [placeLayers, setPlaceLayers] = React.useState<MapLayer[]>([]);
   const openedPlace = findPlaceDetailLayer(placeLayers);
   const [translateY] = React.useState(() => new Animated.Value(0));
+  const listScroll = useSheetListScrollMemory();
   // 화면 높이 800, 하단 탭 80인 화면입니다.
   const layout = getMapSheetLayout({
     pageHeight: 800,
@@ -112,44 +121,112 @@ function ControlledSheet({
     target: Place,
     viewContext: MapPlaceDetailLayer['viewContext'] = null,
   ) => {
-    setPlaceLayers([
-      {
-        kind: 'placeDetail',
-        place: target,
-        viewContext,
-      },
-    ]);
+    setPlaceLayers([{ kind: 'placeDetail', place: target, viewContext }]);
     setSnapIndex(1);
   };
+  // MapScreen처럼 맨 위 페이지를 닫습니다: 장소 상세가 있으면 그것을, 없으면 폴더 상세를.
+  // 높이 단계는 바꾸지 않습니다(지금 높이 그대로).
+  const popLayer = () => {
+    if (openedPlace) {
+      setPlaceLayers([]);
+      return;
+    }
+    onCloseFolder?.();
+  };
   if (controls) controls.current = { openPlace, setSnapIndex, translateY };
+  // 폴더는 테스트가 openedFolder로 열고 닫으므로 그 값으로 폴더 상세 레이어를 깝니다.
+  const layerKeys = getMapLayerKeys([
+    ...(openedFolder
+      ? [{ kind: 'folderDetail' as const, folderId: openedFolder.id }]
+      : []),
+    ...placeLayers,
+  ]);
+  const selectPlace = (target: Place) => {
+    listScroll.rememberBeforeOpen();
+    openPlace(target);
+  };
   return (
-    <MapSheetStackSection
-      bottomTabOffset={80}
-      places={places}
-      guestReelsByPlace={guestReelsByPlace}
-      {...props}
+    <MapBottomSheet
       layout={layout}
       translateY={translateY}
-      // 폴더는 테스트가 openedFolder로 열고 닫으므로 그 값으로 폴더 상세 레이어를 깝니다.
-      layers={[
-        ...(props.openedFolder
-          ? [{ kind: 'folderDetail' as const, folderId: props.openedFolder.id }]
-          : []),
-        ...placeLayers,
-      ]}
       snapIndex={snapIndex}
       onSnapChange={setSnapIndex}
-      onOpenPlace={openPlace}
-      // MapScreen처럼 맨 위 페이지를 닫습니다: 장소 상세가 있으면 그것을, 없으면 폴더 상세를.
-      // 높이 단계는 바꾸지 않습니다(지금 높이 그대로).
-      onPopLayer={() => {
-        if (openedPlace) {
-          setPlaceLayers([]);
-          return;
-        }
-        onCloseFolder?.();
+      hasDetail={openedPlace !== null}
+    >
+      {sheet => {
+        const renderListPage = (preview = false) => {
+          const showsBackFolder = preview && openedFolder !== null;
+          const renderList: RenderBottomSheetList = props => (
+            <BottomSheetList
+              {...props}
+              control={{
+                scrollEnabled: snapIndex !== 2,
+                bottomPadding: 92 + layout.snapOffsets[snapIndex],
+                onRowPressIn: sheet.onInteractivePressIn,
+                scrollMemoryProps: listScroll.getScrollMemoryProps(preview),
+              }}
+            />
+          );
+          return !showsBackFolder && openedFolder ? (
+            <FolderDetailSection
+              folder={openedFolder}
+              places={places}
+              onSelectPlace={selectPlace}
+              onDeleted={() => undefined}
+              renderList={renderList}
+              emptyState={{ kind: 'noSavedPlaces', category: null }}
+            />
+          ) : (
+            <PlaceFolderList
+              sheetView={sheetView}
+              onChangeSheetView={onChangeSheetView}
+              showsFolders={showsBackFolder || sheetView === 'folders'}
+              places={places}
+              emptyState={{ kind: 'noSavedPlaces', category: null }}
+              onSelectPlace={selectPlace}
+              onOpenFolder={() => undefined}
+              renderList={renderList}
+            />
+          );
+        };
+        return (
+          <SwipeBackStack
+            activeKey={layerKeys.activeKey}
+            backKey={layerKeys.backKey}
+            onSwipeStart={sheet.redraw}
+            transitionKey={snapIndex}
+            onBack={popLayer}
+            enabled
+            screens={[
+              {
+                key: 'placeFolderList',
+                content: renderListPage(openedFolder !== null),
+              },
+              ...(openedFolder
+                ? [{ key: 'folderDetail', content: renderListPage() }]
+                : []),
+              ...(openedPlace
+                ? [
+                    {
+                      key: 'placeDetail',
+                      content: (
+                        <PlaceDetailSection
+                          place={openedPlace.place}
+                          viewContext={openedPlace.viewContext}
+                          guestReelsByPlace={guestReelsByPlace ?? undefined}
+                          onBack={popLayer}
+                          detailBottomOffset={0}
+                          sheet={sheet.detail}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        );
       }}
-    />
+    </MapBottomSheet>
   );
 }
 async function render(
@@ -189,7 +266,7 @@ test('시트 틀은 하나이고 스택은 그 안에서 내용만 쌓으며 목
   const renderer = await render();
   const originalList = renderer.root.findByType(FlatList);
   await openDetail(renderer);
-  const frames = renderer.root.findAllByType(BottomSheetFrame);
+  const frames = renderer.root.findAllByType(MapBottomSheet);
   expect(frames).toHaveLength(1);
   const stack = frames[0].findByType(SwipeBackStack);
   expect(stack.props.activeKey).toBe('placeDetail');
@@ -381,7 +458,7 @@ test('장소 상세의 북마크 해제 버튼은 안내 창 없이 바로 해�
   });
   jest.spyOn(infoApi, 'getPlaceReels').mockResolvedValue([]);
   // 회원: 시드 게시물을 넘기지 않습니다.
-  const renderer = await render({ guestReelsByPlace: undefined });
+  const renderer = await render({ guestReelsByPlace: null });
   await openDetail(renderer);
   const detail = renderer.root.findAllByType(PlaceDetailContent)[0];
   expect(detail.props.onPressDelete).toBeDefined();

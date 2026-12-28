@@ -64,7 +64,7 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 - [ ] 2. 고치기 전 실기기 기준값 재기(시트 끌기 FPS)
 - [x] 3. 페이지 스택(목록/폴더 디테일/장소 상세)과 높이 단계를 MapScreen 상태로 올리기. 상태 변경은 스택에 쌓지 않기
 - [x] 4. 뒤로가기를 MapScreen으로 모으기: 페이지 닫기(스와이프·버튼이 같이 씀)와 검색 뒤로가기(버튼만)를 나누고, 높이만 바뀌는 뒤로가기 없애기
-- [ ] 5. `MapSheetStackSection`을 `MapBottomSheet`(표시)와 Section들로 나누고 `SwipeBackStack`을 시트 안으로 옮겨 Section을 쌓기. 검색창·칩을 스택 밖으로 빼기. 목록·상세 시트의 바닥 위치 차이 맞추기
+- [x] 5. `MapSheetStackSection`을 `MapBottomSheet`(표시)와 Section들로 나누고 `SwipeBackStack`을 시트 안으로 옮겨 Section을 쌓기. 검색창·칩을 스택 밖으로 빼기. 목록·상세 시트의 바닥 위치 차이 맞추기
 - [ ] 6. `renderPage`·`isBackPreview` 지우고 🤝 주석 정리 (숫자 신호와 시트 상태 복사본은 3단계, `'state-back'`·`clearsSearch`는 4단계에서 지움)
 - [ ] 7. 렌더 수·핵심 지표 재고 PR 올리기(base `refactor/#756`), 그다음 `refactor/#830`에서 `refactor/#831` 따기
 
@@ -167,3 +167,7 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 - 2026-12-28 · 목록 스크롤 기억은 지우지 않고 훅으로 빼 MapScreen에서 부른다. 장소 목록(`MapListSection`)·폴더 상세의 장소 목록(`FolderDetailSection`)이 기록·복원하고, 장소를 열 때(`selectPlace`) 위치를 저장한다 · 상세를 열면 지도 범위가 바뀌어 목록 내용이 바뀌므로 목록 화면이 마운트된 채여도 스크롤을 되살려야 한다(사용자 확인). 세 곳이 같이 쓰고 ref 여섯 개가 엮여 있어 기준 2대로 훅으로 빼고 공통 부모에서 부른다. 🤝 주석은 지운다
 - 2026-12-28 · 맨 아래 페이지 이름을 `list`에서 `placeFolderList`로, 그 내용 컴포넌트를 `PlaceFolderList`(표시 컴포넌트)로 바꾼다 · `list`는 목록 틀(`BottomSheetList`)·`listLayout`과 겹쳐 페이지인지 틀인지 헷갈렸다. `placeFolderList` → `folderDetail` → `placeDetail`로 무엇의 목록·상세인지 같은 방식으로 읽힌다. 스크롤 기억을 훅으로 빼고 나면 토글과 목록 고르기만 남아 자기 상태·effect가 없어, 기준 1대로 Section을 붙이지 않는다
 - 2026-12-28 · ③-a에서는 스크롤 기억 훅을 시트(지금의 공통 부모)에서 부르고, ③-b에서 `selectPlace`와 함께 MapScreen으로 옮긴다 · 단계를 나눠, Section을 빼는 것과 부르는 곳을 옮기는 것을 따로 확인하려고
+- 2026-12-28 · ③-b에서 `MapBottomSheet`는 안에 그릴 것을 함수 children(`sheet => ...`)으로 받고, 그 인자로 줄·버튼 누름 콜백(`onInteractivePressIn`), 장소 상세 전용 도구(`detail`), 다시 그리기(`redraw`)를 건넨다. 손잡이와 둥근 카드(`BottomSheetFrame`)는 `MapBottomSheet`에 합친다 · 시트 끌기 상태가 시트 안에 있어야 MapScreen이 끌 때마다 다시 그려지지 않는다. MapScreen이 스택과 Section을 직접 넣으면서도 시트의 도구를 받으려면 함수 children이 필요하다
+- 2026-12-28 · ③-b에서 장소 상세 높이(지금 단계에서 보이는 높이)는 `PlaceDetailSection`이, 목록이 하단 탭 위에서 끝나는 여백은 MapScreen의 목록 페이지가 갖는다. 뒤로 스와이프 영역 알림과 스크롤 기억 훅·`selectListPlace`는 MapScreen으로 옮긴다 · 화면마다 다른 모양은 그 화면 쪽에 두고, 시트는 모든 화면이 같은 것만 맡는다. 뒤로 스와이프 영역은 시트 높이·하단 탭 높이로 셀 수 있어 MapScreen이 바로 안다
+- 2026-12-28 · 뒤로 스와이프를 시작할 때 다시 그리기(`redraw`)는 MapScreen이 아니라 시트 상태로 둔다 · 밑에 비칠 목록이 기억한 스크롤 위치를 다시 읽기만 하면 되는데, MapScreen 상태로 두면 지도까지 다시 그려진다
+- 2026-12-28 · ③-b 뒤 MapScreen은 1,020줄이 됐다(시트 안 페이지 그리기 약 140줄이 들어옴) · 목표 트리대로 MapScreen이 Section을 직접 넣은 결과다. 6단계에서 정리할 거리가 있는지 다시 본다
