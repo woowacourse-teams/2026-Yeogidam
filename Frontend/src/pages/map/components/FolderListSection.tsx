@@ -25,7 +25,7 @@ export type FolderListItem = {
   count: number;
 };
 
-// 목록 아래 여백입니다. 장소 목록처럼 시트가 정한 여백을 쓰지 않고 전부터 쓰던 값을 지킵니다.
+// 목록 아래 여백입니다. 장소 목록처럼 시트 값(listControl)의 여백을 쓰지 않고 전부터 쓰던 값을 지킵니다.
 // 시트 여백에 맡기려면 이 상수와 bottomPadding을 지우면 됩니다. (계획 #765 "기준 3 후보")
 const BOTTOM_PADDING = 320;
 

@@ -167,7 +167,7 @@ export function MapScreen({
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets();
   const [mapHeight, setMapHeight] = useState(0);
   const [searchKeywordStore] = useState(createSearchKeywordStore);
-  // 🤝 검색어가 있는지 · 검색창을 눌렀는지(isSearchFocused). 검색창 · 시트 · 뒤로가기가 같이 씀
+  // 🤝 검색어가 있는지 · 검색창을 눌렀는지(isSearchFocused). 검색창(< 버튼) · 시트 목록(빈 안내) · 뒤로가기가 같이 씀
   // 검색어 글자는 검색창만 구독하고, 이 화면은 검색어가 있는지만 알고 있습니다.
   const [hasActiveSearch, setHasActiveSearch] = useState(false);
   const setSearchKeyword = useCallback(
@@ -183,10 +183,10 @@ export function MapScreen({
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  // 🤝 장소/폴더 탭. 지도 핀 · 시트 페이지가 같이 씀
+  // 🤝 장소/폴더 탭. 지도 핀(폴더 탭이면 폴더 색) · 장소·폴더 목록 페이지(PlaceFolderList)가 같이 씀
   const [sheetView, setSheetView] = useState<PlaceFolderView>('places');
   // 🤝 시트 안에 쌓은 페이지(폴더 상세 · 장소 상세). App의 detailLayers처럼 쌓고 뺀다. 목록은 맨 아래에 늘 깔려 있다.
-  // 지도(핀 색·선택한 핀·카메라 여백) · 검색창 · 시트 · 뒤로가기가 같이 씀
+  // 지도(핀 색·선택한 핀·카메라 여백) · 검색창(< 버튼) · 시트 안 스택 · 뒤로가기가 같이 씀
   const [mapLayers, setMapLayers] = useState<MapLayer[]>([]);
   const openedFolderId = findFolderDetailLayer(mapLayers)?.folderId ?? null;
   const openedPlace = findPlaceDetailLayer(mapLayers);
@@ -206,7 +206,7 @@ export function MapScreen({
   const [cameraFitRequestId, setCameraFitRequestId] = useState(0);
   // 같은 좌표로 다시 옮길 때도 지도가 움직이도록, 좌표와 별개로 이동 요청을 보낸다.
   const [cameraMoveRequestId, setCameraMoveRequestId] = useState(0);
-  // 🤝 시트 높이 단계. 현재 위치 버튼 · 지도 카메라 여백 · 검색창 · 시트 · 뒤로가기가 같이 씀
+  // 🤝 시트 높이 단계. 내 위치 버튼 · 지도 카메라 여백 · 시트(MapBottomSheet) · 시트 목록 · 뒤로 스와이프 영역이 같이 씀
   const [snapIndex, setSnapIndex] = useState<SheetSnapIndex>(1);
   const isPlaceDetailVisible = openedPlace !== null;
   const isSheetExpanded = snapIndex === 0;
@@ -270,7 +270,7 @@ export function MapScreen({
   const [savedPlaces, setSavedPlaces] = useState<Place[]>([]);
   const [isSavedPlacesLoading, setIsSavedPlacesLoading] = useState(true);
   const [savedPlacesLoadFailed, setSavedPlacesLoadFailed] = useState(false);
-  // 🤝 저장 장소를 다시 읽으라는 신호. 공유가 끝나거나 시트에서 북마크를 바꾸면 오름
+  // 🤝 저장 장소를 다시 읽으라는 신호. 공유가 끝나거나 장소 상세에서 북마크를 바꾸면 오름
   const [savedPlacesRefreshSignal, setSavedPlacesRefreshSignal] = useState(0);
   const completedReelIdsRef = useRef<Set<string> | null>(null);
 
@@ -868,7 +868,7 @@ export function MapScreen({
     preview = false,
   ) => {
     const showsBackFolder = preview && openedFolderItem !== null;
-    // 세 목록(장소 탭·폴더 탭·열린 폴더)이 같이 쓰는 시트 목록 틀입니다. 시트 상태를 채워 건넵니다.
+    // 세 목록(장소 탭·폴더 탭·열린 폴더)이 시트 목록 틀(SheetList)에 넘길 시트 값입니다. 높이 단계·접힌 시트 탭·스크롤 기억으로 채웁니다.
     const listControl: SheetListControl = {
       scrollEnabled: snapIndex !== 2,
       bottomPadding:

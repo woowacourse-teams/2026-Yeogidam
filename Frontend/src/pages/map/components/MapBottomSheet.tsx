@@ -59,7 +59,7 @@ export type MapBottomSheetContent = {
 type MapBottomSheetProps = {
   /** 시트 높이와 높이 단계별 위치입니다. MapScreen이 셉니다(getMapSheetLayout). */
   layout: MapSheetLayout;
-  /** 🤝 시트 위치 값입니다. MapScreen이 들고 있고, 내 위치 버튼도 이 값을 따라 움직입니다. */
+  /** 시트 위치 값입니다. MapScreen이 들고 있고, 내 위치 버튼도 이 값을 따라 움직입니다. */
   translateY: Animated.Value;
   /** 시트 높이 단계입니다. MapScreen이 들고 있고, 시트를 끌어 바뀌면 onSnapChange로 알립니다. */
   snapIndex: SheetSnapIndex;

@@ -65,7 +65,7 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 - [x] 3. 페이지 스택(목록/폴더 디테일/장소 상세)과 높이 단계를 MapScreen 상태로 올리기. 상태 변경은 스택에 쌓지 않기
 - [x] 4. 뒤로가기를 MapScreen으로 모으기: 페이지 닫기(스와이프·버튼이 같이 씀)와 검색 뒤로가기(버튼만)를 나누고, 높이만 바뀌는 뒤로가기 없애기
 - [x] 5. `MapSheetStackSection`을 `MapBottomSheet`(표시)와 Section들로 나누고 `SwipeBackStack`을 시트 안으로 옮겨 Section을 쌓기. 검색창·칩을 스택 밖으로 빼기. 목록·상세 시트의 바닥 위치 차이 맞추기
-- [ ] 6. `renderPage`·`isBackPreview` 지우고 🤝 주석 정리 (숫자 신호와 시트 상태 복사본은 3단계, `'state-back'`·`clearsSearch`는 4단계에서 지움)
+- [x] 6. `renderPage`·`isBackPreview` 지우고 🤝 주석 정리 (숫자 신호와 시트 상태 복사본은 3단계, `'state-back'`·`clearsSearch`는 4단계에서 지움)
 - [ ] 7. 렌더 수·핵심 지표 재고 PR 올리기(base `refactor/#756`), 그다음 `refactor/#830`에서 `refactor/#831` 따기
 
 ## 1단계: 현황
@@ -128,6 +128,7 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
   - 경우 B: 폴더를 열고 그 안에서 검색 → 뒤로가기. 지금은 폴더가 먼저 닫히고 검색어가 남는다. 최근 순이면 검색어가 먼저 지워진다.
   - 경우 C: 검색 결과에서 상세를 열고, 상세 안에서 다시 검색 → 뒤로가기. 지금은 상세가 먼저 닫힌다.
   - 바꾼다면 검색을 시작한 깊이(그때 레이어 수)를 기억해 두고, 지금 깊이가 그보다 깊으면 페이지를, 같으면 검색을 먼저 되돌리는 방법이 있다. `getMapBackAction` 한 곳만 고치면 된다.
+- 폴더 탭의 폴더 줄(`FolderListRow`)은 `onRowPressIn`을 받지 않아, 접힌 시트에서 폴더 줄을 누르면 폴더가 열리면서 시트도 펼쳐질 수 있다. 장소 줄은 펼치지 않게 막는다. 리팩토링 전부터 있던 동작이라 #830에서 고치지 않았다. 맞출지 정한다
 
 ## 결정 기록
 <!-- YYYY-MM-DD · 결정 · 이유. 중요한 선택을 할 때마다 한 줄씩 -->
@@ -175,3 +176,6 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 - 2026-12-28 · 장소·폴더 토글 `BottomSheetViewToggle`을 `PlaceFolderToggle`로, 값 타입 `BottomSheetView`를 `PlaceFolderView`로 바꾼다. MapScreen 상태 `sheetView`와 `PlaceFolderList`의 `sheetView` props는 그대로 둔다 · 토글은 시트 전체가 아니라 맨 아래 페이지(`PlaceFolderList`) 안에서 장소·폴더를 고른다. 보관함에도 토글(게시물·장소)이 있어 접두사를 빼면 무엇 사이를 바꾸는지 알 수 없고, 타입은 `View`가 되어 React Native와 겹친다. `sheetView`는 시트가 무엇을 보여 주는지라는 🤝 상태(지도 핀도 씀)라 그 이름도 맞다
 - 2026-12-28 · 시트 목록 틀 `BottomSheetList`를 `SheetList`로 바꾼다(`SheetListControl`·`SheetListProps`·`RenderSheetList`도 함께) · 틀이 FlatList에 더하는 것(접힌 시트에서 스크롤 막기·아래 여백·줄 누름 알림·스크롤 기억)이 모두 시트에서 나와 `Sheet`는 남기고, 지도 시트는 하나라 `Bottom`은 뺀다. 스크롤 기억 훅 `useSheetListScrollMemory`와 이름이 맞는다. `SheetScrollList`는 목록이 원래 스크롤되고 줄 누름 알림은 스크롤과 상관없어 고르지 않았다. `ListLayout`은 `getItemLayout`·`MapSheetLayout`과 겹친다
 - 2026-12-28 · 목록에 그리기 함수(`renderList`) 대신 시트 값 객체(`listControl`)를 내려보내고, 장소 목록·폴더 목록이 `SheetList`를 직접 그린다. `RenderSheetList` 타입은 지운다 · 내려가는 props는 그대로 1개이고, 제네릭 함수 타입 없이 "목록이 SheetList를 그리고 시트 값은 listControl로 받는다"가 코드에 그대로 보인다. 2026-12-09 결정(시트가 채운 renderList를 건넴)을 바꾼다. props 없이 쓰려면 Context가 필요해 기준 2에서 따로 정한다(훅만으로는 MapScreen 상태와 시트 ref에 닿지 못함)
+- 2026-12-28 · 6단계: `renderPage`·`isBackPreview`는 5단계에서 이미 없어져 확인만 했다. 🤝 주석은 지우지 않고 지금 같이 쓰는 곳으로 고친다(이번에 훅·store로 옮긴 상태는 스크롤 기억뿐이고 이미 지웠다). 저장 장소 🤝 3개는 #831에서 지운다. 상태를 들지 않는 `MapBottomSheet` prop 설명의 🤝는 뺀다 · 기준 2에서 🤝는 훅·store로 옮긴 상태만 지운다
+- 2026-12-28 · `SwipeBackStack`의 `transparent` 옵션과 그때만 쓰던 자르기 애니메이션(`clipTranslation`)을 지운다 · 스택 뒤에 깔린 지도가 터치를 받게 하려고 지도만 쓰던 옵션인데, 5단계 ②에서 지도를 스택 밖으로 빼서 넘기는 곳이 없어졌다(App·기록 화면·지도 확인). 공용 컴포넌트지만 이번 리팩토링이 남긴 흔적이라 여기서 정리한다
+- 2026-12-28 · MapScreen(1,020줄)은 #830에서 나누지 않는다 · 시트 안 페이지 그리기를 다시 컴포넌트로 빼면 props가 지나가기만 하는 경계(없앤 `MapSheetStackSection`)가 다시 생긴다. 저장 장소 불러오기(약 60줄)가 #831에서 store로 빠진 뒤 다시 본다

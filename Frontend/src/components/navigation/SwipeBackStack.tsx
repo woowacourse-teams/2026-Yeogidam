@@ -23,7 +23,6 @@ export type BackScreen = { key: string; content: React.ReactNode };
 
 type ScreenMotion = {
   translation: Animated.Value;
-  clipTranslation: Animated.Value;
   radius: Animated.Value;
   shade: Animated.Value;
   routeOpacity: Animated.Value;
@@ -32,7 +31,6 @@ type ScreenMotion = {
 function createScreenMotion(): ScreenMotion {
   return {
     translation: new Animated.Value(0),
-    clipTranslation: new Animated.Value(0),
     radius: new Animated.Value(0),
     shade: new Animated.Value(0),
     routeOpacity: new Animated.Value(1),
@@ -53,7 +51,6 @@ export function SwipeBackStack({
   transitionKey,
   onSwipeStart,
   gestureRegion,
-  transparent = false,
   animateRoute,
 }: {
   screens: BackScreen[];
@@ -66,8 +63,6 @@ export function SwipeBackStack({
   onSwipeStart?: () => void;
   /** Insets of the area in which a back swipe may start. */
   gestureRegion?: BackGestureRegion;
-  /** Allow a shared native map behind the navigated sheets to receive touches. */
-  transparent?: boolean;
   /** true를 돌려주는 화면은 버튼으로 열고 닫을 때 페이드로 전환됩니다. */
   animateRoute?: (key: string) => boolean;
 }) {
@@ -91,9 +86,17 @@ export function SwipeBackStack({
   const backSwipeCommitted = useRef(false);
   const [, refreshExitingScreen] = useState(0);
   const previousKey = previousActiveKey.current;
-  if (animateRoute && previousKey !== activeKey && !backSwipeCommitted.current) {
+  if (
+    animateRoute &&
+    previousKey !== activeKey &&
+    !backSwipeCommitted.current
+  ) {
     const closedScreen = renderedScreens.current.get(previousKey);
-    if (closedScreen && !presentKeys.has(previousKey) && animateRoute(previousKey)) {
+    if (
+      closedScreen &&
+      !presentKeys.has(previousKey) &&
+      animateRoute(previousKey)
+    ) {
       exitingScreen.current = closedScreen;
     } else if (
       animateRoute(activeKey) &&
@@ -171,22 +174,11 @@ export function SwipeBackStack({
       current?.routeOpacity.stopAnimation();
       current?.routeOpacity.setValue(1);
     }
-    current?.clipTranslation.stopAnimation();
-    current?.clipTranslation.setValue(0);
     current?.radius.setValue(0);
     current?.shade.setValue(0);
     busy.current = false;
     gestureRef.current = null;
     setDragging(false);
-
-    // 화면을 새로 열면 이전 화면은 뒤에 남는다. 이 화면을 한 프레임 늦게 가리면, 새 화면이
-    // 다른 높이로 움직이는 동안 이전 화면이 함께 보이므로 바로 가린다. 가리기만 하므로
-    // pop 중인 화면(translation이 width)도 화면 밖에 그대로 있다.
-    for (const [key, motion] of motions) {
-      if (key === activeKey) continue;
-      motion.clipTranslation.stopAnimation();
-      motion.clipTranslation.setValue(-width);
-    }
 
     previousActiveKey.current = activeKey;
     backSwipeCommitted.current = false;
@@ -247,7 +239,6 @@ export function SwipeBackStack({
       mounted.current = false;
       for (const motion of motions.values()) {
         motion.translation.stopAnimation();
-        motion.clipTranslation.stopAnimation();
         motion.radius.stopAnimation();
         motion.shade.stopAnimation();
         motion.routeOpacity.stopAnimation();
@@ -274,10 +265,6 @@ export function SwipeBackStack({
         ...config,
         toValue: -gesture.width * 0.22,
       }).start();
-      Animated.spring(gesture.destination.clipTranslation, {
-        ...config,
-        toValue: -gesture.width,
-      }).start();
       Animated.spring(gesture.destination.shade, {
         ...config,
         toValue: 0.12,
@@ -289,8 +276,6 @@ export function SwipeBackStack({
         if (finished && mounted.current && gestureRef.current === gesture) {
           gesture.destination.translation.stopAnimation();
           gesture.destination.translation.setValue(0);
-          gesture.destination.clipTranslation.stopAnimation();
-          gesture.destination.clipTranslation.setValue(-gesture.width);
           gesture.destination.shade.stopAnimation();
           gesture.destination.shade.setValue(0);
           gestureRef.current = null;
@@ -354,7 +339,6 @@ export function SwipeBackStack({
           destination,
         };
         destination.translation.setValue(-current.width * 0.22);
-        destination.clipTranslation.setValue(-current.width);
         destination.shade.setValue(0.12);
         setDragging(true);
       },
@@ -363,7 +347,6 @@ export function SwipeBackStack({
         if (!gesture) return;
         const distance = Math.min(gesture.width, Math.max(0, pan.dx));
         gesture.foreground.translation.setValue(distance);
-        gesture.destination.clipTranslation.setValue(distance - gesture.width);
         gesture.foreground.radius.setValue(Math.min(18, (distance * 18) / 32));
         gesture.destination.translation.setValue(
           -0.22 * (gesture.width - distance),
@@ -395,10 +378,6 @@ export function SwipeBackStack({
           ...config,
           toValue: 0,
         }).start();
-        Animated.timing(gesture.destination.clipTranslation, {
-          ...config,
-          toValue: 0,
-        }).start();
         Animated.timing(gesture.destination.shade, {
           ...config,
           toValue: 0,
@@ -416,8 +395,6 @@ export function SwipeBackStack({
             return;
           gesture.destination.translation.stopAnimation();
           gesture.destination.translation.setValue(0);
-          gesture.destination.clipTranslation.stopAnimation();
-          gesture.destination.clipTranslation.setValue(0);
           gesture.destination.shade.stopAnimation();
           gesture.destination.shade.setValue(0);
           // Release responder ownership before promoting the destination.
@@ -450,9 +427,8 @@ export function SwipeBackStack({
   return (
     <View
       ref={containerRef}
-      pointerEvents={transparent ? 'box-none' : 'auto'}
       onLayout={measureBounds}
-      style={[styles.container, transparent && styles.transparent]}
+      style={styles.container}
       {...responder.panHandlers}
     >
       {/* 닫히는 화면을 다른 위치에 그리면 React가 다시 마운트하므로 같은 목록에 둡니다. */}
@@ -468,7 +444,6 @@ export function SwipeBackStack({
           exiting={screen.key === exitingScreen.current?.key}
           dragging={dragging}
           motion={motions.get(screen.key)!}
-          transparent={transparent}
         />
       ))}
       {enabled && backKey ? (
@@ -492,7 +467,6 @@ function RetainedBackScreen({
   exiting = false,
   dragging,
   motion,
-  transparent,
 }: {
   screen: BackScreen;
   active: boolean;
@@ -500,22 +474,12 @@ function RetainedBackScreen({
   exiting?: boolean;
   dragging: boolean;
   motion: ScreenMotion;
-  transparent: boolean;
 }) {
-  // Transparent pages share the map underneath. Clip the destination to the
-  // portion uncovered by the foreground so its sheet cannot bleed through.
-  // Keep the same native animation graph when a retained preview becomes
-  // active. Replacing an animated clip transform with a plain zero lets the
-  // detached native graph restore its old offscreen transform after a pop.
-  const contentTranslation = useMemo(
-    () => Animated.subtract(motion.translation, motion.clipTranslation),
-    [motion],
-  );
   // Each native view keeps its own animation values even when its role changes.
   return (
     <Animated.View
       testID={`back-screen-${screen.key}`}
-      pointerEvents={active ? (transparent ? 'box-none' : 'auto') : 'none'}
+      pointerEvents={active ? 'auto' : 'none'}
       accessibilityElementsHidden={!active}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
       style={[
@@ -527,36 +491,20 @@ function RetainedBackScreen({
           : behind
           ? styles.behind
           : styles.hidden,
-        transparent && {
-          overflow: 'hidden',
-          transform: [{ translateX: motion.clipTranslation }],
-        },
       ]}
     >
       <Animated.View
-        pointerEvents={transparent ? 'box-none' : 'auto'}
         style={[
           styles.animatedScreen,
           active && dragging ? styles.shadow : null,
           {
             opacity: motion.routeOpacity,
-            transform: [
-              {
-                translateX: transparent
-                  ? contentTranslation
-                  : motion.translation,
-              },
-            ],
+            transform: [{ translateX: motion.translation }],
           },
         ]}
       >
         <Animated.View
-          pointerEvents={transparent ? 'box-none' : 'auto'}
-          style={[
-            styles.content,
-            transparent && styles.transparent,
-            { borderRadius: motion.radius },
-          ]}
+          style={[styles.content, { borderRadius: motion.radius }]}
         >
           {screen.content}
           <Animated.View
@@ -570,7 +518,6 @@ function RetainedBackScreen({
 }
 
 const styles = StyleSheet.create({
-  transparent: { backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: '#ffffff' },
   gestureEdge: {
     position: 'absolute',
