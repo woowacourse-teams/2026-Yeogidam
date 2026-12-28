@@ -668,6 +668,25 @@ test('성공 게시물 제보는 확인 뒤 한 번 호출하고 완료 상태�
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('제보에 실패하면 안내하고 다시 제보할 수 있다', async () => {
+  jest.mocked(reportHistoryReel).mockRejectedValueOnce(new Error('네트워크 오류'));
+  const {renderer} = await render();
+  const button = () =>
+    renderer.root.findByProps({accessibilityLabel: '장소가 빠졌거나 잘못 찾았다면 제보하기'});
+  await ReactTestRenderer.act(async () => {
+    button().props.onPress();
+  });
+  const buttons = jest.mocked(showAlert).mock.calls[0][2] ?? [];
+  await ReactTestRenderer.act(async () => buttons[1]?.onPress?.());
+
+  expect(showAlert).toHaveBeenLastCalledWith(
+    '제보하지 못했어요.',
+    '잠시 후 다시 시도해주세요.',
+  );
+  expect(button().props.disabled).toBe(false);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('이미 제보한 게시물을 다시 열면 제보 완료 상태로 시작한다', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
