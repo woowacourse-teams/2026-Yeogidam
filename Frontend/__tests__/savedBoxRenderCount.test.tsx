@@ -20,6 +20,7 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
@@ -134,6 +135,7 @@ async function settle(ms = SETTLE_MS) {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   clearRecentShares();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest

@@ -66,7 +66,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 계획
 - [x] 1. 응답이 버려지는 두 경우(#832 승인 댓글)를 보는 테스트를 먼저 만든 뒤, `savedLibraryStore`가 응답을 넣는 규칙 바꾸기
 - [x] 2. `savedLibraryStore`에 게시물 삭제, 시간 초과 확인, 다시 시도 더하기. 폴러에 `markRecentSharesDeleted` 더하기
-- [ ] 3. 기기 캐시를 store에 넣고 보관함을 store에 연결하기
+- [x] 3. 기기 캐시를 store에 넣고 보관함을 store에 연결하기
 - [ ] 4. `useRecentSearches`, `useShareProgress`, `useSavedBoxEdit`로 빼기. 옮긴 상태의 🤝 주석 지우기
 - [ ] 5. `emptyResult`, `recentRowReels`, `ReelProcessingStatus` 만들기를 순수 함수로 빼고 테스트하기
 - [ ] 6. 전체 jest, `npx tsc --noEmit`, eslint, report
@@ -103,3 +103,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-28 · 공유 완료와 삭제 뒤에는 `refreshSavedPlaces({force: true})`로 새로 보냄 · 받는 중인 요청이나 앱을 켤 때 미리 보낸 요청은 그 일이 일어나기 전의 목록을 돌려준다. 삭제가 받는 중인 요청을 버리게 되면 한 번 더 받는다. 버리기만 하면 처음 받던 중에는 불러오는 중으로 남고, 새로 완료된 공유의 장소를 받던 중에는 그 장소가 들어오지 않는다
 - 2026-12-28 · 지운 게시물을 기기 캐시의 첫 페이지에서도 뺌(`removeCachedSavedPosts`) · 지운 뒤 첫 페이지를 다시 받지 않게 되어, 빼지 않으면 다음에 앱을 켤 때 지운 게시물이 보인다
 - 2026-12-28 · 게시물 다시 시도는 실패한 요청을 그대로 다시 보냄(`retrySavedPosts`) · 지금은 다음 페이지가 있으면 늘 다음 페이지를 받는다. 첫 페이지를 다시 받다 실패했을 때 이렇게 하면 오류 문구는 사라지는데 새 게시물은 들어오지 않는다
+- 2026-12-28 · 공유가 완료되면 저장 장소와 게시물을 한 번만 다시 받음(`completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` 지움) · 서버가 장소 저장과 완료 표시를 한 트랜잭션으로 쓴다(`MediaExtractionResultWriter.recordSuccess`). 완료를 본 뒤에 보낸 요청의 응답에는 새 장소와 게시물이 이미 들어 있다. 추출이 끝나 완료된 공유는 store가 폴러를 보고 받고, 공유 시트의 결과와 이미 완료된 링크는 폴링을 기다리지 않고 화면이 받는다
+- 2026-12-28 · store가 스스로 다시 받은 것(공유 완료, 게시물 삭제 뒤)이 `AUTH401_001`로 실패하면 로그인 화면을 바로 열지 않음 · store에는 화면 이동이 없다. 바로 앞의 요청이 같은 토큰으로 성공한 뒤라 거의 생기지 않는다. 배너로 알리고, 다시 시도하거나 보관함으로 돌아오면 로그인 화면이 열린다
+- 2026-12-28 · 받아 둔 게시물이 없으면 첫 요청을 보내기 전부터 불러오는 중으로 봄 · 화면이 처음 그려질 때는 아직 요청을 보내지 않았다. 그때 빈 보관함 안내가 잠깐 보이지 않게 한다
+- 2026-12-28 · `SavedBoxScreen`의 `places`와 `onDeleteGuestPlaces`는 그대로 둠 · App이 넘기지 않아 지금은 테스트만 쓴다. 지울지는 기준 3에서 본다

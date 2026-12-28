@@ -9,6 +9,7 @@ import {deleteSavedMedia, getSavedMedia} from '../src/entities/content/saved-med
 import type {HistoryReel} from '../src/entities/content/types';
 import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
 import {
+  loadSavedLibraryCache,
   removeCachedSavedPosts,
   saveCachedSavedPlaces,
   saveCachedSavedPostsFirstPage,
@@ -47,6 +48,7 @@ jest.mock('../src/entities/content/saved-media-api', () => ({
 }));
 jest.mock('../src/lib/usePlaceFolders', () => ({syncSavedPlaceFolderIds: jest.fn()}));
 jest.mock('../src/entities/info/savedLibraryCache', () => ({
+  loadSavedLibraryCache: jest.fn(),
   removeCachedSavedPosts: jest.fn(),
   saveCachedSavedPlaces: jest.fn(),
   saveCachedSavedPostsFirstPage: jest.fn(),
@@ -154,6 +156,7 @@ beforeEach(() => {
   jest.mocked(deleteSavedPlaces).mockReset().mockResolvedValue();
   jest.mocked(getSavedMedia).mockReset().mockResolvedValue({reels: [reel('post-1')], nextCursor: null});
   jest.mocked(deleteSavedMedia).mockReset().mockResolvedValue();
+  jest.mocked(loadSavedLibraryCache).mockReset().mockResolvedValue({places: null, posts: null});
 });
 
 afterEach(() => {
@@ -855,5 +858,93 @@ describe('로그인 상태', () => {
     await setSession({status: 'member', memberId: 'member-1'});
 
     expect(getSavedPlacesState().items).toEqual([savedPlace('a')]);
+  });
+});
+
+describe('앱을 켤 때 기기에 저장해 둔 보관함', () => {
+  const member = {status: 'member', memberId: 'member-1'} as const;
+  const cursor = {created_at: '2026-12-17T00:00:00Z', id: 'cached-post'};
+
+  beforeEach(() => {
+    jest.mocked(loadSavedLibraryCache).mockResolvedValue({
+      places: [savedPlace('cached'), savedPlace('b')],
+      posts: {reels: [reel('cached-post')], nextCursor: cursor},
+    });
+  });
+
+  test('서버 응답을 기다리지 않고 먼저 넣고, 응답이 오면 바꾼다', async () => {
+    await setSession(member);
+
+    expect(loadSavedLibraryCache).toHaveBeenCalledWith('member-1');
+    expect(placeIds()).toEqual(['saved-cached', 'saved-b']);
+    expect(getSavedPostsState()).toMatchObject({nextCursor: cursor, isLoading: false, error: null});
+    expect(postIds()).toEqual(['cached-post']);
+    expect(syncSavedPlaceFolderIds).toHaveBeenCalledWith([savedPlace('cached'), savedPlace('b')]);
+
+    await refreshSavedPlaces();
+    await refreshSavedPosts();
+    expect(placeIds()).toEqual(['saved-a']);
+    expect(postIds()).toEqual(['post-1']);
+  });
+
+  test('읽는 사이 서버 응답이 먼저 왔으면 넣지 않는다', async () => {
+    const cache = pendingRequest<Awaited<ReturnType<typeof loadSavedLibraryCache>>>();
+    jest.mocked(loadSavedLibraryCache).mockReturnValueOnce(cache.promise);
+    const settingSession = setSession(member);
+    await refreshSavedPlaces();
+    await refreshSavedPosts();
+
+    cache.resolve({places: [savedPlace('cached')], posts: {reels: [reel('cached-post')], nextCursor: cursor}});
+    await settingSession;
+
+    expect(placeIds()).toEqual(['saved-a']);
+    expect(postIds()).toEqual(['post-1']);
+  });
+
+  test('읽는 사이 로그아웃하면 넣지 않는다', async () => {
+    const cache = pendingRequest<Awaited<ReturnType<typeof loadSavedLibraryCache>>>();
+    jest.mocked(loadSavedLibraryCache).mockReturnValueOnce(cache.promise);
+    const settingSession = setSession(member);
+    await setSession({status: 'guest'});
+
+    cache.resolve({places: [savedPlace('cached')], posts: {reels: [reel('cached-post')], nextCursor: cursor}});
+    await settingSession;
+
+    expect(placeIds()).toBeNull();
+    expect(postIds()).toBeNull();
+  });
+
+  test('앱을 쓰는 중에 로그인하면 읽지 않는다', async () => {
+    await setSession({status: 'guest'});
+
+    await setSession(member);
+
+    expect(loadSavedLibraryCache).not.toHaveBeenCalled();
+    expect(placeIds()).toBeNull();
+  });
+
+  test('첫 응답이 오기 전에 지운 장소와 게시물은 바로 빠지고, 늦게 온 응답으로 돌아오지 않는다', async () => {
+    await setSession(member);
+    const oldPlaces = pendingRequest<SavedPlaceListItem[]>();
+    const oldPosts = pendingRequest<SavedPostsPage>();
+    jest.mocked(getSavedPlaces)
+      .mockReturnValueOnce(oldPlaces.promise)
+      .mockResolvedValue([savedPlace('b')]);
+    jest.mocked(getSavedMedia)
+      .mockReturnValueOnce(oldPosts.promise)
+      .mockResolvedValue({reels: [], nextCursor: null});
+    refreshSavedPlaces();
+    refreshSavedPosts();
+
+    await deleteSavedPlacesInStore(['saved-cached']);
+    expect(placeIds()).toEqual(['saved-b']);
+    await deleteSavedPostsInStore([reel('cached-post')]);
+    expect(postIds()).toEqual([]);
+    oldPlaces.resolve([savedPlace('cached'), savedPlace('b')]);
+    oldPosts.resolve({reels: [reel('cached-post')], nextCursor: null});
+    await flush();
+
+    expect(placeIds()).toEqual(['saved-b']);
+    expect(postIds()).toEqual([]);
   });
 });

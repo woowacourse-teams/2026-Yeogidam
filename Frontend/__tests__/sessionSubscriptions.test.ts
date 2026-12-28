@@ -4,7 +4,10 @@ import {getAnalyticsGuestMode} from '../src/analytics/analytics';
 import {registerSessionSubscriptions} from '../src/app/sessionSubscriptions';
 import {getSavedPlaces} from '../src/entities/info/api';
 import {takePrefetchedSavedPlaces} from '../src/entities/info/savedPlacesPrefetch';
-import {takeStartupCachedPlaces} from '../src/entities/info/savedLibraryCache';
+import {
+  getSavedPlacesState,
+  resetSavedLibraryForTesting,
+} from '../src/entities/info/savedLibraryStore';
 import type {SavedPlaceListItem} from '../src/entities/info/types';
 import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 
@@ -19,11 +22,12 @@ registerSessionSubscriptions();
 
 beforeEach(async () => {
   resetSessionForTesting();
+  resetSavedLibraryForTesting();
   jest.mocked(getSavedPlaces).mockClear();
   await AsyncStorage.removeItem(CACHE_KEY);
 });
 
-test('앱 시작 때 세션이 복원되면 보관함 캐시를 다 읽은 뒤에 끝나고 저장 장소 요청을 시작한다', async () => {
+test('앱 시작 때 세션이 복원되면 보관함 캐시를 store에 다 넣은 뒤에 끝나고 저장 장소 요청을 시작한다', async () => {
   await AsyncStorage.setItem(
     CACHE_KEY,
     JSON.stringify({places: {items: [cachedPlace], savedAtMs: Date.now()}}),
@@ -31,7 +35,7 @@ test('앱 시작 때 세션이 복원되면 보관함 캐시를 다 읽은 뒤�
 
   await setSession({status: 'member', memberId: 'member-1'});
 
-  expect(takeStartupCachedPlaces()).toEqual([cachedPlace]);
+  expect(getSavedPlacesState().items).toEqual([cachedPlace]);
   expect(takePrefetchedSavedPlaces()).not.toBeNull();
   expect(getAnalyticsGuestMode()).toBe(false);
 });
@@ -58,6 +62,6 @@ test('앱 사용 중 로그인하면 앱 시작용 캐시를 읽지 않고 저�
 
   await setSession({status: 'member', memberId: 'member-1'});
 
-  expect(takeStartupCachedPlaces()).toBeNull();
+  expect(getSavedPlacesState().items).toBeNull();
   expect(getSavedPlaces).not.toHaveBeenCalled();
 });

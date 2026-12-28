@@ -8,6 +8,7 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedMedia, searchSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces, searchSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {GridStatusText} from '../src/pages/saved-box/components/GridStatusText';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
@@ -92,6 +93,7 @@ let renderer: ReactTestRenderer.ReactTestRenderer | null = null;
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   clearRecentShares();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest.mocked(getSavedMedia).mockReset().mockResolvedValue({reels: [reel], nextCursor: null});

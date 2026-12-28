@@ -7,6 +7,7 @@ import {getHistoryReels} from '../src/entities/content/history-api';
 import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedPlacesEmptyResult} from '../src/pages/saved-box/components/SavedPlacesEmptyResult';
@@ -59,6 +60,7 @@ async function renderScreen(element: React.ReactElement) {
 }
 
 beforeEach(() => {
+  resetSavedLibraryForTesting();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue([]);
   jest.mocked(getSavedMedia).mockReset().mockResolvedValue({reels: [], nextCursor: null});
   jest.mocked(getHistoryReels).mockReset().mockResolvedValue({reels: [], nextCursor: null});

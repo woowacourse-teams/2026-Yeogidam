@@ -8,6 +8,7 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {showAlert} from '../src/lib/app-alert';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import type {HistoryReel} from '../src/entities/content/types';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
@@ -94,6 +95,7 @@ const rowReels = (renderer: ReactTestRenderer.ReactTestRenderer) =>
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   jest.mocked(getHistoryReels).mockReset();
   jest.mocked(showAlert).mockReset();
   jest.mocked(getHistoryReelPlaceCount).mockReset();

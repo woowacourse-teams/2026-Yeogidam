@@ -12,6 +12,7 @@ import {deleteSavedMedia, getSavedMedia} from '../content/saved-media-api';
 import type {HistoryCursor, HistoryReel} from '../content/types';
 import {deleteSavedPlaces, getSavedPlaces} from './api';
 import {
+  loadSavedLibraryCache,
   removeCachedSavedPosts,
   saveCachedSavedPlaces,
   saveCachedSavedPostsFirstPage,
@@ -23,6 +24,7 @@ import type {SavedPlaceListItem, SavedPlacesApiError} from './types';
  * 보관함 = 사용자가 저장한 장소와 게시물 전체. 보관함 화면만이 아니라 지도·폴더·공유 상세도 읽는다.
  * 화면마다 따로 불러오던 목록을 여기 한 곳에 두고, 바뀌었을 때만 읽는 화면에 알린다.
  *
+ * - 앱을 켤 때: 기기에 저장해 둔 보관함(savedLibraryCache)을 먼저 넣고, 서버 응답이 오면 바꾼다.
  * - 다시 받기: 화면이 부른다(보일 때, 새로고침, 상세에서 나올 때). 동시에 부르면 요청은 한 번만 간다.
  * - 삭제: 서버에서 지운 뒤 여기서 뺀다. 화면이 목록을 직접 고치지 않는다.
  * - 새로 완료된 공유: 읽는 화면이 있으면 폴러를 구독해 여기서 한 번만 감지하고, 장소·게시물을 다시 받는다.
@@ -420,9 +422,29 @@ export function clearSavedLibrary() {
   setPostsState(INITIAL_POSTS);
 }
 
+/** 기기에 저장해 둔 보관함을 넣는다. 읽는 사이 서버 응답이 먼저 왔으면 그대로 둔다. */
+async function fillFromCache(memberId: string) {
+  const requestGeneration = generation;
+  const {places, posts} = await loadSavedLibraryCache(memberId);
+  if (requestGeneration !== generation) return;
+  if (places && placesState.items === null) {
+    syncSavedPlaceFolderIds(places);
+    setPlacesState({...placesState, items: places, isLoading: false});
+  }
+  if (posts && postsState.items === null) {
+    setPostsState({
+      ...postsState,
+      items: posts.reels,
+      nextCursor: posts.nextCursor,
+      isLoading: false,
+    });
+  }
+}
+
 /**
  * 비회원이 되거나 회원이 바뀌면 목록을 비우고, 폴러 구독을 로그인 상태에 맞춘다. 앱 시작 때 한 번 등록한다.
  * 앱을 켤 때 세션 확인(loading)이 끝나는 것은 계정 변경이 아니라서, 그사이 받은 목록은 그대로 둔다.
+ * 이때는 첫 화면이 서버를 기다리지 않고 그려지도록, 기기 캐시를 다 넣은 뒤 끝난다.
  */
 export function subscribeSavedLibraryToSession() {
   return onSessionChange((next, previous) => {
@@ -433,6 +455,9 @@ export function subscribeSavedLibraryToSession() {
       clearSavedLibrary();
     }
     updatePollerSubscription();
+    return previous.status === 'loading' && next.status === 'member' && next.memberId
+      ? fillFromCache(next.memberId)
+      : undefined;
   });
 }
 

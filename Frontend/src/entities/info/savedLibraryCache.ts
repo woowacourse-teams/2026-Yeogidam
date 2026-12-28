@@ -6,7 +6,7 @@ import type { SavedPlaceListItem } from './types';
 
 /**
  * 보관함(저장 장소 + 게시물 첫 페이지)의 마지막 응답을 회원별로 기기에 저장한다.
- * 앱을 다시 켜면 스플래시 동안 읽어 두었다가 화면이 먼저 그리고, 서버 응답이 오면 바꾼다.
+ * 앱을 다시 켜면 스플래시 동안 savedLibraryStore가 읽어 화면이 먼저 그리고, 서버 응답이 오면 바꾼다.
  */
 
 const KEY_PREFIX = '@yeogidam/saved-library-cache:';
@@ -23,10 +23,16 @@ type SavedLibrarySnapshot = {
   posts?: { page: SavedPostsPage; savedAtMs: number };
 };
 
+/** 앱을 켤 때 읽은 캐시. 없거나 오래됐으면 null. */
+export type SavedLibraryCache = {
+  places: SavedPlaceListItem[] | null;
+  posts: SavedPostsPage | null;
+};
+
+const EMPTY_CACHE: SavedLibraryCache = { places: null, posts: null };
+
 let ownerMemberId: string | null = null;
 let snapshot: SavedLibrarySnapshot = {};
-let startupPlaces: SavedPlaceListItem[] | null = null;
-let startupPosts: SavedPostsPage | null = null;
 
 function keyFor(memberId: string) {
   return `${KEY_PREFIX}${memberId}`;
@@ -36,26 +42,27 @@ function isFresh(entry: { savedAtMs: number } | undefined, nowMs: number) {
   return entry !== undefined && nowMs - entry.savedAtMs <= CACHE_MAX_AGE_MS;
 }
 
-/** 앱 시작 때 세션의 회원으로 캐시를 읽어 둔다. 읽기에 실패하면 캐시 없이 진행한다. */
-export async function loadSavedLibraryCache(memberId: string): Promise<void> {
+/** 앱을 켤 때 회원의 캐시를 읽는다. 읽지 못하면 캐시 없이 진행한다. */
+export async function loadSavedLibraryCache(memberId: string): Promise<SavedLibraryCache> {
   setSavedLibraryCacheOwner(memberId);
   try {
     const stored = await AsyncStorage.getItem(keyFor(memberId));
-    if (!stored || ownerMemberId !== memberId) return;
+    if (!stored || ownerMemberId !== memberId) return EMPTY_CACHE;
     const parsed = JSON.parse(stored) as SavedLibrarySnapshot;
     const nowMs = Date.now();
     snapshot = parsed;
-    startupPlaces =
-      isFresh(parsed.places, nowMs) && Array.isArray(parsed.places?.items)
-        ? parsed.places!.items
-        : null;
-    startupPosts =
-      isFresh(parsed.posts, nowMs) && Array.isArray(parsed.posts?.page?.reels)
-        ? parsed.posts!.page
-        : null;
+    return {
+      places:
+        isFresh(parsed.places, nowMs) && Array.isArray(parsed.places?.items)
+          ? parsed.places!.items
+          : null,
+      posts:
+        isFresh(parsed.posts, nowMs) && Array.isArray(parsed.posts?.page?.reels)
+          ? parsed.posts!.page
+          : null,
+    };
   } catch {
-    startupPlaces = null;
-    startupPosts = null;
+    return EMPTY_CACHE;
   }
 }
 
@@ -64,22 +71,6 @@ export function setSavedLibraryCacheOwner(memberId: string | null): void {
   if (ownerMemberId === memberId) return;
   ownerMemberId = memberId;
   snapshot = {};
-  startupPlaces = null;
-  startupPosts = null;
-}
-
-/** 앱 시작 때 읽은 저장 장소 캐시를 한 번만 꺼낸다. */
-export function takeStartupCachedPlaces(): SavedPlaceListItem[] | null {
-  const items = startupPlaces;
-  startupPlaces = null;
-  return items;
-}
-
-/** 앱 시작 때 읽은 게시물 첫 페이지 캐시를 한 번만 꺼낸다. */
-export function takeStartupCachedPosts(): SavedPostsPage | null {
-  const page = startupPosts;
-  startupPosts = null;
-  return page;
 }
 
 function persist() {
@@ -126,21 +117,15 @@ export async function clearSavedLibraryCache(): Promise<void> {
 
 /**
  * 로그인 상태에 맞춰 보관함 캐시의 주인을 바꾼다. 앱 시작 때 한 번 등록한다.
- * - 앱 시작 때 세션 복원: 첫 화면이 네트워크를 기다리지 않게 기기 캐시를 다 읽은 뒤 끝난다.
- * - 앱 사용 중 로그인: 새 회원 키로 저장하도록 주인만 바꾼다.
+ * - 회원: 그 회원 키로 저장하도록 주인만 바꾼다. 앱을 켤 때 읽어 보여 주는 일은 savedLibraryStore가 한다.
  * - 비회원: 기기에 남은 모든 회원의 캐시를 지운다.
  */
 export function subscribeSavedLibraryCacheToSession() {
-  return onSessionChange((next, previous) => {
+  return onSessionChange(next => {
     if (next.status === 'guest') {
       clearSavedLibraryCache().catch(() => undefined);
-      return undefined;
+    } else if (next.status === 'member') {
+      setSavedLibraryCacheOwner(next.memberId);
     }
-    if (next.status !== 'member') return undefined;
-    if (previous.status === 'loading' && next.memberId) {
-      return loadSavedLibraryCache(next.memberId).catch(() => undefined);
-    }
-    setSavedLibraryCacheOwner(next.memberId);
-    return undefined;
   });
 }
