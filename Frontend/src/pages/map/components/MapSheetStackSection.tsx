@@ -66,6 +66,12 @@ import {
   type BottomSheetListControl,
 } from './BottomSheetList';
 import { SavedPlaceList, type PlaceResultEmptyState } from './SavedPlaceList';
+import {
+  findPlaceDetailLayer,
+  getMapLayerKeys,
+  type MapLayer,
+  type SheetSnapIndex,
+} from '../mapPages';
 
 // 지도 화면 한 장(검색창·칩 + 시트 카드)의 정보입니다. MapScreen은 이 값으로 지도·검색창·내 위치 버튼을 맞춥니다.
 export type MapPageState = {
@@ -106,15 +112,18 @@ type MapSheetStackSectionProps = {
   bottomTabOffset?: number;
   /** 장소 상세에는 바텀 네비게이션이 없어 하단 안전 영역만큼만 띄웁니다. */
   detailBottomOffset?: number;
-  onExpandedChange?: (isExpanded: boolean) => void;
-  collapseSignal?: number;
-  mapPanCollapseSignal?: number;
-  expandSignal?: number;
-  openPlace?: Place | null;
-  openPlaceContext?: SavedPlaceViewContext | null;
-  openPlaceSignal?: number;
-  backToPlaceListSignal?: number;
-  onDetailViewChange?: (isDetailView: boolean, placeId: string | null) => void;
+  /** 시트 안에 쌓은 페이지(폴더 상세 · 장소 상세)입니다. MapScreen이 들고 있고, 목록은 맨 아래에 늘 깔려 있습니다. */
+  layers: MapLayer[];
+  /** 시트 높이 단계입니다. MapScreen이 들고 있고, 시트를 끌어 바뀌면 onSnapChange로 알립니다. */
+  snapIndex: SheetSnapIndex;
+  onSnapChange: (snapIndex: SheetSnapIndex) => void;
+  /** 목록에서 장소를 눌렀을 때 호출합니다. */
+  onOpenPlace: (
+    place: Place,
+    viewContext: SavedPlaceViewContext | null,
+  ) => void;
+  /** 뒤로 스와이프로 장소 상세를 닫을 때 호출합니다. 목록 높이는 시트가 이미 맞춰 둡니다. */
+  onClosePlace: () => void;
   /** 목록에서 장소를 열 때 호출합니다. 중간 높이 시트가 가리는 높이를 함께 넘깁니다. */
   onListPlaceSelect?: (place: Place, sheetVisibleHeight: number) => void;
   onAuthenticationRequired?: () => void;
@@ -167,9 +176,9 @@ export function getSheetLayout({
   return { height, snapOffsets: [topOffset, middleOffset, collapsedOffset] };
 }
 
-// 시트 안 목록 쪽 페이지입니다. 장소 상세(D)는 renderDetailPage가 따로 그립니다.
-// places: 장소 목록(A) · folders: 폴더 목록(B) · folder-detail: 열린 폴더(C)
-type ListPage = 'places' | 'folders' | 'folder-detail';
+// 목록 시트에 그리는 내용입니다. 장소 상세(placeDetail)는 renderDetailPage가 따로 그립니다.
+// places: 장소 탭 목록 · folders: 폴더 탭 목록 · folderDetail: 폴더 하나를 연 화면
+type ListPage = 'places' | 'folders' | 'folderDetail';
 
 // 지도 화면의 장(장소 목록 · 폴더 · 장소 상세)을 쌓고(Stack), 시트를 위아래로 끕니다(Sheet).
 // 끌기가 장마다의 BottomSheet로 내려가면 MapPageStackSection이 됩니다. (#765 계획 "목표 구조")
@@ -194,15 +203,11 @@ export function MapSheetStackSection({
   topInset = 0,
   bottomTabOffset = 0,
   detailBottomOffset = 0,
-  onExpandedChange,
-  collapseSignal = 0,
-  mapPanCollapseSignal = 0,
-  expandSignal = 0,
-  openPlace,
-  openPlaceContext,
-  openPlaceSignal = 0,
-  backToPlaceListSignal = 0,
-  onDetailViewChange,
+  layers,
+  snapIndex: activeSnapIndex,
+  onSnapChange,
+  onOpenPlace,
+  onClosePlace,
   onListPlaceSelect,
   onAuthenticationRequired,
   onGuestExpandInteraction,
@@ -213,9 +218,22 @@ export function MapSheetStackSection({
   const canOpenDetailMore = guestReelsByPlace === undefined;
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
-  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
-  const [selectedPlaceViewContext, setSelectedPlaceViewContext] =
-    useState<SavedPlaceViewContext | null>(null);
+  const openedPlace = findPlaceDetailLayer(layers);
+  const selectedPlace = openedPlace?.place ?? null;
+  const selectedPlaceViewContext = openedPlace?.viewContext ?? null;
+  // 상세를 열 때 시트가 있던 높이입니다. 상세가 없으면 쓰지 않습니다.
+  const detailEntrySnapIndex = openedPlace?.entrySnapIndex ?? activeSnapIndex;
+  // 시트가 마지막으로 맞춘 높이 단계입니다. 시트가 직접 바꾼 높이(끌기·탭)가 props로 돌아올 때
+  // 애니메이션을 한 번 더 시작하지 않고, MapScreen이 바꾼 높이만 따라가려고 둡니다.
+  // 시트 위치 값은 중간 높이에서 시작하므로 1로 시작합니다. 처음 높이가 다르면 첫 렌더 뒤 그 높이로 옮깁니다.
+  const committedSnapIndex = useRef<SheetSnapIndex>(1);
+  const commitSnapIndex = useCallback(
+    (nextSnapIndex: SheetSnapIndex) => {
+      committedSnapIndex.current = nextSnapIndex;
+      onSnapChange(nextSnapIndex);
+    },
+    [onSnapChange],
+  );
   const [selectedPlaceReels, setSelectedPlaceReels] = useState<PlaceReel[]>([]);
   const [reelsError, setReelsError] = useState<PlaceReelsApiError | null>(null);
   const [isReelsLoading, setIsReelsLoading] = useState(false);
@@ -278,11 +296,6 @@ export function MapSheetStackSection({
     topOffset,
     hasDetail: selectedPlace !== null,
   });
-  const handledCollapseSignal = useRef(collapseSignal);
-  const handledMapPanCollapseSignal = useRef(mapPanCollapseSignal);
-  const handledExpandSignal = useRef(expandSignal);
-  const handledOpenPlaceSignal = useRef(openPlaceSignal);
-  const handledBackToPlaceListSignal = useRef(backToPlaceListSignal);
   const capturedPlaceViewIdRef = useRef<string | null>(null);
   const isPageModeRef = useRef(false);
   // 🤝 장소 탭 목록 · 열린 폴더(FolderDetailSection)의 장소 목록 — 둘 다 BottomSheetList로 이 스크롤 기억을 쓴다(동시에는 안 그려짐)
@@ -295,8 +308,6 @@ export function MapSheetStackSection({
   const restoringResultsScrollOffsetRef = useRef<number | null>(null);
   const restoreScheduledRef = useRef(false);
   const isResultsUserScrollingRef = useRef(false);
-  const [activeSnapIndex, setActiveSnapIndex] = useState(1);
-  const detailEntrySnapIndex = useRef(activeSnapIndex);
   const completingPageSwipe = useRef(false);
   const [detailTab, setDetailTab] = useState<PlaceTab>('게시물');
   const { placeInfo, placeBlogs } = usePlaceDetailData(
@@ -335,8 +346,8 @@ export function MapSheetStackSection({
     });
   }, [backGestureBottom, backGestureTop, onBackGestureRegionChange]);
   // Both the preview and the committed back action use this destination.
-  const backSnapIndex = selectedPlace
-    ? detailEntrySnapIndex.current
+  const backSnapIndex: SheetSnapIndex = selectedPlace
+    ? detailEntrySnapIndex
     : activeSnapIndex === 0
     ? 1
     : activeSnapIndex;
@@ -389,10 +400,6 @@ export function MapSheetStackSection({
     });
   }, []);
   useEffect(() => {
-    onDetailViewChange?.(selectedPlace !== null, selectedPlace?.id ?? null);
-  }, [onDetailViewChange, selectedPlace]);
-
-  useEffect(() => {
     if (
       !selectedPlaceViewContext ||
       !selectedPlace?.savedAt ||
@@ -443,27 +450,15 @@ export function MapSheetStackSection({
     isPageModeRef.current = nextIsPageMode;
     setIsPageMode(nextIsPageMode);
   }, []);
-  useEffect(() => {
-    onExpandedChange?.(activeSnapIndex === 0);
-  }, [activeSnapIndex, onExpandedChange]);
-
-  const snapTo = useCallback(
-    (nextOffset: number, targetTranslateY = translateY) => {
-      const clampedOffset = Math.max(
-        topOffset,
-        Math.min(collapsedOffset, nextOffset),
-      );
-      const nearestSnapIndex = snapOffsets.reduce(
-        (closestIndex, offset, index) =>
-          Math.abs(offset - clampedOffset) <
-          Math.abs(snapOffsets[closestIndex] - clampedOffset)
-            ? index
-            : closestIndex,
-        0,
-      );
-      const nearestOffset = snapOffsets[nearestSnapIndex];
-
-      const nextIsPageMode = nearestSnapIndex === 0 && selectedPlace !== null;
+  // 정한 높이 단계로 시트를 옮깁니다. 높이 단계를 알리지는 않습니다(알리는 것은 snapTo).
+  const moveToSnap = useCallback(
+    (
+      nextSnapIndex: SheetSnapIndex,
+      previousSnapIndex: SheetSnapIndex,
+      targetTranslateY: Animated.Value,
+    ) => {
+      const nearestOffset = snapOffsets[nextSnapIndex];
+      const nextIsPageMode = nextSnapIndex === 0 && selectedPlace !== null;
       if (
         !completingPageSwipe.current &&
         isPageModeRef.current !== nextIsPageMode
@@ -472,12 +467,11 @@ export function MapSheetStackSection({
       }
 
       currentOffset.current = nearestOffset;
-      if (nearestSnapIndex < activeSnapIndex) {
+      if (nextSnapIndex < previousSnapIndex) {
         setTapDirection('up');
-      } else if (nearestSnapIndex > activeSnapIndex) {
+      } else if (nextSnapIndex > previousSnapIndex) {
         setTapDirection('down');
       }
-      setActiveSnapIndex(nearestSnapIndex);
       updatePageMode(nextIsPageMode);
       if (completingPageSwipe.current) {
         targetTranslateY.stopAnimation();
@@ -492,14 +486,35 @@ export function MapSheetStackSection({
         mass: 0.7,
       }).start();
     },
+    [selectedPlace, snapOffsets, updatePageMode],
+  );
+
+  // 시트가 직접(끌기·탭·스와이프) 높이를 바꿀 때 씁니다. 가장 가까운 단계로 옮기고 MapScreen에 알립니다.
+  const snapTo = useCallback(
+    (nextOffset: number, targetTranslateY = translateY) => {
+      const clampedOffset = Math.max(
+        topOffset,
+        Math.min(collapsedOffset, nextOffset),
+      );
+      const nearestSnapIndex = snapOffsets.reduce(
+        (closestIndex, offset, index) =>
+          Math.abs(offset - clampedOffset) <
+          Math.abs(snapOffsets[closestIndex] - clampedOffset)
+            ? index
+            : closestIndex,
+        0,
+      ) as SheetSnapIndex;
+      commitSnapIndex(nearestSnapIndex);
+      moveToSnap(nearestSnapIndex, activeSnapIndex, targetTranslateY);
+    },
     [
       activeSnapIndex,
       collapsedOffset,
-      selectedPlace,
+      commitSnapIndex,
+      moveToSnap,
       snapOffsets,
       topOffset,
       translateY,
-      updatePageMode,
     ],
   );
 
@@ -554,63 +569,36 @@ export function MapSheetStackSection({
     translateY,
   ]);
 
-  useEffect(() => {
-    if (collapseSignal === handledCollapseSignal.current) {
+  // MapScreen이 장소 상세를 열거나 닫으면(핀 · 목록 · 검색 · 뒤로가기) 시트 위치를 맞춥니다.
+  const previousOpenedPlaceId = useRef<string | null>(
+    selectedPlace?.id ?? null,
+  );
+  useLayoutEffect(() => {
+    const nextPlaceId = selectedPlace?.id ?? null;
+    const previousPlaceId = previousOpenedPlaceId.current;
+    if (previousPlaceId === nextPlaceId) return;
+    previousOpenedPlaceId.current = nextPlaceId;
+
+    if (nextPlaceId !== null) {
+      // 상세 시트는 지금 목록(또는 앞 상세)이 있던 자리에서 출발해 정한 높이로 올라갑니다.
+      detailTranslateY.stopAnimation();
+      detailTranslateY.setValue(currentOffset.current);
       return;
     }
+    // 상세를 닫으면 남아 있던 목록이 이미 복귀 높이에 있으므로 움직이지 않습니다.
+    // 위치 값은 위의 높이 맞춤(useLayoutEffect)이 목록 높이로 다시 씁니다.
+    updatePageMode(false);
+    committedSnapIndex.current = activeSnapIndex;
+  }, [activeSnapIndex, detailTranslateY, selectedPlace, updatePageMode]);
 
-    handledCollapseSignal.current = collapseSignal;
-    if (isPageMode || activeSnapIndex === 0) {
-      snapTo(snapOffsets[1]);
-    } else if (activeSnapIndex === 1) {
-      snapTo(snapOffsets[2]);
-    }
-  }, [activeSnapIndex, collapseSignal, isPageMode, snapOffsets, snapTo]);
-
-  useEffect(() => {
-    if (mapPanCollapseSignal === handledMapPanCollapseSignal.current) {
-      return;
-    }
-
-    handledMapPanCollapseSignal.current = mapPanCollapseSignal;
-    if (activeSnapIndex === 1) {
-      snapTo(snapOffsets[2]);
-    }
-  }, [activeSnapIndex, mapPanCollapseSignal, snapOffsets, snapTo]);
-
-  useEffect(() => {
-    if (expandSignal === handledExpandSignal.current) {
-      return;
-    }
-
-    handledExpandSignal.current = expandSignal;
-    setSelectedPlace(null);
-    setSelectedPlaceViewContext(null);
-    // 검색 결과는 바로 확인할 수 있도록 목록 높이까지 시트를 엽니다.
-    snapTo(snapOffsets[1]);
-  }, [expandSignal, snapOffsets, snapTo]);
-
-  useEffect(() => {
-    if (openPlaceSignal === handledOpenPlaceSignal.current || !openPlace) {
-      return;
-    }
-
-    handledOpenPlaceSignal.current = openPlaceSignal;
-    detailEntrySnapIndex.current = activeSnapIndex;
-    detailTranslateY.stopAnimation();
-    detailTranslateY.setValue(currentOffset.current);
-    setSelectedPlace(openPlace);
-    setSelectedPlaceViewContext(openPlaceContext ?? null);
-    snapTo(snapOffsets[1], detailTranslateY);
-  }, [
-    detailTranslateY,
-    openPlace,
-    openPlaceContext,
-    openPlaceSignal,
-    activeSnapIndex,
-    snapOffsets,
-    snapTo,
-  ]);
+  // MapScreen이 높이 단계를 바꾸면(검색 결과 · 핀 · 폴더 열기 · 지도 끌기 · 뒤로가기) 그 높이로 옮깁니다.
+  // 시트가 직접 바꾼 높이는 committedSnapIndex와 같아 다시 움직이지 않습니다.
+  useLayoutEffect(() => {
+    const previousSnapIndex = committedSnapIndex.current;
+    if (previousSnapIndex === activeSnapIndex) return;
+    committedSnapIndex.current = activeSnapIndex;
+    moveToSnap(activeSnapIndex, previousSnapIndex, translateY);
+  }, [activeSnapIndex, moveToSnap, translateY]);
 
   const sheetDragCallbacks = useMemo<PanResponderCallbacks>(
     () => ({
@@ -659,7 +647,7 @@ export function MapSheetStackSection({
         currentOffset.current = nextOffset;
         // Reaching page mode removes the handle that owns this responder.
         // Commit the logical snap now, before its release can be lost.
-        if (selectedPlace && nextOffset === 0) setActiveSnapIndex(0);
+        if (selectedPlace && nextOffset === 0) commitSnapIndex(0);
         translateY.setValue(nextOffset);
       },
       onPanResponderRelease: (_, gesture) => {
@@ -713,6 +701,7 @@ export function MapSheetStackSection({
     [
       activeSnapIndex,
       analytics,
+      commitSnapIndex,
       collapsedOffset,
       isExpanded,
       selectedPlace,
@@ -885,35 +874,27 @@ export function MapSheetStackSection({
     pendingResultsScrollOffsetRef.current = resultsScrollOffsetRef.current;
     restoringResultsScrollOffsetRef.current = null;
     isResultsUserScrollingRef.current = false;
-    detailEntrySnapIndex.current = activeSnapIndex;
-    detailTranslateY.stopAnimation();
-    detailTranslateY.setValue(currentOffset.current);
-    setSelectedPlace(place);
+    let viewContext: SavedPlaceViewContext | null = null;
     if (place.savedPlaceId) {
-      const viewContext: SavedPlaceViewContext = {
+      viewContext = {
         placeId: place.id,
         savedPlaceId: place.savedPlaceId,
         placeViewId: uuidv4(),
         source: 'map_search_result',
       };
       captureSavedPlaceSelected(posthog, { ...viewContext, position });
-      setSelectedPlaceViewContext(viewContext);
-    } else {
-      setSelectedPlaceViewContext(null);
     }
 
     // 핀과 달리 목록은 지도를 움직이지 않으므로, 상세가 열릴 중간 높이 위로 장소를 옮겨 보여줍니다.
     onListPlaceSelect?.(place, sheetHeight - snapOffsets[1]);
-
-    if (activeSnapIndex !== 1) {
-      snapTo(snapOffsets[1], detailTranslateY);
-    }
+    // 상세를 열고 중간 높이로 올리는 것은 MapScreen이 정합니다.
+    onOpenPlace(place, viewContext);
   };
 
   const backToPlaceList = useCallback(() => {
     // If the detail was expanded after it opened from a shorter list sheet,
     // the first back action only restores the detail to that prior height.
-    if (activeSnapIndex === 0 && detailEntrySnapIndex.current !== 0) {
+    if (activeSnapIndex === 0 && detailEntrySnapIndex !== 0) {
       snapTo(snapOffsets[backSnapIndex]);
       return;
     }
@@ -925,35 +906,28 @@ export function MapSheetStackSection({
     translateY.stopAnimation();
     translateY.setValue(offset);
     currentOffset.current = offset;
-    setActiveSnapIndex(snapIndex);
+    committedSnapIndex.current = snapIndex;
     updatePageMode(false);
-    setSelectedPlace(null);
-    setSelectedPlaceViewContext(null);
+    // MapScreen이 상세를 닫고 높이 단계를 복귀 높이(snapIndex)로 맞춥니다.
+    onClosePlace();
   }, [
     activeSnapIndex,
     backSnapIndex,
     collapsedOffset,
+    detailEntrySnapIndex,
     topOffset,
     middleOffset,
+    onClosePlace,
     snapOffsets,
     snapTo,
     translateY,
     updatePageMode,
   ]);
 
-  useEffect(() => {
-    if (backToPlaceListSignal === handledBackToPlaceListSignal.current) {
-      return;
-    }
-
-    handledBackToPlaceListSignal.current = backToPlaceListSignal;
-    backToPlaceList();
-  }, [backToPlaceList, backToPlaceListSignal]);
-
   const swipeCollapsesDetail =
     selectedPlace !== null &&
     activeSnapIndex === 0 &&
-    detailEntrySnapIndex.current !== 0;
+    detailEntrySnapIndex !== 0;
   const isDetailTopLocked =
     Platform.OS === 'android' && isPageMode && isDetailAtTop;
   isDetailTopLockedRef.current = isDetailTopLocked;
@@ -1082,7 +1056,7 @@ export function MapSheetStackSection({
     const page: ListPage = showsBackFolder
       ? 'folders'
       : openedFolder
-      ? 'folder-detail'
+      ? 'folderDetail'
       : sheetView === 'folders'
       ? 'folders'
       : 'places';
@@ -1145,7 +1119,7 @@ export function MapSheetStackSection({
           onResponderEnd={handleCollapsedBodyTouchEnd}
           style={styles.expansionTapArea}
         >
-          {page === 'folder-detail' && openedFolder ? (
+          {page === 'folderDetail' && openedFolder ? (
             <FolderDetailSection
               folder={openedFolder}
               places={places}
@@ -1176,9 +1150,7 @@ export function MapSheetStackSection({
       </BottomSheetFrame>
     );
   };
-  const listSnapIndex = selectedPlace
-    ? detailEntrySnapIndex.current
-    : activeSnapIndex;
+  const listSnapIndex = selectedPlace ? detailEntrySnapIndex : activeSnapIndex;
   const listOffset = listSnapOffsets[listSnapIndex];
   const backOffset = selectedPlace
     ? snapOffsets[backSnapIndex]
@@ -1214,6 +1186,7 @@ export function MapSheetStackSection({
     sheetBottomOffset: place ? 0 : bottomTabOffset,
     sheetVisibleHeight: visibleHeight,
   });
+  const layerKeys = getMapLayerKeys(layers);
   // 끌고 있는 시트의 지금 보이는 높이입니다.
   const liveVisibleHeight = sheetHeight - currentOffset.current;
   return (
@@ -1228,20 +1201,8 @@ export function MapSheetStackSection({
       <SwipeBackStack
         transparent={!!renderMap}
         gestureRegion={{ top: backGestureTop, bottom: backGestureBottom }}
-        activeKey={
-          selectedPlace ? 'detail' : hasFolderDetail ? 'folder-detail' : 'list'
-        }
-        backKey={
-          hasStateBack
-            ? 'state-back'
-            : selectedPlace
-            ? hasFolderDetail
-              ? 'folder-detail'
-              : 'list'
-            : hasFolderDetail
-            ? 'list'
-            : null
-        }
+        activeKey={layerKeys.activeKey}
+        backKey={hasStateBack ? 'state-back' : layerKeys.backKey}
         onSwipeStart={() => refreshBackPreview(revision => revision + 1)}
         transitionKey={`${activeSnapIndex}:${pageBackStateKey}`}
         onBack={() => {
@@ -1295,7 +1256,7 @@ export function MapSheetStackSection({
           ...(hasFolderDetail
             ? [
                 {
-                  key: 'folder-detail',
+                  key: 'folderDetail',
                   content: renderPage(
                     renderListPage(),
                     toPageState(null, {
@@ -1310,7 +1271,7 @@ export function MapSheetStackSection({
           ...(selectedPlace
             ? [
                 {
-                  key: 'detail',
+                  key: 'placeDetail',
                   content: renderPage(
                     renderDetailPage(),
                     toPageState(selectedPlace, {

@@ -57,6 +57,12 @@ import {
 import { MapSearchBar } from './components/MapSearchBar';
 import { createSearchKeywordStore } from './searchKeywordStore';
 import {
+  findFolderDetailLayer,
+  findPlaceDetailLayer,
+  type MapLayer,
+  type SheetSnapIndex,
+} from './mapPages';
+import {
   getBackPlaceList,
   getCameraFitPointsJson,
   getFolderScopedPlaces,
@@ -163,13 +169,14 @@ export function MapScreen({
   const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  // 🤝 장소/폴더 탭 · 열린 폴더. 지도 핀 · 시트 페이지가 같이 씀
+  // 🤝 장소/폴더 탭. 지도 핀 · 시트 페이지가 같이 씀
   const [sheetView, setSheetView] = useState<BottomSheetView>('places');
-  const [openedFolderId, setOpenedFolderId] = useState<string | null>(null);
+  // 🤝 시트 안에 쌓은 페이지(폴더 상세 · 장소 상세). App의 detailLayers처럼 쌓고 뺀다. 목록은 맨 아래에 늘 깔려 있다.
+  // 지도(핀 색·선택한 핀·카메라 여백) · 검색창 · 시트 · 뒤로가기가 같이 씀
+  const [mapLayers, setMapLayers] = useState<MapLayer[]>([]);
+  const openedFolderId = findFolderDetailLayer(mapLayers)?.folderId ?? null;
+  const openedPlace = findPlaceDetailLayer(mapLayers);
   const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
-  // 🤝 시트에 보내는 신호. 숫자가 오르면 시트가 펼쳐짐(검색 결과) · 상세에서 목록으로 돌아감
-  const [searchResultSignal, setSearchResultSignal] = useState(0);
-  const [backToPlaceListSignal, setBackToPlaceListSignal] = useState(0);
   // 🤝 지도 카메라 위치·줌(아래 이동 요청 id도). 검색 · 폴더 · 카테고리 · 시트 목록이 바꾸고 지도가 따라감
   const [mapCenter, setMapCenter] = useState(
     isGuest
@@ -185,39 +192,61 @@ export function MapScreen({
   const [cameraFitRequestId, setCameraFitRequestId] = useState(0);
   // 같은 좌표로 다시 옮길 때도 지도가 움직이도록, 좌표와 별개로 이동 요청을 보낸다.
   const [cameraMoveRequestId, setCameraMoveRequestId] = useState(0);
-  // 🤝 장소 상세가 열려 있는지(시트 값을 따라 저장). 검색창 · 뒤로가기가 씀
-  const [isPlaceDetailVisible, setIsPlaceDetailVisible] = useState(false);
-  // 🤝 지도에서 누른 핀의 장소. 시트가 받아 그 장소 상세를 엶
-  const [openedMarker, setOpenedMarker] = useState<{
-    place: Place | null;
-    viewContext: SavedPlaceViewContext | null;
-    camera: MapCamera | null;
-    signal: number;
-  }>({ place: null, viewContext: null, camera: null, signal: 0 });
-  const handleDetailViewChange = useCallback(
-    (isDetailView: boolean) => {
-      setIsPlaceDetailVisible(isDetailView);
-      onPlaceDetailVisibleChange?.(isDetailView);
-      if (!isDetailView) {
-        setOpenedMarker(current =>
-          current.camera ? { ...current, camera: null } : current,
-        );
-      }
+  // 🤝 시트 높이 단계. 현재 위치 버튼 · 지도 카메라 여백 · 검색창 · 시트 · 뒤로가기가 같이 씀
+  const [snapIndex, setSnapIndex] = useState<SheetSnapIndex>(1);
+  const isPlaceDetailVisible = openedPlace !== null;
+  const isSheetExpanded = snapIndex === 0;
+  // 장소 상세를 열고 시트를 중간 높이로 올립니다. 지금 높이는 상세를 닫을 때 돌아갈 높이로 기억합니다.
+  const openPlace = useCallback(
+    (place: Place, viewContext: SavedPlaceViewContext | null) => {
+      // 상세 위에서 핀을 누르면 쌓지 않고 맨 위 상세를 바꿉니다.
+      setMapLayers(current => [
+        ...current.filter(layer => layer.kind !== 'placeDetail'),
+        { kind: 'placeDetail', place, viewContext, entrySnapIndex: snapIndex },
+      ]);
+      setSnapIndex(1);
     },
-    [onPlaceDetailVisibleChange],
+    [snapIndex],
   );
-  // 🤝 시트를 끝까지 펼쳤는지(시트 값을 따라 저장). 검색창 · 뒤로가기가 씀
-  const [isSheetExpanded, setIsSheetExpanded] = useState(false);
+  // 장소 상세를 닫고 상세를 열 때의 높이로 돌아갑니다.
+  const closePlace = useCallback(() => {
+    if (!openedPlace) return;
+    setSnapIndex(openedPlace.entrySnapIndex);
+    setMapLayers(current =>
+      current.filter(layer => layer.kind !== 'placeDetail'),
+    );
+  }, [openedPlace]);
+  // 검색창 뒤로가기 · 카테고리 선택이 상세를 닫을 때 씁니다.
+  // 중간·접힘에서 연 상세를 끝까지 펼쳤으면 닫지 않고 연 높이로만 내립니다.
+  const backToPlaceList = useCallback(() => {
+    if (!openedPlace) return;
+    if (snapIndex === 0 && openedPlace.entrySnapIndex !== 0) {
+      setSnapIndex(openedPlace.entrySnapIndex);
+      return;
+    }
+    closePlace();
+  }, [closePlace, openedPlace, snapIndex]);
+  useEffect(() => {
+    onPlaceDetailVisibleChange?.(isPlaceDetailVisible);
+  }, [isPlaceDetailVisible, onPlaceDetailVisibleChange]);
+  useEffect(() => {
+    if (isGuest && isSheetExpanded) showGuestLoginPrompt();
+  }, [isGuest, isSheetExpanded]);
   const detailCameraRef = useRef<MapCamera | null>(null);
   // 목록에서 연 상세는 열리기 전 카메라 대신 이 카메라의 하단 여백을 씁니다.
   const listPlaceCameraRef = useRef<{
     placeId: string;
     camera: MapCamera;
   } | null>(null);
-  if (!isPlaceDetailVisible) detailCameraRef.current = null;
-  // 🤝 시트에 보내는 신호. 숫자가 오르면 시트가 중간으로 내려감 · 지도를 끌면 접힘
-  const [collapseSignal, setCollapseSignal] = useState(0);
-  const [mapPanCollapseSignal, setMapPanCollapseSignal] = useState(0);
+  // 핀을 눌러 연 상세는 핀을 누를 때의 카메라 하단 여백을 씁니다.
+  const markerCameraRef = useRef<{
+    placeId: string;
+    camera: MapCamera;
+  } | null>(null);
+  if (!isPlaceDetailVisible) {
+    detailCameraRef.current = null;
+    markerCameraRef.current = null;
+  }
   // 🤝 내 위치로 가 달라는 요청. 내 위치 버튼이 올리면 지도가 이동
   const [currentLocationRequestId, setCurrentLocationRequestId] = useState(0);
 
@@ -465,7 +494,11 @@ export function MapScreen({
           query_length: keyword.length,
         });
         setSearchMatches(places);
-        setSearchResultSignal(signal => signal + 1);
+        // 검색 결과는 바로 확인할 수 있도록 상세를 닫고 목록을 중간 높이로 엽니다.
+        setMapLayers(current =>
+          current.filter(layer => layer.kind !== 'placeDetail'),
+        );
+        setSnapIndex(1);
         focusMapOnPlaces(visiblePlaces);
       });
   };
@@ -512,7 +545,9 @@ export function MapScreen({
   const handleChangeSheetView = (view: BottomSheetView) => {
     analytics.selection('sheet_mode', view);
     setSheetView(view);
-    setOpenedFolderId(null);
+    setMapLayers(current =>
+      current.filter(layer => layer.kind !== 'folderDetail'),
+    );
     setSelectedCategory(ALL_CATEGORY);
     setSearchMatches(null);
     setSearchKeyword('');
@@ -527,12 +562,12 @@ export function MapScreen({
         place.folderIds.includes(folderId),
       ).length,
     });
-    setOpenedFolderId(folderId);
+    setMapLayers(current => [...current, { kind: 'folderDetail', folderId }]);
     setSelectedCategory(ALL_CATEGORY);
     setSearchMatches(null);
     setSearchKeyword('');
     // 끝까지 올린 시트는 지도를 덮으므로, 폴더 장소가 지도에 보이도록 중간 높이로 내린다.
-    if (isSheetExpanded) setCollapseSignal(signal => signal + 1);
+    if (isSheetExpanded) setSnapIndex(1);
     focusMapOnPlaces(
       allPlacesWithCoordinates.filter(place =>
         place.folderIds.includes(folderId),
@@ -542,15 +577,15 @@ export function MapScreen({
 
   const handleCloseFolder = useCallback(() => {
     analytics.button('close_folder');
-    setOpenedFolderId(null);
+    setMapLayers(current =>
+      current.filter(layer => layer.kind !== 'folderDetail'),
+    );
     setSelectedCategory(ALL_CATEGORY);
   }, [analytics]);
 
   const handleSelectCategory = (category: string) => {
     // 폴더 목록에서는 시트를 그대로 두고 지도 핀만 거릅니다.
-    if (isPlaceDetailVisible) {
-      setBackToPlaceListSignal(signal => signal + 1);
-    }
+    if (isPlaceDetailVisible) backToPlaceList();
     analytics.selection('category_filter', category);
     setSelectedCategory(category);
     // 보관함처럼 검색은 유지하고, 검색 결과를 새 카테고리로 다시 걸러 지도를 맞춥니다.
@@ -568,7 +603,7 @@ export function MapScreen({
   const handleSearchBack = useCallback(() => {
     analytics.button('search_back');
     if (isPlaceDetailVisible) {
-      setBackToPlaceListSignal(signal => signal + 1);
+      backToPlaceList();
       setIsSearchFocused(false);
       Keyboard.dismiss();
       return;
@@ -580,7 +615,7 @@ export function MapScreen({
     }
 
     if (isSheetExpanded) {
-      setCollapseSignal(signal => signal + 1);
+      setSnapIndex(1);
       setIsSearchFocused(false);
       Keyboard.dismiss();
       return;
@@ -600,6 +635,7 @@ export function MapScreen({
     }
   }, [
     analytics,
+    backToPlaceList,
     handleCloseFolder,
     hasActiveSearch,
     isPlaceDetailVisible,
@@ -653,8 +689,8 @@ export function MapScreen({
       const markerCamera =
         listPlaceCameraRef.current?.placeId === page.place?.id
           ? listPlaceCameraRef.current?.camera ?? null
-          : openedMarker.place?.id === page.place?.id
-          ? openedMarker.camera
+          : markerCameraRef.current?.placeId === page.place?.id
+          ? markerCameraRef.current?.camera ?? null
           : null;
       detailCameraRef.current = {
         ...(markerCamera ?? lastMapCameraRef.current),
@@ -704,18 +740,15 @@ export function MapScreen({
           }
 
           listPlaceCameraRef.current = null;
-          setOpenedMarker(current => ({
-            place,
-            viewContext,
-            camera,
-            signal: current.signal + 1,
-          }));
+          markerCameraRef.current = { placeId: place.id, camera };
+          openPlace(place, viewContext);
         }}
         onPanStart={() => {
           if (!isActive) return;
           // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
           Keyboard.dismiss();
-          setMapPanCollapseSignal(signal => signal + 1);
+          // 중간 높이 시트는 지도를 가리지 않도록 접습니다.
+          setSnapIndex(current => (current === 1 ? 2 : current));
         }}
         onCameraChange={(camera, bounds) => {
           if (!isActive) return;
@@ -836,14 +869,16 @@ export function MapScreen({
           }}
           onOpenFolder={handleOpenFolder}
           emptyState={placeListEmptyState}
-          expandSignal={searchResultSignal}
-          openPlace={openedMarker.place}
-          openPlaceContext={openedMarker.viewContext}
-          openPlaceSignal={openedMarker.signal}
-          backToPlaceListSignal={backToPlaceListSignal}
-          collapseSignal={collapseSignal}
-          mapPanCollapseSignal={mapPanCollapseSignal}
-          onDetailViewChange={handleDetailViewChange}
+          // 폴더 목록에서 사라진 폴더(지운 직후 등)의 페이지는 그리지 않습니다.
+          layers={
+            openedFolder
+              ? mapLayers
+              : mapLayers.filter(layer => layer.kind !== 'folderDetail')
+          }
+          snapIndex={snapIndex}
+          onSnapChange={setSnapIndex}
+          onOpenPlace={openPlace}
+          onClosePlace={closePlace}
           onListPlaceSelect={handleListPlaceSelect}
           guestReelsByPlace={isGuest ? {} : undefined}
           onAuthenticationRequired={onAuthenticationRequired}
@@ -851,12 +886,6 @@ export function MapScreen({
           onSavedPlacesChanged={() =>
             setSavedPlacesRefreshSignal(signal => signal + 1)
           }
-          onExpandedChange={expanded => {
-            setIsSheetExpanded(expanded);
-            if (isGuest && expanded) {
-              showGuestLoginPrompt();
-            }
-          }}
         />
       ) : null}
     </View>
