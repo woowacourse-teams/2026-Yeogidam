@@ -68,7 +68,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 2. `savedLibraryStore`에 게시물 삭제, 시간 초과 확인, 다시 시도 더하기. 폴러에 `markRecentSharesDeleted` 더하기
 - [x] 3. 기기 캐시를 store에 넣고 보관함을 store에 연결하기
 - [x] 4. `useRecentSearches`, `useShareProgress`, `useSavedBoxEdit`로 빼기. 옮긴 상태의 🤝 주석 지우기
-- [ ] 5. `emptyResult`, `recentRowReels`, `ReelProcessingStatus` 만들기를 순수 함수로 빼고 테스트하기
+- [x] 5. `emptyResult`, `recentRowReels`, `ReelProcessingStatus` 만들기를 순수 함수로 빼고 테스트하기
 - [ ] 6. 전체 jest, `npx tsc --noEmit`, eslint, report
 - [ ] 7. 시뮬레이터에서 바뀐 동작 확인 뒤 PR(`refactor/#756`으로)
 
@@ -111,3 +111,5 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-28 · `saveLink`에서 `setProcessingReelId`, `setProcessingReel`, `handleSaveResponse`, `saveRequestIdRef`를 뺌 · `setSharedSaveState`를 부르면 구독하는 `applySharedState`가 바로 같은 값을 넣는다. 요청 ID는 요청마다 새로 만들고, 다시 읽는 곳이 없었다
 - 2026-12-28 · `useSavedBoxEdit`가 `useSavedLibrarySearch`의 결과를 받음 · 지운 항목을 검색 결과에서도 빼고, 검색 결과에서 고른 게시물의 주소를 찾아야 한다. 검색 훅은 편집을 몰라도 된다
 - 2026-12-28 · 편집을 시작하고 끝내는 여섯 곳을 `changeEditing` 하나로 모음 · 모두 편집 여부를 바꾸고, 고른 항목을 비우고, `onEditModeChange`를 부르는 같은 세 줄이었다
+- 2026-12-28 · `getEmptyResult`는 훅의 결과 대신 개수와 여부(검색 중인지, 아직 다 받지 못했는지)만 받음 · 상태를 만들지 않고 테스트할 수 있다. 바꾸기 전 계산과 입력 41,472가지를 비교해 결과가 모두 같았다
+- 2026-12-28 · `useShareProgress`가 쓰는 계산은 `shareProgress.ts`에 모음 · `ReelProcessingStatus`를 만들던 여섯 곳 가운데 두 곳은 `handleSaveResponse`와 함께 없어졌다. 나머지는 `createProcessingReel`(3곳)과 `toProcessingReel`(1곳)이 만든다

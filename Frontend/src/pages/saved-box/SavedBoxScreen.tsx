@@ -55,7 +55,6 @@ import type { SavedPlacesApiError } from '../../entities/info/types';
 import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
-import type { SavedPlacesEmptyResultVariant } from './components/SavedPlacesEmptyResult';
 import { SavedPlacesSearchPanel } from './components/SavedPlacesSearchPanel';
 import { SavedPlacesSkeleton } from './components/SavedPlacesSkeleton';
 import { visuallyHiddenTextStyle } from '../../lib/accessibility';
@@ -74,6 +73,7 @@ import {
 import { LIBRARY_GUTTER } from './components/libraryTheme';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
+import { getEmptyResult } from './emptyResult';
 import { useRecentSearches } from './useRecentSearches';
 import { useSavedBoxEdit } from './useSavedBoxEdit';
 import { useSavedLibrarySearch } from './useSavedLibrarySearch';
@@ -239,61 +239,20 @@ export function SavedBoxScreen({
   );
   const visiblePostReels = isSearching ? librarySearch.reels : postReels;
   // 그리드에 보여 줄 항목이 없으면 빈 그리드 대신 안내를 남은 화면 가운데에 둡니다.
-  // 검색 결과가 아예 없으면 검색, 검색 결과가 고른 카테고리에만 없으면 카테고리, 담은 것이 없으면 빈 보관함 안내입니다.
-  const emptyResult = ((): {
-    variant: SavedPlacesEmptyResultVariant;
-    title: string;
-    description: string;
-  } | null => {
-    if (libraryView === 'places') {
-      if (isSearching) {
-        if (librarySearch.isLoadingPlaces || librarySearch.placeError) return null;
-        if (librarySearch.places.length === 0) {
-          return {
-            variant: 'search',
-            title: '검색 결과가 없어요',
-            description: '다른 키워드로 다시 검색해보세요.',
-          };
-        }
-      } else if (places.length === 0) {
-        return {
-          variant: 'empty',
-          title: '아직 저장한 장소가 없어요',
-          description: '릴스를 공유하고 마음에 드는 장소를 담아보세요.',
-        };
-      }
-      if (filteredPlaces.length > 0) return null;
-      return isSearching
-        ? {
-            variant: 'category',
-            title: `${activeCategory} 카테고리에 검색 결과가 없어요`,
-            description: '다른 카테고리를 골라보세요.',
-          }
-        : {
-            variant: 'empty',
-            title: `${activeCategory} 카테고리에 저장한 장소가 없어요`,
-            description: '다른 카테고리를 골라보세요.',
-          };
-    }
-    if (isSearching) {
-      return librarySearch.isLoadingReels ||
-        librarySearch.reelError ||
-        librarySearch.reels.length > 0
-        ? null
-        : {
-            variant: 'search',
-            title: '검색 결과가 없어요',
-            description: '다른 키워드로 다시 검색해보세요.',
-          };
-    }
-    return isLoadingPosts || postError || postReels.length > 0
-      ? null
-      : {
-          variant: 'empty',
-          title: '담긴 게시물이 아직 없어요',
-          description: '릴스를 공유하고 게시물을 담아보세요.',
-        };
-  })();
+  const emptyResult = getEmptyResult({
+    view: libraryView,
+    isSearching,
+    category: activeCategory,
+    placeCount: isSearching ? librarySearch.places.length : places.length,
+    visiblePlaceCount: filteredPlaces.length,
+    isPlacesPending:
+      isSearching &&
+      (librarySearch.isLoadingPlaces || Boolean(librarySearch.placeError)),
+    postCount: visiblePostReels.length,
+    isPostsPending: isSearching
+      ? librarySearch.isLoadingReels || Boolean(librarySearch.reelError)
+      : isLoadingPosts || Boolean(postError),
+  });
   const bottomActionOffset = getBottomNavigationBarOffset(bottomInset);
 
   // 앱을 켤 때 기기 캐시로 먼저 그린 시점을 남깁니다. 첫 요청을 보내기 전에 있던 목록이 캐시입니다.

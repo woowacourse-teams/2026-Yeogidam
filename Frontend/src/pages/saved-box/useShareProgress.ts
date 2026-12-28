@@ -31,6 +31,12 @@ import {
 import { clearShareResult } from '../../lib/share-intent';
 import type { SaveLinkResult } from './components/LinkDialogSection';
 import {
+  createProcessingReel,
+  getRecentRowReels,
+  isSameHistoryReels,
+  toProcessingReel,
+} from './shareProgress';
+import {
   getShareCompletedMessage,
   SHARE_FAILED_MESSAGE,
   SHARE_PROCESSING_MESSAGE,
@@ -47,21 +53,6 @@ const RECENT_SHARES_INTERVAL_MS = 60_000;
 const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
 // 장소 찾기가 이만큼 지나도 끝나지 않으면 멈춘 게 아니라고 한 번 알립니다.
 const SHARE_STILL_PROCESSING_ANNOUNCE_MS = 10_000;
-
-// 폴링은 대부분 같은 목록을 돌려줍니다. 내용이 같으면 이전 배열을 그대로 써서 보관함 전체를 다시 그리지 않습니다.
-function isSameHistoryReels(current: HistoryReel[], next: HistoryReel[]) {
-  return (
-    current.length === next.length &&
-    current.every((reel, index) => {
-      const nextReel = next[index] as Record<string, unknown>;
-      const keys = Object.keys(reel);
-      return (
-        keys.length === Object.keys(nextReel).length &&
-        keys.every(key => (reel as Record<string, unknown>)[key] === nextReel[key])
-      );
-    })
-  );
-}
 
 /** 방금 완료된 공유의 장소와 게시물을 새로 받습니다. 저장 장소를 받았으면 true를 돌려줍니다. */
 async function refreshCompletedShare() {
@@ -294,13 +285,10 @@ export function useShareProgress({
       url: normalizedUrl,
       status: 'PROCESSING',
       source: 'url_input',
-      reel: {
+      reel: createProcessingReel({
         id: `manual-${Date.now()}`,
-        processing_status: 'PROCESSING',
-        failure_reason: null,
-        instagram_thumbnail_url: null,
-        created_at: new Date().toISOString(),
-      },
+        status: 'PROCESSING',
+      }),
     });
     try {
       const response = await saveContent(value, 'url_input', uuidv4());
@@ -310,13 +298,11 @@ export function useShareProgress({
         status: response.status,
         source: 'url_input',
         reused: response.reused,
-        reel: {
+        reel: createProcessingReel({
           id: response.reelId,
-          processing_status: response.status,
-          failure_reason: response.failureReason ?? null,
-          instagram_thumbnail_url: null,
-          created_at: new Date().toISOString(),
-        },
+          status: response.status,
+          failureReason: response.failureReason,
+        }),
       });
       trackActionFinished(posthog, 'link_save_request', 'success', {
         source: 'url_input',
@@ -345,13 +331,11 @@ export function useShareProgress({
         url: normalizedUrl,
         status: 'FAILED',
         source: 'url_input',
-        reel: {
+        reel: createProcessingReel({
           id: `manual-failed-${Date.now()}`,
-          processing_status: 'FAILED',
-          failure_reason: normalizedError.errorCode,
-          instagram_thumbnail_url: null,
-          created_at: new Date().toISOString(),
-        },
+          status: 'FAILED',
+          failureReason: normalizedError.errorCode,
+        }),
       });
       return {
         status: 'failed',
@@ -397,15 +381,7 @@ export function useShareProgress({
           const reel = (await recentReels).find(
             item => item.id === processingReelId,
           );
-          nextStatus = reel
-            ? {
-                id: reel.id,
-                processing_status: reel.processing_status,
-                failure_reason: reel.failure_reason,
-                instagram_thumbnail_url: reel.instagram_thumbnail_url,
-                created_at: reel.created_at,
-              }
-            : null;
+          nextStatus = reel ? toProcessingReel(reel) : null;
         } catch (statusError) {
           throw normalizeReelError(statusError);
         }
@@ -531,6 +507,7 @@ export function useShareProgress({
     const subscription = subscribeRecentShares({
       intervalMs: RECENT_SHARES_INTERVAL_MS,
       onResult: ({ reels }) => {
+        // 폴링은 대부분 같은 목록을 돌려줍니다. 내용이 같으면 이전 배열을 그대로 써서 보관함 전체를 다시 그리지 않습니다.
         setSharedReels(current => (isSameHistoryReels(current, reels) ? current : reels));
         reels.forEach(reel => {
           if (
@@ -546,33 +523,15 @@ export function useShareProgress({
     return () => subscription.unsubscribe();
   }, [announceExtractionResult, isGuest]);
 
-  // 방금 저장한 릴스는 서버 목록에 잡히기 전에도 "최근 공유" 줄에 보여 줍니다.
-  // 서버가 접수한 실패 항목은 보여 주되, 요청 자체가 실패한 임시 카드는 숨깁니다.
-  // 공유 확장의 실패 결과는 기기에 남아 앱을 켤 때 복원되므로 서버 목록에 있을 때만 보여 줍니다.
-  const recentRowReels = useMemo(() => {
-    if (
-      !processingReel ||
-      (processingReel.processing_status === 'FAILED' &&
-        (processingReel.id.startsWith('manual-failed-') ||
-          getSharedSaveState()?.source !== 'url_input')) ||
-      sharedReels.some(reel => reel.id === processingReel.id)
-    ) {
-      return sharedReels;
-    }
-    const pendingReel: HistoryReel = {
-      id: processingReel.id,
-      instagram_url: null,
-      instagram_title: null,
-      instagram_description: null,
-      instagram_author_username: null,
-      instagram_thumbnail_url: processingReel.instagram_thumbnail_url,
-      processing_status: processingReel.processing_status,
-      failure_reason: null,
-      save_mode: null,
-      created_at: processingReel.created_at,
-    };
-    return [pendingReel, ...sharedReels];
-  }, [processingReel, sharedReels]);
+  const recentRowReels = useMemo(
+    () =>
+      getRecentRowReels({
+        sharedReels,
+        processingReel,
+        saveSource: getSharedSaveState()?.source,
+      }),
+    [processingReel, sharedReels],
+  );
 
   return { sharedReels, recentRowReels, saveLink };
 }
