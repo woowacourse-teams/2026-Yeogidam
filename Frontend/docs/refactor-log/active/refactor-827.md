@@ -35,11 +35,11 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | `clamp`는 `useReelSheet`로, 상수는 `ReelCaptionSection`으로 옮김 | 옮긴 곳만 쓴다 |
 | 토스트 `notice`, `showNotice` | Screen에 둠, 🤝 유지 | 상태 하나에 effect가 없다. 장소 영역이 정하고 화면 전체를 감싼 토스트가 띄운다. `isCaptionOpen`과 같은 판단이다 |
 | 원본 열기 `openOriginal` | Screen에 둠 | 상태가 없다. 확인창을 띄우고 분석을 남기는 콜백이다 |
-| 작성자와 캡션 글 만들기 | `ReelCaptionSection`으로 옮김, 🤝 유지 | 두 캡션만 쓴다. `normalizeReelCaption`(이미 순수 함수)을 부르고 `@`를 붙이는 세 줄이라 따로 뺄 계산이 남지 않는다 |
-| 접힌 캡션의 위치와 투명도(`captionOpacity`, `infoOpacity`, `overlayBottom`) | `ReelCaptionSection`으로 옮김 | 접힌 캡션만 쓴다. Screen에서 `sheetTop`을 받아 계산한다 |
+| 작성자와 캡션 글 만들기 | 순수 함수 `getCaptionTexts`로 빼고 두 캡션이 각자 부름 | 상태 없이 게시물(`reel`)로만 만든다. 두 캡션만 쓰고 `ReelCaptionSection`은 쓰지 않는다 |
+| 접힌 캡션의 위치와 투명도(`captionOpacity`, `infoOpacity`, `overlayBottom`) | 표시 컴포넌트 `ReelCollapsedCaption`으로 옮김 | 접힌 캡션만 쓴다. `sheetTop`과 `captionProgress`를 받아 계산한다 |
 | 시트 위치 `sheetTranslateY` | Screen에 둠 | 영역 배치 값이다. 훅이 내준 `sheetTop`으로 Screen이 계산한다 |
-| 접힌 시트와 펼친 시트의 윗선 위치 `collapsedTop`, `expandedTop` | 순수 함수 `getSheetTops`로 뺌 | 상태 없이 화면 높이로만 계산한다. 접힌 위치를 구하는 식이 Screen과 `getReelBackGestureRegion`에 똑같이 있었다. Screen, `ReelCaptionSection`, `ReelPlacesSection`이 이 함수로 같은 값을 얻는다 |
-| 화면 크기 `useWindowDimensions`, 안전 영역 `useSafeAreaInsets` | Screen, `ReelCaptionSection`, `ReelPlacesSection`이 각자 부름 | 기기에서 정해지는 값이고, Screen과 Section 사이에 `SafeAreaProvider`가 없어 어디서 읽어도 같다. `HistoryListSection`, `SavedBoxStickyLayout`, `PostGrid`도 직접 읽는다. 두 Section 아래의 표시 컴포넌트는 그대로 props로 받는다 |
+| 접힌 시트와 펼친 시트의 윗선 위치 `collapsedTop`, `expandedTop` | 순수 함수 `getSheetTops`로 뺌 | 상태 없이 화면 높이로만 계산한다. 접힌 위치를 구하는 식이 Screen과 `getReelBackGestureRegion`에 똑같이 있었다. Screen, `ReelPlacesSection`, `ReelCollapsedCaption`, `ReelCaptionOverlay`가 이 함수로 같은 값을 얻는다 |
+| 화면 크기 `useWindowDimensions`, 안전 영역 `useSafeAreaInsets` | Screen, `ReelPlacesSection`, `ReelCollapsedCaption`, `ReelCaptionOverlay`가 각자 부름 | 기기에서 정해지는 값이고, Screen과 그 아래 컴포넌트 사이에 `SafeAreaProvider`가 없어 어디서 읽어도 같다. `HistoryListSection`, `SavedBoxStickyLayout`, `PostGrid`도 직접 읽는다. `ReelPostImage`와 `ReelTopBar`는 Screen에서 props로 받는다 |
 
 ### ReelPlacesSection
 
@@ -64,7 +64,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ### 표시 컴포넌트
 
-`ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)의 상태는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. `ReelCaptionOverlay`에는 캡션을 끌어 닫는 제스처가 더해진다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
+`ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)의 상태는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. `ReelCaptionOverlay`에는 캡션을 끌어 닫는 제스처가, `ReelCollapsedCaption`에는 자기 위치와 투명도 계산이 더해진다. 두 캡션은 글을 하나씩 받지 않고 게시물(`reel`)을 받아 만든다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
 
 `ReelPostImage`가 사진 비율, 접힌 시트 위치, 화면 폭으로 사진의 위치와 높이를 정하던 계산은 순수 함수 `getPostImageFrame`으로 빼서 `reelDetailLayout.ts`에 둔다. 상태 없이 계산만 한다.
 
@@ -92,7 +92,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 9. 사진 비율마다 위치와 높이를 보는 테스트를 먼저 만든 뒤, `ReelPostImage`의 사진 위치 계산을 `getPostImageFrame`으로 빼기
 - [x] 10. 캡션과 장소 영역의 위치를 보는 테스트를 먼저 만든 뒤, 두 Section이 화면 크기와 안전 영역을 직접 읽게 하기. 시트 위치 계산은 `getSheetTops`로 빼기
 - [x] 11. 분석 이벤트의 화면 이름을 보는 테스트를 먼저 만들고 렌더 수 테스트가 Screen 렌더를 세는 방법을 바꾼 뒤, 세 Section이 분석 함수를 직접 얻게 하기
-- [ ] 12. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
+- [x] 12. 캡션이나 시트를 펼치면 접힌 캡션이 사라지는지 보는 테스트를 먼저 만든 뒤, `ReelCollapsedCaption`과 `ReelCaptionOverlay`가 게시물을 받아 글을 만들고 화면 크기와 안전 영역을 직접 읽게 하기
+- [ ] 13. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -113,9 +114,11 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 제보 영역의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/components/ReelReportSection.tsx
 릴스 상세의 onReported | onReported | src/pages/reel-detail
 장소 영역의 props | (?<=type ReelPlacesSectionProps = \{[^}]*)\n  \w+\??: | src/pages/reel-detail/components/ReelPlacesSection.tsx
+펼친 캡션의 props | (?<=type ReelCaptionOverlayProps = \{[^}]*)\n  \w+\??: | src/pages/reel-detail/components/ReelCaptionOverlay.tsx
+접힌 캡션의 props | (?<=type ReelCollapsedCaptionProps = \{[^}]*)\n  \w+\??: | src/pages/reel-detail/components/ReelCollapsedCaption.tsx
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. `ReelPlacesSection`의 props는 11 → 5. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 156, `ReelPlacesSection` 302 → 196, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 101줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. props는 `ReelPlacesSection` 11 → 5, `ReelCaptionOverlay` 12 → 5, `ReelCollapsedCaption` 9 → 6. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 156, `ReelPlacesSection` 302 → 196, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 93줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -141,8 +144,11 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 제보를 보내는 중에 나갔다가 다시 열면 응답이 온 뒤 "제보 완료"로 바뀐다(전에는 "제보하기"로 남았다) · 응답이 오기 전에는 버튼이 눌린다. 전에는 화면이 닫히는 0.2초 안에 다시 열었을 때만 눌리지 않았는데, 이제 다 닫힌 뒤에 다시 연 경우와 같다
 - 2026-12-28 · 장소 상세에서 연 게시물은 앱을 다시 켜면 제보했어도 "제보하기"로 보인다(전과 같음) · 장소 상세의 게시물 응답에 제보 여부가 없다. 서버 응답이 바뀌어야 해서 이번에 고치지 않는다
 - 2026-12-28 · 게시물 사진의 위치와 높이 계산을 `ReelPostImage`에서 순수 함수 `getPostImageFrame`으로 뺌(포도 결정) · 기준 2의 "상태 없이 계산만 하면 순수 함수로 뺀다"에 해당한다. 계획을 세울 때 이 컴포넌트는 상태만 보고 계산을 빠뜨렸다. 이 계산을 보는 테스트가 없어서, 사진 비율마다 위치와 높이를 보는 테스트 6개를 빼기 전 코드에서 먼저 통과시켰다
-- 2026-12-28 · 화면 크기, 안전 영역, 시트 위치를 props로 받지 않고 `ReelCaptionSection`과 `ReelPlacesSection`이 직접 읽음(포도 결정) · props가 11개와 10개였고, 그중 5개와 3개가 이 값이었다. 지나가기만 하는 props는 2개와 1개라 기준 1의 신호에는 걸리지 않는다. 그래도 Screen에서 받을 이유가 없는 값이고, 다른 화면의 Section은 이미 직접 읽는다. `ReelCaptionSection`이 읽은 `topInset`과 `windowWidth`는 표시 컴포넌트에 한 번 넘긴다
+- 2026-12-28 · 화면 크기, 안전 영역, 시트 위치를 props로 받지 않고 `ReelCaptionSection`과 `ReelPlacesSection`이 직접 읽음(포도 결정) · props가 11개와 10개였고, 그중 5개와 3개가 이 값이었다. 지나가기만 하는 props는 2개와 1개라 기준 1의 신호에는 걸리지 않는다. 그래도 Screen에서 받을 이유가 없는 값이고, 다른 화면의 Section은 이미 직접 읽는다. `ReelCaptionSection`이 읽은 `topInset`과 `windowWidth`는 표시 컴포넌트에 한 번 넘긴다(같은 날 두 캡션이 직접 읽게 바꿨다)
 - 2026-12-28 · 이 위치들을 보는 테스트 5개를 옮기기 전 코드에서 먼저 통과시킴 · 그 전에는 장소 영역이 펼친 시트의 위치를 쓰거나 위쪽과 아래쪽 안전 영역을 바꿔 써도 테스트가 모두 통과했다
 - 2026-12-28 · 분석 함수를 props로 받지 않고 `ReelCaptionSection`, `ReelPlacesSection`, `ReelReportSection`이 `useScreenAnalytics('reel_detail')`로 직접 얻음(#763의 2026-12-14 결정을 바꿈, 포도 결정) · props로 받은 이유는 렌더 수 테스트가 이 훅의 호출 수로 Screen 렌더를 세는 것 하나였다. 그대로 두고 옮기면 화면을 여는 동안의 Screen 렌더가 1번에서 7번으로 잘못 세어진다. 이제 테스트가 `ReelDetailScreen`이 불린 횟수를 센다. 옮기기 전 코드를 두 방법으로 재니 15개 값이 모두 같았다. 분석 문서(`docs/posthog/UI_EVENTS.md`)도 컴포넌트에서 이 훅을 부르라고 적었다
-- 2026-12-28 · 두 Section에 남은 props는 5개씩이다 · 캡션은 `reel`, `isOpen`, `onOpenChange`, `isSheetExpanded`, `sheetTop`, 장소는 `reel`, `isSheetExpanded`, `onToggleSheet`, `onOpenPlace`, `onNotice`다. 게시물이거나, Screen이 가진 상태이거나, Screen이 하는 일이다. 지나가기만 하는 props는 없다
+- 2026-12-28 · 두 Section에 남은 props는 5개씩이다 · 캡션은 `reel`, `isOpen`, `onOpenChange`, `isSheetExpanded`, `sheetTop`, 장소는 `reel`, `isSheetExpanded`, `onToggleSheet`, `onOpenPlace`, `onNotice`다. 게시물이거나, Screen이 가진 상태이거나, Screen이 하는 일이다. 지나가기만 하는 props는 없다(같은 날 두 캡션의 props를 줄인 뒤로 캡션의 `reel`과 `sheetTop`은 지나가기만 한다)
 - 2026-12-28 · 히스토리의 `HistoryFailureActionsSection`은 그대로 `trackButton`, `trackModal`을 props로 받음 · 같은 이유로 #762에서 정한 것이라 히스토리에 기준 2를 적용할 때(#828) 본다
+- 2026-12-28 · `ReelCaptionOverlay`의 props를 11개에서 5개로, `ReelCollapsedCaption`의 props를 9개에서 6개로 줄임(표시 컴포넌트는 화면 크기를 props로 받는다고 한 같은 날 판단을 바꿈, 포도 결정) · `ReelCaptionSection`이 쓰지 않으면서 읽거나 만들어 넘기는 값이 있었다. 화면 크기와 안전 영역은 두 캡션이 직접 읽는다. 표시 컴포넌트인 `PostGrid`와 `PlaceListRow`도 화면 크기를 직접 읽는다. 글은 게시물을 받아 `getCaptionTexts`로 만든다. 접힌 캡션의 위치와 투명도는 그 컴포넌트만 써서 안으로 옮겼다. 대신 Section의 props 5개 중 `reel`과 `sheetTop` 2개가 지나가기만 하는데, 절반이 안 되고 한 단계뿐이라 기준 1의 신호에는 걸리지 않는다
+- 2026-12-28 · 접힌 캡션이 사라지는지 보는 테스트 2개를 옮기기 전 코드에서 먼저 통과시킴 · 그 전에는 캡션이나 시트를 펼쳐도 접힌 캡션이 남게 바꿔도 테스트가 모두 통과했다
+- 2026-12-28 · `ReelPostImage`와 `ReelTopBar`는 이번에 바꾸지 않음 · 이번에 정한 범위는 두 캡션이다. 이 둘도 화면 크기나 안전 영역을 Screen에서 props로 받는다. 직접 읽게 하면 props가 4개에서 1개, 3개에서 2개가 되고, 임시로 바꿔 보니 그린 결과가 같았다. 포도에게 알렸다

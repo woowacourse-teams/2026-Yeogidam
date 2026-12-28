@@ -1,4 +1,6 @@
 import {colors} from '@design-system/tokens';
+import {normalizeReelCaption} from '../../entities/content/title';
+import type {HistoryReel} from '../../entities/content/types';
 
 // 릴스 상세의 여러 컴포넌트가 함께 쓰는 배치 상수와 순수 함수입니다.
 
@@ -17,6 +19,17 @@ export function getSheetTops(windowHeight: number) {
   return {
     collapsedTop: Math.round(windowHeight * COLLAPSED_RATIO),
     expandedTop: Math.round(windowHeight * EXPANDED_RATIO),
+  };
+}
+
+/** 접힌 캡션과 펼친 캡션이 함께 그리는 작성자와 캡션 글입니다. */
+export function getCaptionTexts(reel: HistoryReel) {
+  const username = reel.instagram_author_username;
+  return {
+    author: username ? `@${username}` : null,
+    // 스크린 리더가 '@'를 '골뱅이'로 읽지 않도록 이름만 따로 읽어 줍니다.
+    authorAccessibilityLabel: username ? `작성자 ${username}` : null,
+    caption: normalizeReelCaption(reel.instagram_description),
   };
 }
 

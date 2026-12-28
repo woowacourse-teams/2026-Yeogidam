@@ -36,6 +36,7 @@ import {
 } from '../src/pages/reel-detail/ReelDetailScreen';
 import {ReelPostImage} from '../src/pages/reel-detail/components/ReelPostImage';
 import {
+  getCaptionTexts,
   getSheetTops,
   shouldCaptureCaptionDismissDrag,
 } from '../src/pages/reel-detail/reelDetailLayout';
@@ -174,6 +175,21 @@ test('캡션 앞의 군더더기와 끝의 따옴표를 걷어내고 보여 준�
   expect(all).toContain('성수 카페 모음\n1. 카페 온월');
   expect(all.some(text => text.includes('on Instagram'))).toBe(false);
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('작성자는 @를 붙여 보여 주고 읽을 때는 이름만 읽으며, 없으면 만들지 않는다', () => {
+  expect(getCaptionTexts(reel)).toEqual({
+    author: '@seongsu_cafe',
+    authorAccessibilityLabel: '작성자 seongsu_cafe',
+    caption: LONG_CAPTION,
+  });
+  expect(
+    getCaptionTexts({
+      ...reel,
+      instagram_author_username: null,
+      instagram_description: null,
+    }),
+  ).toEqual({author: null, authorAccessibilityLabel: null, caption: ''});
 });
 
 describe('접힌 캡션 말줄임', () => {

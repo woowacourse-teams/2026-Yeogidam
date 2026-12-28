@@ -1,12 +1,9 @@
 import React, {useEffect, useRef} from 'react';
-import {Animated, type Text as RNText, useWindowDimensions} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {Animated, type Text as RNText} from 'react-native';
 
 import {useScreenAnalytics} from '../../../analytics/uiEvents';
-import {normalizeReelCaption} from '../../../entities/content/title';
 import type {HistoryReel} from '../../../entities/content/types';
 import {announce, focusAccessibility} from '../../../lib/accessibility';
-import {getSheetTops} from '../reelDetailLayout';
 import {ReelCaptionOverlay} from './ReelCaptionOverlay';
 import {ReelCollapsedCaption} from './ReelCollapsedCaption';
 
@@ -36,24 +33,11 @@ export function ReelCaptionSection({
   sheetTop,
 }: ReelCaptionSectionProps) {
   const analytics = useScreenAnalytics('reel_detail');
-  const {top: topInset} = useSafeAreaInsets();
-  const {height: windowHeight, width: windowWidth} = useWindowDimensions();
-  const {collapsedTop, expandedTop} = getSheetTops(windowHeight);
   // 🤝 캡션 펼침 진행도(접힘 0 ↔ 펼침 1). 펼친 캡션의 막 투명도와 접힌 캡션을 숨기는 투명도가 함께 씁니다.
   const captionProgress = useRef(new Animated.Value(0)).current;
   // 캡션을 펼치고 접을 때 스크린 리더 포커스를 옮길 곳. 두 캡션이 각자의 글자에 붙입니다.
   const collapsedCaptionRef = useRef<RNText>(null);
   const fullCaptionRef = useRef<RNText>(null);
-
-  // 🤝 작성자와 캡션 글. 접힌 캡션과 펼친 캡션이 함께 그립니다.
-  const caption = normalizeReelCaption(reel.instagram_description);
-  const author = reel.instagram_author_username
-    ? `@${reel.instagram_author_username}`
-    : null;
-  // 스크린 리더가 '@'를 '골뱅이'로 읽지 않도록 이름만 따로 읽어 줍니다.
-  const authorAccessibilityLabel = reel.instagram_author_username
-    ? `작성자 ${reel.instagram_author_username}`
-    : null;
 
   useEffect(() => {
     // 시트 위치(sheetTop)와 함께 접힌 캡션의 투명도를 계산하므로 같은 JS 드라이버를 씁니다.
@@ -77,45 +61,23 @@ export function ReelCaptionSection({
     }
   };
 
-  // 시트를 끌어올릴수록 캡션은 사라집니다.
-  const captionOpacity = sheetTop.interpolate({
-    inputRange: [expandedTop, collapsedTop],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-  // 캡션이 펼쳐진 동안은 접힌 캡션이 어두운 막 뒤로 비쳐 겹쳐 보이지 않게 숨깁니다.
-  const infoOpacity = Animated.multiply(
-    captionOpacity,
-    captionProgress.interpolate({inputRange: [0, 1], outputRange: [1, 0]}),
-  );
-  const overlayBottom = Animated.subtract(windowHeight, sheetTop);
-
   return (
     <>
       <ReelCollapsedCaption
-        author={author}
-        authorAccessibilityLabel={authorAccessibilityLabel}
-        bottom={overlayBottom}
-        caption={caption}
         collapsedCaptionRef={collapsedCaptionRef}
         hidden={isSheetExpanded || isOpen}
         onOpen={() => toggleCaption(true)}
-        opacity={infoOpacity}
-        windowWidth={windowWidth}
+        progress={captionProgress}
+        reel={reel}
+        sheetTop={sheetTop}
       />
 
       <ReelCaptionOverlay
-        author={author}
-        authorAccessibilityLabel={authorAccessibilityLabel}
-        caption={caption}
-        collapsedTop={collapsedTop}
-        createdAt={reel.created_at}
         fullCaptionRef={fullCaptionRef}
         isOpen={isOpen}
         onClose={() => toggleCaption(false)}
         progress={captionProgress}
-        topInset={topInset}
-        windowHeight={windowHeight}
+        reel={reel}
       />
     </>
   );
