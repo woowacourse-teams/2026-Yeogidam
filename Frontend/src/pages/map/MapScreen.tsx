@@ -710,145 +710,70 @@ export function MapScreen({
     };
   }, [analytics, backAction, goBack, isActive, onNestedBackStateChange]);
 
-  // 지도입니다. 시트 밖(밑)에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다.
-  const renderMap = () => {
-    const selectedPlaceId = openedPlace?.place.id;
-    if (isPlaceDetailVisible && !detailCameraRef.current) {
-      // Keep the map padding unchanged while the detail sheet opens.
-      const markerCamera =
-        listPlaceCameraRef.current?.placeId === selectedPlaceId
-          ? listPlaceCameraRef.current?.camera ?? null
-          : markerCameraRef.current?.placeId === selectedPlaceId
-          ? markerCameraRef.current?.camera ?? null
-          : null;
-      detailCameraRef.current = {
-        ...(markerCamera ?? lastMapCameraRef.current),
-      };
+  const selectedPlaceId = openedPlace?.place.id;
+  if (isPlaceDetailVisible && !detailCameraRef.current) {
+    // Keep the map padding unchanged while the detail sheet opens.
+    const markerCamera =
+      listPlaceCameraRef.current?.placeId === selectedPlaceId
+        ? listPlaceCameraRef.current?.camera ?? null
+        : markerCameraRef.current?.placeId === selectedPlaceId
+        ? markerCameraRef.current?.camera ?? null
+        : null;
+    detailCameraRef.current = {
+      ...(markerCamera ?? lastMapCameraRef.current),
+    };
+  }
+  const cameraBottomInset =
+    isPlaceDetailVisible && detailCameraRef.current
+      ? detailCameraRef.current.bottomInset
+      : isSheetExpanded
+      ? 0
+      : sheetLayout.visibleHeights[snapIndex];
+
+  const handlePressMarker = (placeId: string, camera: MapCamera) => {
+    const place = markerPlaces.find(candidate => candidate.id === placeId);
+    if (!place) return;
+
+    const viewContext = place.savedPlaceId
+      ? {
+          placeId: place.id,
+          savedPlaceId: place.savedPlaceId,
+          placeViewId: uuidv4(),
+          source: 'map_marker' as const,
+        }
+      : null;
+    if (viewContext) {
+      captureSavedPlaceSelected(posthog, viewContext);
     }
-    const cameraBottomInset =
-      isPlaceDetailVisible && detailCameraRef.current
-        ? detailCameraRef.current.bottomInset
-        : isSheetExpanded
-        ? 0
-        : sheetLayout.visibleHeights[snapIndex];
-    return (
-      <MapView
-        bottom={bottomNavigationOffset}
-        latitude={mapCenter.latitude}
-        longitude={mapCenter.longitude}
-        zoomLevel={mapZoomLevel}
-        cameraMoveRequestId={cameraMoveRequestId}
-        cameraFitPointsJson={cameraFitPointsJson}
-        cameraFitRequestId={cameraFitRequestId}
-        cameraBottomInset={cameraBottomInset}
-        places={markerPlaces}
-        selectedPlaceId={selectedPlaceId}
-        pinColorByPlaceId={pinColorByPlaceId}
-        showsCurrentLocation={locationGranted}
-        currentLocationRequestId={currentLocationRequestId}
-        onMapError={message => {
-          if (!isActive) return;
-          setMapMessage(message);
-        }}
-        onPressMarker={(placeId, camera) => {
-          const place = markerPlaces.find(
-            candidate => candidate.id === placeId,
-          );
-          if (!place) return;
 
-          const viewContext = place.savedPlaceId
-            ? {
-                placeId: place.id,
-                savedPlaceId: place.savedPlaceId,
-                placeViewId: uuidv4(),
-                source: 'map_marker' as const,
-              }
-            : null;
-          if (viewContext) {
-            captureSavedPlaceSelected(posthog, viewContext);
-          }
-
-          listPlaceCameraRef.current = null;
-          markerCameraRef.current = { placeId: place.id, camera };
-          openPlace(place, viewContext);
-        }}
-        onPanStart={() => {
-          if (!isActive) return;
-          // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
-          Keyboard.dismiss();
-          // 중간 높이 시트는 지도를 가리지 않도록 접습니다.
-          setSnapIndex(current => (current === 1 ? 2 : current));
-        }}
-        onCameraChange={(camera, bounds) => {
-          if (!isActive) return;
-          // 제스처 중에는 범위를 모르므로 이전 범위를 바로 지웁니다.
-          if (!bounds) {
-            setVisibleBounds(null);
-            return;
-          }
-          lastMapCameraRef.current = {
-            ...camera,
-            bottomInset: cameraBottomInset,
-          };
-          setVisibleBounds(bounds);
-        }}
-      />
-    );
+    listPlaceCameraRef.current = null;
+    markerCameraRef.current = { placeId: place.id, camera };
+    openPlace(place, viewContext);
   };
 
-  // 시트 위에 뜨는 것들입니다. 스택 밖에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다.
-  const renderMapOverlay = () => {
-    return (
-      <View style={styles.mapOverlay} pointerEvents="box-none">
-        <CurrentLocationButton
-          translateY={sheetTranslateY}
-          bottom={sheetLayout.height + 16}
-          topInset={topInset}
-          disabled={isSheetExpanded}
-          onPress={handleCurrentLocation}
-        />
-        <View pointerEvents="box-none" style={styles.searchOverlay}>
-          <MapSearchBar
-            keywordStore={searchKeywordStore}
-            onChangeText={handleSearchKeywordChange}
-            onFocus={() => setIsSearchFocused(true)}
-            onBlur={() => setIsSearchFocused(false)}
-            onSubmit={handleSearch}
-            topInset={topInset}
-            onPressBack={
-              hasActiveSearch ||
-              isSearchFocused ||
-              isPlaceDetailVisible ||
-              openedFolderId !== null
-                ? goBack
-                : undefined
-            }
-          />
-          <CategoryFilterChips
-            categories={PLACE_CATEGORIES}
-            selectedCategory={selectedCategory}
-            onSelectCategory={handleSelectCategory}
-            style={{
-              marginTop:
-                topInset +
-                SEARCH_BAR_TOP_GAP +
-                SEARCH_BAR_HEIGHT +
-                CATEGORY_CHIPS_TOP_GAP,
-            }}
-          />
-        </View>
-        {mapMessage ? (
-          <MapMessage
-            message={mapMessage}
-            top={topInset + 72}
-            onClose={() => {
-              analytics.button('close_message');
-              setMapMessage(null);
-            }}
-          />
-        ) : null}
-      </View>
-    );
+  const handleMapPanStart = () => {
+    if (!isActive) return;
+    // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
+    Keyboard.dismiss();
+    // 중간 높이 시트는 지도를 가리지 않도록 접습니다.
+    setSnapIndex(current => (current === 1 ? 2 : current));
+  };
+
+  const handleMapCameraChange = (
+    camera: Omit<MapCamera, 'bottomInset'>,
+    bounds: MapVisibleBounds | null,
+  ) => {
+    if (!isActive) return;
+    // 제스처 중에는 범위를 모르므로 이전 범위를 바로 지웁니다.
+    if (!bounds) {
+      setVisibleBounds(null);
+      return;
+    }
+    lastMapCameraRef.current = {
+      ...camera,
+      bottomInset: cameraBottomInset,
+    };
+    setVisibleBounds(bounds);
   };
 
   // 폴더 목록에서 사라진 폴더(지운 직후 등)의 페이지는 그리지 않습니다.
@@ -934,64 +859,144 @@ export function MapScreen({
     );
   };
 
-  // 시트 하나를 위아래로 끌고(MapBottomSheet), 그 안에 페이지(목록 · 폴더 상세 · 장소 상세)를 쌓습니다(SwipeBackStack).
-  // 뒤로 스와이프하면 시트 안의 내용만 옆으로 밀립니다.
-  const renderSheet = () => {
-    const layerKeys = getMapLayerKeys(sheetLayers);
-    return (
-      <MapBottomSheet
-        layout={sheetLayout}
-        translateY={sheetTranslateY}
-        snapIndex={snapIndex}
-        onSnapChange={setSnapIndex}
-        hasDetail={isPlaceDetailVisible}
-        onGuestExpandInteraction={isGuest ? showGuestLoginPrompt : undefined}
-      >
-        {sheet => (
-          <SwipeBackStack
-            activeKey={layerKeys.activeKey}
-            // 스와이프는 페이지만 닫습니다. 높이·검색 같은 상태는 되돌리지 않습니다.
-            backKey={layerKeys.backKey}
-            onSwipeStart={sheet.redraw}
-            transitionKey={snapIndex}
-            onBack={popLayer}
-            enabled={isActive}
-            // 시트 카드 안에서 내용만 넘어가므로 카드 배경색과 옅은 그림자만 씁니다.
-            appearance="sheet"
-            topCornerRadius={SHEET_CORNER_RADIUS}
-            // 스택이 시트 안에 있어 시트에 닿은 터치만 받으므로 따로 영역을 두지 않습니다.
-            // 시트가 움직여도 스택의 화면 위치를 다시 재지 않기 때문이기도 합니다.
-            screens={[
-              {
-                key: 'placeFolderList',
-                content: renderSheetListPage(sheet, openedFolderItem !== null),
-              },
-              ...(openedFolderItem
-                ? [{ key: 'folderDetail', content: renderSheetListPage(sheet) }]
-                : []),
-              ...(openedPlace
-                ? [
-                    {
-                      key: 'placeDetail',
-                      content: renderPlaceDetailPage(sheet),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        )}
-      </MapBottomSheet>
-    );
-  };
+  const layerKeys = getMapLayerKeys(sheetLayers);
 
   return (
     <View
       style={styles.container}
       onLayout={event => setMapHeight(event.nativeEvent.layout.height)}
     >
-      {mapHeight > 0 ? renderMap() : null}
-      {mapHeight > 0 ? renderSheet() : null}
-      {mapHeight > 0 ? renderMapOverlay() : null}
+      {mapHeight > 0 ? (
+        <>
+          {/* 지도입니다. 시트 밖(밑)에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다. */}
+          <MapView
+            bottom={bottomNavigationOffset}
+            latitude={mapCenter.latitude}
+            longitude={mapCenter.longitude}
+            zoomLevel={mapZoomLevel}
+            cameraMoveRequestId={cameraMoveRequestId}
+            cameraFitPointsJson={cameraFitPointsJson}
+            cameraFitRequestId={cameraFitRequestId}
+            cameraBottomInset={cameraBottomInset}
+            places={markerPlaces}
+            selectedPlaceId={selectedPlaceId}
+            pinColorByPlaceId={pinColorByPlaceId}
+            showsCurrentLocation={locationGranted}
+            currentLocationRequestId={currentLocationRequestId}
+            onMapError={message => {
+              if (!isActive) return;
+              setMapMessage(message);
+            }}
+            onPressMarker={handlePressMarker}
+            onPanStart={handleMapPanStart}
+            onCameraChange={handleMapCameraChange}
+          />
+          {/* 시트 하나를 위아래로 끌고(MapBottomSheet), 그 안에 페이지(목록 · 폴더 상세 · 장소 상세)를 쌓습니다(SwipeBackStack).
+              뒤로 스와이프하면 시트 안의 내용만 옆으로 밀립니다. */}
+          <MapBottomSheet
+            layout={sheetLayout}
+            translateY={sheetTranslateY}
+            snapIndex={snapIndex}
+            onSnapChange={setSnapIndex}
+            hasDetail={isPlaceDetailVisible}
+            onGuestExpandInteraction={
+              isGuest ? showGuestLoginPrompt : undefined
+            }
+          >
+            {sheet => (
+              <SwipeBackStack
+                activeKey={layerKeys.activeKey}
+                // 스와이프는 페이지만 닫습니다. 높이·검색 같은 상태는 되돌리지 않습니다.
+                backKey={layerKeys.backKey}
+                onSwipeStart={sheet.redraw}
+                transitionKey={snapIndex}
+                onBack={popLayer}
+                enabled={isActive}
+                // 시트 카드 안에서 내용만 넘어가므로 카드 배경색과 옅은 그림자만 씁니다.
+                appearance="sheet"
+                topCornerRadius={SHEET_CORNER_RADIUS}
+                // 스택이 시트 안에 있어 시트에 닿은 터치만 받으므로 따로 영역을 두지 않습니다.
+                // 시트가 움직여도 스택의 화면 위치를 다시 재지 않기 때문이기도 합니다.
+                screens={[
+                  {
+                    key: 'placeFolderList',
+                    content: renderSheetListPage(
+                      sheet,
+                      openedFolderItem !== null,
+                    ),
+                  },
+                  ...(openedFolderItem
+                    ? [
+                        {
+                          key: 'folderDetail',
+                          content: renderSheetListPage(sheet),
+                        },
+                      ]
+                    : []),
+                  ...(openedPlace
+                    ? [
+                        {
+                          key: 'placeDetail',
+                          content: renderPlaceDetailPage(sheet),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+          </MapBottomSheet>
+          {/* 시트 위에 뜨는 것들입니다. 스택 밖에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다. */}
+          <View style={styles.mapOverlay} pointerEvents="box-none">
+            <CurrentLocationButton
+              translateY={sheetTranslateY}
+              bottom={sheetLayout.height + 16}
+              topInset={topInset}
+              disabled={isSheetExpanded}
+              onPress={handleCurrentLocation}
+            />
+            <View pointerEvents="box-none" style={styles.searchOverlay}>
+              <MapSearchBar
+                keywordStore={searchKeywordStore}
+                onChangeText={handleSearchKeywordChange}
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
+                onSubmit={handleSearch}
+                topInset={topInset}
+                onPressBack={
+                  hasActiveSearch ||
+                  isSearchFocused ||
+                  isPlaceDetailVisible ||
+                  openedFolderId !== null
+                    ? goBack
+                    : undefined
+                }
+              />
+              <CategoryFilterChips
+                categories={PLACE_CATEGORIES}
+                selectedCategory={selectedCategory}
+                onSelectCategory={handleSelectCategory}
+                style={{
+                  marginTop:
+                    topInset +
+                    SEARCH_BAR_TOP_GAP +
+                    SEARCH_BAR_HEIGHT +
+                    CATEGORY_CHIPS_TOP_GAP,
+                }}
+              />
+            </View>
+            {mapMessage ? (
+              <MapMessage
+                message={mapMessage}
+                top={topInset + 72}
+                onClose={() => {
+                  analytics.button('close_message');
+                  setMapMessage(null);
+                }}
+              />
+            ) : null}
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
