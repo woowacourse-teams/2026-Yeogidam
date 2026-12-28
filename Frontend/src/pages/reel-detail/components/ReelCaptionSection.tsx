@@ -2,6 +2,7 @@ import React, {useEffect, useRef} from 'react';
 import {Animated, type Text as RNText, useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import {useScreenAnalytics} from '../../../analytics/uiEvents';
 import {normalizeReelCaption} from '../../../entities/content/title';
 import type {HistoryReel} from '../../../entities/content/types';
 import {announce, focusAccessibility} from '../../../lib/accessibility';
@@ -24,7 +25,6 @@ type ReelCaptionSectionProps = {
   isSheetExpanded: boolean;
   /** 시트 윗선의 y 위치. 접힌 캡션이 시트를 따라 움직이고, 시트를 끌어올릴수록 사라집니다. */
   sheetTop: Animated.Value;
-  trackButton: (buttonName: string) => void;
 };
 
 /** 게시물의 캡션 영역입니다. 시트 바로 위에 두 줄로 접어 두고, 누르면 이미지 위에 전체를 펼칩니다. */
@@ -34,8 +34,8 @@ export function ReelCaptionSection({
   onOpenChange,
   isSheetExpanded,
   sheetTop,
-  trackButton,
 }: ReelCaptionSectionProps) {
+  const analytics = useScreenAnalytics('reel_detail');
   const {top: topInset} = useSafeAreaInsets();
   const {height: windowHeight, width: windowWidth} = useWindowDimensions();
   const {collapsedTop, expandedTop} = getSheetTops(windowHeight);
@@ -66,7 +66,7 @@ export function ReelCaptionSection({
 
   // 사용자가 캡션을 펼치고 접을 때만 씁니다. 시트를 펼쳐서 닫힐 때는 Screen이 isOpen만 바꿉니다.
   const toggleCaption = (open: boolean) => {
-    trackButton(open ? 'caption_open' : 'caption_close');
+    analytics.button(open ? 'caption_open' : 'caption_close');
     onOpenChange(open);
     if (open) {
       // 펼친 캡션 본문부터 바로 읽도록 포커스를 옮깁니다.

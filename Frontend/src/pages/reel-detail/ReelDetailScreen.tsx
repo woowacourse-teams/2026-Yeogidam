@@ -105,7 +105,6 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
           onOpenChange={setIsCaptionOpen}
           reel={reel}
           sheetTop={sheetTop}
-          trackButton={analytics.button}
         />
 
         <ReelTopBar
@@ -142,8 +141,6 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
               snapSheet(!isSheetExpanded);
             }}
             reel={reel}
-            trackButton={analytics.button}
-            trackModal={analytics.modal}
           />
         </Animated.View>
       </View>

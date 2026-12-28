@@ -4,39 +4,39 @@ import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
+import {useScreenAnalytics} from '../../../analytics/uiEvents';
 import type {HistoryReel} from '../../../entities/content/types';
 import {showAlert} from '../../../lib/app-alert';
 import {useReelReport} from '../useReelReport';
 
 type ReelReportSectionProps = {
   reel: HistoryReel;
-  trackButton: (buttonName: string) => void;
-  trackModal: (modalName: string) => void;
 };
 
 /** 장소 목록 아래 "장소가 빠졌거나 잘못 찾았나요?" 제보 영역. 확인창을 띄우고 제보를 보냅니다. */
-export function ReelReportSection({reel, trackButton, trackModal}: ReelReportSectionProps) {
+export function ReelReportSection({reel}: ReelReportSectionProps) {
+  const analytics = useScreenAnalytics('reel_detail');
   const {isReported, isReporting, report} = useReelReport(reel);
 
   const confirmReport = useCallback(() => {
     if (isReported || isReporting) return;
-    trackButton('report');
-    trackModal('report_confirm');
+    analytics.button('report');
+    analytics.modal('report_confirm');
     showAlert('제보할까요?', '', [
       {
         text: '취소',
         style: 'cancel',
-        onPress: () => trackButton('report_confirm_cancel'),
+        onPress: () => analytics.button('report_confirm_cancel'),
       },
       {
         text: '확인',
         onPress: () => {
-          trackButton('report_confirm_ok');
+          analytics.button('report_confirm_ok');
           report();
         },
       },
     ]);
-  }, [isReported, isReporting, report, trackButton, trackModal]);
+  }, [isReported, isReporting, report, analytics]);
 
   return (
     <View style={styles.reportSection}>

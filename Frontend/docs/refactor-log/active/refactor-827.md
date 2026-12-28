@@ -60,7 +60,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | `isReporting`, `reportHistoryReel` 호출과 결과 분석 | 훅(`useReelReport`)으로 빼고 Section에서 부름(어디서 부르나 1번) | 서버 호출이 있다. 제보 영역만 쓴다 |
 | 이미 제보했는지: `isReported`, `reel.reported` 맞추기 effect, `App.tsx`의 `reportedReelIdsRef` | 새 store `reportedReelStore`로 옮기고 훅이 읽음(어디서 부르나 3번) | 릴스 상세가 닫힌 뒤에도 남아야 하고, 보관함, 히스토리, 장소 상세 어디서 다시 열어도 같아야 한다 |
 | 제보 영역을 보일지 `visible` | 없앰. 장소를 다 불러왔을 때만 `ReelReportSection`을 그림 | 제보 상태를 잃지 않으려고 늘 그려 두던 것이다. "제보 완료"인지는 이제 store에 있다. 보내는 중인지(`isReporting`)는 영역이 사라지면 함께 사라지지만, 그때 또 제보해도 성공으로 처리된다 |
-| 확인창과 버튼 분석(`trackButton`, `trackModal`) | Section에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 `report()`를 부른다 |
+| 확인창과 버튼 분석 | Section에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 `report()`를 부른다. 분석 함수는 `ReelCaptionSection`, `ReelPlacesSection`과 똑같이 `useScreenAnalytics('reel_detail')`로 직접 얻는다 |
 
 ### 표시 컴포넌트
 
@@ -78,7 +78,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 히스토리 실패 상세의 제보(`HistoryFailureActionsSection`의 상태와 `HistoryScreen`의 `onReported`) → 기준 3에서 합칠지 볼 때 함께
   - `React.memo`, `CopyToastProvider` 값 고정 → `memo`, `useCallback`을 넣는 조건은 AGENTS.md "아직 정하지 않은 것"이다. Provider는 `place-detail` 폴더라 범위 밖이기도 하다
   - Screen의 다시 export 4개(`App.tsx`와 테스트가 import)
-- 렌더 수 테스트가 `useScreenAnalytics('reel_detail')` 호출 수로 Screen 렌더를 세므로, 새 훅은 이것을 부르지 않고 Screen의 `analytics`를 인자로 받는다
+- 렌더 수 테스트가 Screen 렌더를 세는 방법은 `useScreenAnalytics('reel_detail')` 호출 수에서 `ReelDetailScreen` 호출 수로 바꾼다. `useReelSheet`는 Screen이 부르는 훅이라 Screen의 `analytics`를 그대로 인자로 받는다
 
 ## 계획
 - [x] 1. `useReelReport`로 제보 상태와 API 호출 빼기
@@ -91,7 +91,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 8. 제보 실패, 다른 화면에서 다시 열기, 로그아웃을 보는 테스트를 먼저 만든 뒤, 제보한 게시물을 `reportedReelStore`로 옮기기
 - [x] 9. 사진 비율마다 위치와 높이를 보는 테스트를 먼저 만든 뒤, `ReelPostImage`의 사진 위치 계산을 `getPostImageFrame`으로 빼기
 - [x] 10. 캡션과 장소 영역의 위치를 보는 테스트를 먼저 만든 뒤, 두 Section이 화면 크기와 안전 영역을 직접 읽게 하기. 시트 위치 계산은 `getSheetTops`로 빼기
-- [ ] 11. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
+- [x] 11. 분석 이벤트의 화면 이름을 보는 테스트를 먼저 만들고 렌더 수 테스트가 Screen 렌더를 세는 방법을 바꾼 뒤, 세 Section이 분석 함수를 직접 얻게 하기
+- [ ] 12. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -114,7 +115,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 장소 영역의 props | (?<=type ReelPlacesSectionProps = \{[^}]*)\n  \w+\??: | src/pages/reel-detail/components/ReelPlacesSection.tsx
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. `ReelPlacesSection`의 props는 11 → 7. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 159, `ReelPlacesSection` 302 → 202, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 110줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
+지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. `ReelPlacesSection`의 props는 11 → 5. 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 156, `ReelPlacesSection` 302 → 196, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 101줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -142,3 +143,6 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 게시물 사진의 위치와 높이 계산을 `ReelPostImage`에서 순수 함수 `getPostImageFrame`으로 뺌(포도 결정) · 기준 2의 "상태 없이 계산만 하면 순수 함수로 뺀다"에 해당한다. 계획을 세울 때 이 컴포넌트는 상태만 보고 계산을 빠뜨렸다. 이 계산을 보는 테스트가 없어서, 사진 비율마다 위치와 높이를 보는 테스트 6개를 빼기 전 코드에서 먼저 통과시켰다
 - 2026-12-28 · 화면 크기, 안전 영역, 시트 위치를 props로 받지 않고 `ReelCaptionSection`과 `ReelPlacesSection`이 직접 읽음(포도 결정) · props가 11개와 10개였고, 그중 5개와 3개가 이 값이었다. 지나가기만 하는 props는 2개와 1개라 기준 1의 신호에는 걸리지 않는다. 그래도 Screen에서 받을 이유가 없는 값이고, 다른 화면의 Section은 이미 직접 읽는다. `ReelCaptionSection`이 읽은 `topInset`과 `windowWidth`는 표시 컴포넌트에 한 번 넘긴다
 - 2026-12-28 · 이 위치들을 보는 테스트 5개를 옮기기 전 코드에서 먼저 통과시킴 · 그 전에는 장소 영역이 펼친 시트의 위치를 쓰거나 위쪽과 아래쪽 안전 영역을 바꿔 써도 테스트가 모두 통과했다
+- 2026-12-28 · 분석 함수를 props로 받지 않고 `ReelCaptionSection`, `ReelPlacesSection`, `ReelReportSection`이 `useScreenAnalytics('reel_detail')`로 직접 얻음(#763의 2026-12-14 결정을 바꿈, 포도 결정) · props로 받은 이유는 렌더 수 테스트가 이 훅의 호출 수로 Screen 렌더를 세는 것 하나였다. 그대로 두고 옮기면 화면을 여는 동안의 Screen 렌더가 1번에서 7번으로 잘못 세어진다. 이제 테스트가 `ReelDetailScreen`이 불린 횟수를 센다. 옮기기 전 코드를 두 방법으로 재니 15개 값이 모두 같았다. 분석 문서(`docs/posthog/UI_EVENTS.md`)도 컴포넌트에서 이 훅을 부르라고 적었다
+- 2026-12-28 · 두 Section에 남은 props는 5개씩이다 · 캡션은 `reel`, `isOpen`, `onOpenChange`, `isSheetExpanded`, `sheetTop`, 장소는 `reel`, `isSheetExpanded`, `onToggleSheet`, `onOpenPlace`, `onNotice`다. 게시물이거나, Screen이 가진 상태이거나, Screen이 하는 일이다. 지나가기만 하는 props는 없다
+- 2026-12-28 · 히스토리의 `HistoryFailureActionsSection`은 그대로 `trackButton`, `trackModal`을 props로 받음 · 같은 이유로 #762에서 정한 것이라 히스토리에 기준 2를 적용할 때(#828) 본다

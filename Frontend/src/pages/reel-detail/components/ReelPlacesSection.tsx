@@ -5,6 +5,7 @@ import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
+import {useScreenAnalytics} from '../../../analytics/uiEvents';
 import {PlaceListRow} from '../../../components/place/PlaceListRow';
 import {historyReelPlaceToPlace} from '../../../entities/content/convert';
 import type {HistoryReel} from '../../../entities/content/types';
@@ -24,8 +25,6 @@ type ReelPlacesSectionProps = {
   onOpenPlace?: (place: Place) => void;
   /** 북마크 결과를 화면 아래 토스트로 띄웁니다. 토스트는 Screen이 그립니다. */
   onNotice: (message: string) => void;
-  trackButton: (buttonName: string) => void;
-  trackModal: (modalName: string) => void;
 };
 
 /** 아래 시트의 "찾은 장소" 영역. 장소를 불러와 목록으로 보여 주고, 북마크와 제보를 받습니다. */
@@ -35,9 +34,8 @@ export function ReelPlacesSection({
   onToggleSheet,
   onOpenPlace,
   onNotice,
-  trackButton,
-  trackModal,
 }: ReelPlacesSectionProps) {
+  const analytics = useScreenAnalytics('reel_detail');
   // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
   const isGuest = useIsGuest();
   const screenReaderEnabled = useScreenReaderEnabled();
@@ -141,7 +139,7 @@ export function ReelPlacesSection({
                       accessibilityRole="button"
                       disabled={savingPlaceIds.has(place.id)}
                       onPress={() => {
-                        trackButton(
+                        analytics.button(
                           item.savedPlaceId ? 'unbookmark_place' : 'bookmark_place',
                         );
                         toggleSavedPlace(item);
@@ -162,11 +160,7 @@ export function ReelPlacesSection({
         {placesState.status === 'ready' &&
         reel.processing_status === 'COMPLETED' &&
         !isGuest ? (
-          <ReelReportSection
-            reel={reel}
-            trackButton={trackButton}
-            trackModal={trackModal}
-          />
+          <ReelReportSection reel={reel} />
         ) : null}
       </ScrollView>
     </>
