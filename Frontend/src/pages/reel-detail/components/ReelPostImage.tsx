@@ -1,32 +1,31 @@
 import React, {useState} from 'react';
-import {Image, StyleSheet} from 'react-native';
+import {Image, StyleSheet, useWindowDimensions} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 
 import {colors} from '@design-system/tokens';
 import type {HistoryReel} from '../../../entities/content/types';
-import {CAPTION_SCRIM_COLOR, getPostImageFrame, SHEET_RADIUS} from '../reelDetailLayout';
+import {
+  CAPTION_SCRIM_COLOR,
+  getPostImageFrame,
+  getSheetTops,
+  SHEET_RADIUS,
+} from '../reelDetailLayout';
 
 const CAPTION_SHADE_SOLID_START = 0.6;
 const BACKDROP_BLUR_RADIUS = 24;
 
 type ReelPostImageProps = {
   reel: HistoryReel;
-  /** 접힌 시트의 윗선 y 위치. 게시물 이미지는 이 위쪽 공간에 놓습니다. */
-  collapsedTop: number;
-  windowWidth: number;
-  windowHeight: number;
 };
 
 /**
  * 시트 뒤에 깔리는 게시물 이미지 영역입니다. 흐린 배경, 게시물 이미지, 캡션 아래 그늘을 그리고,
  * 불러온 이미지의 비율에 맞춰 위치를 정합니다.
  */
-export function ReelPostImage({
-  reel,
-  collapsedTop,
-  windowWidth,
-  windowHeight,
-}: ReelPostImageProps) {
+export function ReelPostImage({reel}: ReelPostImageProps) {
+  const {height: windowHeight, width: windowWidth} = useWindowDimensions();
+  // 게시물 이미지는 접힌 시트의 위쪽 공간에 놓습니다.
+  const {collapsedTop} = getSheetTops(windowHeight);
   const [postImageRatio, setPostImageRatio] = useState<number | null>(null);
   const thumbnail = reel.local_thumbnail_source
     ? reel.local_thumbnail_source

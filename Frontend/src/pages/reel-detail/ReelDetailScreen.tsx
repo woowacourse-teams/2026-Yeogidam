@@ -41,7 +41,7 @@ type ReelDetailScreenProps = {
 export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenProps) {
   const analytics = useScreenAnalytics('reel_detail');
   const insets = useSafeAreaInsets();
-  const {height: windowHeight, width: windowWidth} = useWindowDimensions();
+  const {height: windowHeight} = useWindowDimensions();
   const {collapsedTop, expandedTop} = getSheetTops(windowHeight);
 
   // 🤝 캡션을 펼쳤는지(배치 상태). 캡션 영역과 시트 끌기가 함께 씁니다.
@@ -92,12 +92,7 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
   return (
     <CopyToastProvider bottomOffset={insets.bottom + 16} notice={notice}>
       <View style={styles.container} {...panHandlers}>
-        <ReelPostImage
-          collapsedTop={collapsedTop}
-          reel={reel}
-          windowHeight={windowHeight}
-          windowWidth={windowWidth}
-        />
+        <ReelPostImage reel={reel} />
 
         <ReelCaptionSection
           isOpen={isCaptionOpen}
@@ -113,7 +108,6 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
             onBack();
           }}
           onPressOriginal={reel.instagram_url ? openOriginal : undefined}
-          top={insets.top + 4}
         />
 
         <Animated.View

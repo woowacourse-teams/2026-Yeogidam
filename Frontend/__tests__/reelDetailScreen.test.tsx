@@ -344,7 +344,7 @@ test('이미지 영역에는 원본 이동 터치가 없고 재생 버튼도 없
 });
 
 describe('게시물 사진의 위치와 높이', () => {
-  // 접힌 시트의 윗선이 600일 때입니다. size가 없으면 사진을 아직 불러오기 전입니다.
+  // 화면 높이가 844라 접힌 시트의 윗선이 600일 때입니다. size가 없으면 사진을 아직 불러오기 전입니다.
   async function photoFrame({
     size,
     windowWidth = 390,
@@ -352,16 +352,12 @@ describe('게시물 사진의 위치와 높이', () => {
     size?: {width: number; height: number};
     windowWidth?: number;
   }) {
+    jest
+      .spyOn(Dimensions, 'get')
+      .mockReturnValue({width: windowWidth, height: 844, scale: 3, fontScale: 1});
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <ReelPostImage
-          collapsedTop={600}
-          reel={reel}
-          windowHeight={844}
-          windowWidth={windowWidth}
-        />,
-      );
+      renderer = ReactTestRenderer.create(<ReelPostImage reel={reel} />);
     });
     const photo = () =>
       renderer.root.findAllByType(Image).find(image => image.props.onLoad)!;
