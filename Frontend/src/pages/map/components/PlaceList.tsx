@@ -72,7 +72,7 @@ export function getPlaceResultEmptyState({
 
 // 저장한 장소를 한 줄씩 보여 주고, 없으면 왜 없는지 안내합니다.
 // 장소 탭과 열린 폴더가 같이 씁니다. 스크롤·여백·스크롤 기억은 시트가 건넨 renderList가 맡습니다.
-export function SavedPlaceList({
+export function PlaceList({
   places,
   onSelectPlace,
   renderList,

@@ -53,7 +53,7 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 ├─ MapMessage             표시: 안내 문구가 있을 때만
 └─ MapBottomSheet         표시: snapIndex를 받아 높이를 맞추고, 끌어서 바뀌면 onSnapChange
    └─ SwipeBackStack      표시: 스택의 Section을 겹쳐 그리고, 시트 안에서 스와이프하면 onBack
-      ├─ PlaceFolderList   장소·폴더 목록 페이지(토글 + SavedPlaceList·FolderListSection)
+      ├─ PlaceFolderList   장소·폴더 목록 페이지(토글 + PlaceList·FolderListSection)
       ├─ FolderDetailSection
       └─ PlaceDetailSection
 ```
@@ -171,3 +171,4 @@ MapScreen                 뒤로가기, 페이지 스택(목록/폴더/상세), 
 - 2026-12-28 · ③-b에서 장소 상세 높이(지금 단계에서 보이는 높이)는 `PlaceDetailSection`이, 목록이 하단 탭 위에서 끝나는 여백은 MapScreen의 목록 페이지가 갖는다. 뒤로 스와이프 영역 알림과 스크롤 기억 훅·`selectListPlace`는 MapScreen으로 옮긴다 · 화면마다 다른 모양은 그 화면 쪽에 두고, 시트는 모든 화면이 같은 것만 맡는다. 뒤로 스와이프 영역은 시트 높이·하단 탭 높이로 셀 수 있어 MapScreen이 바로 안다
 - 2026-12-28 · 뒤로 스와이프를 시작할 때 다시 그리기(`redraw`)는 MapScreen이 아니라 시트 상태로 둔다 · 밑에 비칠 목록이 기억한 스크롤 위치를 다시 읽기만 하면 되는데, MapScreen 상태로 두면 지도까지 다시 그려진다
 - 2026-12-28 · ③-b 뒤 MapScreen은 1,020줄이 됐다(시트 안 페이지 그리기 약 140줄이 들어옴) · 목표 트리대로 MapScreen이 Section을 직접 넣은 결과다. 6단계에서 정리할 거리가 있는지 다시 본다
+- 2026-12-28 · 장소 목록 컴포넌트 `SavedPlaceList`를 `PlaceList`로 바꾼다(표시 컴포넌트, 서버 데이터 타입 `SavedPlaceListItem`은 그대로) · 부모 `PlaceFolderList`의 두 자식을 `PlaceList`·`FolderListSection`으로 맞춰 무엇의 목록인지 같은 방식으로 읽히게 한다. 지도 시트에는 저장한 장소만 나와 `Saved`가 구별해 주는 것이 없고, 받는 값도 `Place`(`placeList`)다. 뒤의 `Section`은 역할대로 자기 상태가 있는 폴더 목록에만 붙인다

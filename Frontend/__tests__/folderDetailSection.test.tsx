@@ -5,7 +5,7 @@ import TestRenderer, {act} from 'react-test-renderer';
 import type {Place} from '../src/entities/place/types';
 import {FolderDetailSection} from '../src/pages/map/components/FolderDetailSection';
 import type {RenderBottomSheetList} from '../src/pages/map/components/BottomSheetList';
-import type {PlaceResultEmptyState} from '../src/pages/map/components/SavedPlaceList';
+import type {PlaceResultEmptyState} from '../src/pages/map/components/PlaceList';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('../src/pages/map/components/FolderMenuSection', () => ({

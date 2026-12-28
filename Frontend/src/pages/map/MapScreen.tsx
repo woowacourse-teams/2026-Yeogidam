@@ -24,7 +24,7 @@ import {
   PLACE_CATEGORIES,
 } from '../../components/CategoryFilterChips';
 import type { BottomSheetView } from './components/BottomSheetViewToggle';
-import { getPlaceResultEmptyState } from './components/SavedPlaceList';
+import { getPlaceResultEmptyState } from './components/PlaceList';
 import {
   syncSavedPlaceFolderIds,
   usePlaceFolders,
@@ -453,7 +453,7 @@ export function MapScreen({
       searchMatches && filterPlacesByCategory(searchMatches, selectedCategory),
     [searchMatches, selectedCategory],
   );
-  // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 SavedPlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
+  // 결과 목록이 비었을 때 왜 비었는지입니다. 규칙과 순서는 PlaceList 쪽 함수가 정하고, 여기서는 재료만 넘깁니다.
   const placeListEmptyState = getPlaceResultEmptyState({
     isFolderOpen: openedFolder !== null,
     isSearching: hasActiveSearch,

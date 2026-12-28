@@ -7,7 +7,7 @@ import {
   type BottomSheetView,
 } from './BottomSheetViewToggle';
 import { FolderListSection } from './FolderListSection';
-import { SavedPlaceList, type PlaceResultEmptyState } from './SavedPlaceList';
+import { PlaceList, type PlaceResultEmptyState } from './PlaceList';
 
 type PlaceFolderListProps = {
   /** 장소/폴더 보기입니다. 지정하지 않으면(비회원) 토글 없이 장소 목록만 보여줍니다. */
@@ -48,7 +48,7 @@ export function PlaceFolderList({
           renderList={renderList}
         />
       ) : (
-        <SavedPlaceList
+        <PlaceList
           places={places}
           onSelectPlace={onSelectPlace}
           renderList={renderList}
