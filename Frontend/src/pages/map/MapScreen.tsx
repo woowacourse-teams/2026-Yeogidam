@@ -47,7 +47,6 @@ import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
 import type { Place } from '../../entities/place/types';
 import type { PlaceReel } from '../../entities/info/types';
 import { ONBOARDING_MAP_CENTER } from '../../entities/onboarding/data';
-import { searchSavedPlaces } from '../../entities/info/api';
 import {
   refreshSavedPlaces,
   useSavedPlaces,
@@ -57,7 +56,6 @@ import {
   SEARCH_BAR_TOP_GAP,
 } from '../../components/SearchBar';
 import { MapSearchBar } from './components/MapSearchBar';
-import { createSearchKeywordStore } from './searchKeywordStore';
 import {
   findFolderDetailLayer,
   findPlaceDetailLayer,
@@ -86,6 +84,7 @@ import {
   SHEET_CORNER_RADIUS,
 } from './mapSheetLayout';
 import { useMapCurrentLocation } from './useMapCurrentLocation';
+import { useMapSearch } from './useMapSearch';
 import { useSheetListScrollMemory } from './useSheetListScrollMemory';
 import {
   MapView,
@@ -99,11 +98,6 @@ import {
   SwipeBackStack,
   type BackGestureRegion,
 } from '../../components/navigation/SwipeBackStack';
-import {
-  filterPlacesByKeyword,
-  isAuthenticationError,
-  pickSearchedPlaces,
-} from './mapSearch';
 import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
 import { useIsGuest } from '../../lib/auth/session';
 
@@ -135,21 +129,6 @@ export function MapScreen({
   const analytics = useScreenAnalytics('map');
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets();
   const [mapHeight, setMapHeight] = useState(0);
-  const [searchKeywordStore] = useState(createSearchKeywordStore);
-  // 🤝 검색어가 있는지 · 검색창을 눌렀는지(isSearchFocused). 검색창(< 버튼) · 시트 목록(빈 안내) · 뒤로가기가 같이 씀
-  // 검색어 글자는 검색창만 구독하고, 이 화면은 검색어가 있는지만 알고 있습니다.
-  const [hasActiveSearch, setHasActiveSearch] = useState(false);
-  const setSearchKeyword = useCallback(
-    (value: string) => {
-      searchKeywordStore.set(value);
-      setHasActiveSearch(value.trim().length > 0);
-    },
-    [searchKeywordStore],
-  );
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-  // 🤝 검색 결과 장소. 지도 핀 · 시트 목록이 같이 씀
-  // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 다시 적용합니다.
-  const [searchMatches, setSearchMatches] = useState<Place[] | null>(null);
   // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   // 🤝 장소/폴더 탭. 지도 핀(폴더 탭이면 폴더 색) · 장소·폴더 목록 페이지(PlaceFolderList)가 같이 씀
@@ -317,6 +296,35 @@ export function MapScreen({
       ),
     [allPlacesWithCoordinates, isFolderListVisible, openedFolder],
   );
+  // 서버 검색 결과는 폴더·좌표 조건까지만 걸러 두고, 카테고리는 바뀔 때마다 아래에서 다시 적용합니다.
+  const {
+    keywordStore: searchKeywordStore,
+    hasActiveSearch,
+    isSearchFocused,
+    setIsSearchFocused,
+    searchMatches,
+    submitSearch,
+    changeSearchKeyword,
+    clearSearch,
+    blurSearch,
+  } = useMapSearch({
+    candidatePlaces: folderScopedPlaces,
+    onAuthenticationRequired,
+    onResult: (places, keyword) => {
+      const visiblePlaces = filterPlacesByCategory(places, selectedCategory);
+      trackUi(posthog, UI_EVENTS.mapSearchSubmitted, {
+        result_count: visiblePlaces.length,
+        has_result: visiblePlaces.length > 0,
+        query_length: keyword.length,
+      });
+      // 검색 결과는 바로 확인할 수 있도록 상세를 닫고 목록을 중간 높이로 엽니다.
+      setMapLayers(current =>
+        current.filter(layer => layer.kind !== 'placeDetail'),
+      );
+      setSnapIndex(1);
+      focusMapOnPlaces(visiblePlaces);
+    },
+  });
   const pinColorByPlaceId = useMemo(
     () =>
       getPinColorByPlaceId(
@@ -374,49 +382,6 @@ export function MapScreen({
       }),
     [openedFolder, placesWithCoordinates, searchedPlaces],
   );
-
-  // 응답이 오기 전에 검색어가 바뀌거나 지워졌으면(카테고리·폴더 전환 포함) 그 응답은 버립니다.
-  const searchRequestIdRef = useRef(0);
-
-  const handleSearch = () => {
-    const keyword = searchKeywordStore.get().trim();
-    if (!keyword) return;
-
-    const requestId = ++searchRequestIdRef.current;
-    const candidatePlaces = folderScopedPlaces;
-    searchSavedPlaces(keyword)
-      .then(results => pickSearchedPlaces(candidatePlaces, results))
-      .catch(error => {
-        if (isAuthenticationError(error)) {
-          onAuthenticationRequired?.();
-          return null;
-        }
-        // 운영 서버에 검색 API가 반영되기 전이나 일시적인 오류에는 기기 안 검색으로 결과를 보여 줍니다.
-        return filterPlacesByKeyword(candidatePlaces, keyword);
-      })
-      .then(places => {
-        if (
-          places === null ||
-          requestId !== searchRequestIdRef.current ||
-          searchKeywordStore.get().trim() !== keyword
-        ) {
-          return;
-        }
-        const visiblePlaces = filterPlacesByCategory(places, selectedCategory);
-        trackUi(posthog, UI_EVENTS.mapSearchSubmitted, {
-          result_count: visiblePlaces.length,
-          has_result: visiblePlaces.length > 0,
-          query_length: keyword.length,
-        });
-        setSearchMatches(places);
-        // 검색 결과는 바로 확인할 수 있도록 상세를 닫고 목록을 중간 높이로 엽니다.
-        setMapLayers(current =>
-          current.filter(layer => layer.kind !== 'placeDetail'),
-        );
-        setSnapIndex(1);
-        focusMapOnPlaces(visiblePlaces);
-      });
-  };
 
   const focusMapOnPlaces = (places: Place[]) => {
     if (places.length >= 2) {
@@ -483,8 +448,7 @@ export function MapScreen({
       current.filter(layer => layer.kind !== 'folderDetail'),
     );
     setSelectedCategory(ALL_CATEGORY);
-    setSearchMatches(null);
-    setSearchKeyword('');
+    clearSearch();
   };
 
   const handleOpenFolder = (folderId: string) => {
@@ -498,8 +462,7 @@ export function MapScreen({
     });
     setMapLayers(current => [...current, { kind: 'folderDetail', folderId }]);
     setSelectedCategory(ALL_CATEGORY);
-    setSearchMatches(null);
-    setSearchKeyword('');
+    clearSearch();
     // 끝까지 올린 시트는 지도를 덮으므로, 폴더 장소가 지도에 보이도록 중간 높이로 내린다.
     if (isSheetExpanded) setSnapIndex(1);
     focusMapOnPlaces(
@@ -528,12 +491,6 @@ export function MapScreen({
     }
   };
 
-  const handleSearchKeywordChange = (value: string) => {
-    setSearchKeyword(value);
-    if (!value.trim()) {
-      setSearchMatches(null);
-    }
-  };
   // 뒤로 스와이프가 끝나면 맨 위 페이지(장소 상세 → 폴더 상세)를 닫습니다. 페이지가 아닌 높이·검색은 되돌리지 않습니다.
   const popLayer = useCallback(() => {
     const top = mapLayers[mapLayers.length - 1];
@@ -551,24 +508,27 @@ export function MapScreen({
     switch (backAction) {
       case 'closePlaceDetail':
         closePlace();
-        setIsSearchFocused(false);
-        Keyboard.dismiss();
+        blurSearch();
         return;
       case 'closeFolderDetail':
         handleCloseFolder();
         return;
       case 'clearSearch':
-        setSearchKeyword('');
-        setSearchMatches(null);
-        setIsSearchFocused(false);
-        Keyboard.dismiss();
+        clearSearch();
+        blurSearch();
         return;
       case 'blurSearch':
-        setIsSearchFocused(false);
-        Keyboard.dismiss();
+        blurSearch();
         return;
     }
-  }, [analytics, backAction, closePlace, handleCloseFolder, setSearchKeyword]);
+  }, [
+    analytics,
+    backAction,
+    blurSearch,
+    clearSearch,
+    closePlace,
+    handleCloseFolder,
+  ]);
 
   useEffect(() => {
     // 되돌릴 게 없으면 App이 뒤로가기를 처리합니다(보관함 탭으로 가거나 앱을 나감).
@@ -837,10 +797,10 @@ export function MapScreen({
             <View pointerEvents="box-none" style={styles.searchOverlay}>
               <MapSearchBar
                 keywordStore={searchKeywordStore}
-                onChangeText={handleSearchKeywordChange}
+                onChangeText={changeSearchKeyword}
                 onFocus={() => setIsSearchFocused(true)}
                 onBlur={() => setIsSearchFocused(false)}
-                onSubmit={handleSearch}
+                onSubmit={submitSearch}
                 topInset={topInset}
                 onPressBack={
                   hasActiveSearch ||

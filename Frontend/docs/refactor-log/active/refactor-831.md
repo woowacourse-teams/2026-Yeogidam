@@ -111,6 +111,12 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 위치는 `src/pages/map/`. 권한 값 자체는 이미 `src/lib/location-permission`이 앱 전체에 나눠 주고, App.tsx는 권한을 묻기만 해서 이 훅을 쓰지 않는다
 - 테스트 `mapCurrentLocation`(4개)을 옮기기 전 코드에 맞춰 먼저 쓰고, 옮긴 뒤 그대로 통과하는 것을 확인했다. 지도가 받는 값과 안내 문구로만 봐서 위치 로직이 어디 있든 같은 테스트다
 
+### 검색 → `useMapSearch`
+- 옮긴 것: 상태 4개(검색어 store · `hasActiveSearch` · `isSearchFocused` · `searchMatches`), 요청 번호 ref, 서버 검색(실패하면 기기 안 검색 · 로그인 풀림 · 늦은 응답 버리기), 검색어 바꾸기. 🤝 2개를 지웠다
+- 훅이 돌려주는 동작: `submitSearch` · `changeSearchKeyword` · `clearSearch`(검색어 · 결과만, 포커스는 그대로) · `blurSearch`(포커스 풀기 + 키보드 내리기) · `setIsSearchFocused`
+- MapScreen에 남은 것: `onResult`에서 카테고리로 거르기 · `mapSearchSubmitted` 이벤트 · 상세 닫기 · 중간 높이 · 카메라. 탭 바꾸기 · 폴더 열기는 `clearSearch()`, 뒤로가기는 `clearSearch()` + `blurSearch()`(전과 같게 포커스까지 푼다)
+- 테스트 `mapSearchFlow`(8개)를 옮기기 전 코드에 맞춰 먼저 쓰고(`915d758`), 옮긴 뒤 그대로 통과했다. 늦은 응답 버리기 조건을 지우면 그 테스트 2개가 실패하는 것도 확인했다
+
 ## 포도와 얘기할 것
 - **분석 이벤트를 훅 안에서 보낼지, 화면에서 보낼지.** 기준 2는 상태 · 로직을 둘 곳만 정하고 이벤트는 정하지 않았다
   - 사례 1: 위치 훅(`useMapCurrentLocation`)은 `analytics`를 받아 훅 안에서 `current_location` · `location_settings_*`를 보낸다. 버튼 하나의 동작(권한 묻기 → 결과)이 훅 안에서 끝난다
