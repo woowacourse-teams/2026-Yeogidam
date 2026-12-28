@@ -16,7 +16,7 @@ import {
 import { FolderListRow } from './FolderListRow';
 import { FolderMenuSection } from './FolderMenuSection';
 import { FolderNameDialog } from './FolderNameDialog';
-import type { RenderBottomSheetList } from './BottomSheetList';
+import { SheetList, type SheetListControl } from './SheetList';
 
 export type FolderListItem = {
   id: string;
@@ -33,11 +33,11 @@ const BOTTOM_PADDING = 320;
 // 폴더를 그리고, 새 폴더 만들기와 길게 눌러 여는 폴더 메뉴까지 여기서 처리합니다.
 export function FolderListSection({
   onOpenFolder,
-  renderList,
+  listControl,
 }: {
   onOpenFolder: (folderId: string) => void;
-  // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
-  renderList: RenderBottomSheetList;
+  // 시트 목록 틀(SheetList)에 넘길 시트 값(스크롤·여백)입니다. 여기서는 데이터와 줄 모양만 줍니다.
+  listControl: SheetListControl;
 }) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
@@ -95,11 +95,12 @@ export function FolderListSection({
 
   return (
     <>
-      {renderList({
-        data: items,
-        keyExtractor: folder => folder.id,
-        bottomPadding: BOTTOM_PADDING,
-        renderItem: ({ item: folder }) => (
+      <SheetList
+        control={listControl}
+        data={items}
+        keyExtractor={folder => folder.id}
+        bottomPadding={BOTTOM_PADDING}
+        renderItem={({ item: folder }) => (
           <FolderListRow
             name={folder.name}
             color={folder.color}
@@ -107,8 +108,8 @@ export function FolderListSection({
             onPress={() => onOpenFolder(folder.id)}
             onLongPress={() => showFolderMenu(folder.id)}
           />
-        ),
-        ListFooterComponent: (
+        )}
+        ListFooterComponent={
           <>
             <Pressable
               accessibilityRole="button"
@@ -130,8 +131,8 @@ export function FolderListSection({
               </Text>
             ) : null}
           </>
-        ),
-      })}
+        }
+      />
       <FolderNameDialog
         visible={isCreateDialogOpen}
         title="새 폴더"

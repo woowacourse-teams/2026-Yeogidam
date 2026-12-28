@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 
 // 시트가 목록을 다루는 값입니다. 시트의 높이 단계·미리보기·스크롤 기억에서 나옵니다.
-export type BottomSheetListControl = {
+// MapScreen이 채워 목록(장소 탭·폴더 탭·열린 폴더)에 건네고, 목록은 SheetList에 그대로 넘깁니다.
+export type SheetListControl = {
   // 접힌 높이에서는 목록 대신 시트를 끌어야 해서 스크롤을 막습니다.
   scrollEnabled: boolean;
   // 하단 탭과, 시트가 화면 아래로 가려진 높이만큼 띄우는 아래 여백입니다.
@@ -27,7 +28,7 @@ export type BottomSheetListControl = {
   > & { listRef?: React.Ref<FlatList<unknown>> };
 };
 
-export type BottomSheetListProps<T> = {
+export type SheetListProps<T> = {
   data: readonly T[];
   keyExtractor: (item: T) => string;
   // onRowPressIn은 줄의 onPressIn에 걸어 시트에 알립니다.
@@ -48,8 +49,8 @@ export type BottomSheetListProps<T> = {
 };
 
 // 시트 안에서 스크롤되는 목록의 틀입니다. 장소 탭·폴더 탭·열린 폴더의 목록이 같이 씁니다.
-// 줄 모양과 데이터는 쓰는 쪽이, 스크롤·여백·스크롤 기억은 시트가 정합니다.
-export function BottomSheetList<T>({
+// 줄 모양과 데이터는 쓰는 쪽이, 스크롤·여백·스크롤 기억은 시트 값(control)이 정합니다.
+export function SheetList<T>({
   control,
   data,
   keyExtractor,
@@ -60,7 +61,7 @@ export function BottomSheetList<T>({
   ListEmptyComponent,
   bottomPadding,
   remembersScroll = false,
-}: BottomSheetListProps<T> & { control: BottomSheetListControl }) {
+}: SheetListProps<T> & { control: SheetListControl }) {
   const { listRef, ...scrollMemoryProps } = remembersScroll
     ? control.scrollMemoryProps
     : { listRef: undefined };
@@ -89,11 +90,6 @@ export function BottomSheetList<T>({
     />
   );
 }
-
-// 시트가 만들어 Section에 건네는 함수입니다. 시트 상태를 채워 BottomSheetList를 그립니다.
-export type RenderBottomSheetList = <T>(
-  props: BottomSheetListProps<T>,
-) => React.ReactElement;
 
 const styles = StyleSheet.create({
   scroll: {

@@ -76,11 +76,7 @@ import {
   MapBottomSheet,
   type MapBottomSheetContent,
 } from './components/MapBottomSheet';
-import {
-  BottomSheetList,
-  type BottomSheetListControl,
-  type RenderBottomSheetList,
-} from './components/BottomSheetList';
+import { type SheetListControl } from './components/SheetList';
 import { FolderDetailSection } from './components/FolderDetailSection';
 import { PlaceDetailSection } from './components/PlaceDetailSection';
 import { PlaceFolderList } from './components/PlaceFolderList';
@@ -865,7 +861,7 @@ export function MapScreen({
       }
     : null;
 
-  // 목록 틀(BottomSheetList)을 쓰는 페이지(장소·폴더 목록 · 폴더 상세)입니다.
+  // 목록 틀(SheetList)을 쓰는 페이지(장소·폴더 목록 · 폴더 상세)입니다.
   // preview면 폴더 상세를 뒤로 스와이프할 때 밑에 보이는 폴더 목록을 그립니다. 스크롤 기억은 지금 보이는 목록만 씁니다.
   const renderSheetListPage = (
     sheet: MapBottomSheetContent,
@@ -873,16 +869,13 @@ export function MapScreen({
   ) => {
     const showsBackFolder = preview && openedFolderItem !== null;
     // 세 목록(장소 탭·폴더 탭·열린 폴더)이 같이 쓰는 시트 목록 틀입니다. 시트 상태를 채워 건넵니다.
-    const listControl: BottomSheetListControl = {
+    const listControl: SheetListControl = {
       scrollEnabled: snapIndex !== 2,
       bottomPadding:
         SHEET_LIST_BOTTOM_CLEARANCE + sheetLayout.snapOffsets[snapIndex],
       onRowPressIn: sheet.onInteractivePressIn,
       scrollMemoryProps: listScroll.getScrollMemoryProps(preview),
     };
-    const renderList: RenderBottomSheetList = props => (
-      <BottomSheetList {...props} control={listControl} />
-    );
     return (
       <View
         // 시트는 화면 바닥까지 놓이고 목록일 때는 하단 탭이 아랫부분을 덮으므로, 목록은 탭 위에서 끝냅니다.
@@ -896,7 +889,7 @@ export function MapScreen({
             onDeleted={folderId => {
               if (openedFolderId === folderId) handleCloseFolder();
             }}
-            renderList={renderList}
+            listControl={listControl}
             emptyState={placeListEmptyState}
           />
         ) : (
@@ -909,7 +902,7 @@ export function MapScreen({
             emptyState={placeListEmptyState}
             onSelectPlace={selectListPlace}
             onOpenFolder={handleOpenFolder}
-            renderList={renderList}
+            listControl={listControl}
           />
         )}
       </View>

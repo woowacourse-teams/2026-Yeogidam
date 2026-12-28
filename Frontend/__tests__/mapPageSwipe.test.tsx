@@ -12,10 +12,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { Place } from '../src/entities/place/types';
 import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
 import { MapBottomSheet } from '../src/pages/map/components/MapBottomSheet';
-import {
-  BottomSheetList,
-  type RenderBottomSheetList,
-} from '../src/pages/map/components/BottomSheetList';
+import type { SheetListControl } from '../src/pages/map/components/SheetList';
 import { FolderDetailSection } from '../src/pages/map/components/FolderDetailSection';
 import type { FolderListItem } from '../src/pages/map/components/FolderListSection';
 import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderToggle';
@@ -156,24 +153,19 @@ function ControlledSheet({
       {sheet => {
         const renderListPage = (preview = false) => {
           const showsBackFolder = preview && openedFolder !== null;
-          const renderList: RenderBottomSheetList = props => (
-            <BottomSheetList
-              {...props}
-              control={{
-                scrollEnabled: snapIndex !== 2,
-                bottomPadding: 92 + layout.snapOffsets[snapIndex],
-                onRowPressIn: sheet.onInteractivePressIn,
-                scrollMemoryProps: listScroll.getScrollMemoryProps(preview),
-              }}
-            />
-          );
+          const listControl: SheetListControl = {
+            scrollEnabled: snapIndex !== 2,
+            bottomPadding: 92 + layout.snapOffsets[snapIndex],
+            onRowPressIn: sheet.onInteractivePressIn,
+            scrollMemoryProps: listScroll.getScrollMemoryProps(preview),
+          };
           return !showsBackFolder && openedFolder ? (
             <FolderDetailSection
               folder={openedFolder}
               places={places}
               onSelectPlace={selectPlace}
               onDeleted={() => undefined}
-              renderList={renderList}
+              listControl={listControl}
               emptyState={{ kind: 'noSavedPlaces', category: null }}
             />
           ) : (
@@ -185,7 +177,7 @@ function ControlledSheet({
               emptyState={{ kind: 'noSavedPlaces', category: null }}
               onSelectPlace={selectPlace}
               onOpenFolder={() => undefined}
-              renderList={renderList}
+              listControl={listControl}
             />
           );
         };

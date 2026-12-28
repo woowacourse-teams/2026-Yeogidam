@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { FlatList } from 'react-native';
 
-import type { BottomSheetListControl } from './components/BottomSheetList';
+import type { SheetListControl } from './components/SheetList';
 
 // 시트 목록(장소 탭 목록 · 열린 폴더의 장소 목록)의 스크롤 위치를 기억합니다.
 // 장소를 열면 지도 범위가 바뀌어 목록 내용이 바뀌므로, 상세에서 돌아왔을 때 연 순간의 위치로 되살립니다.
 // 두 목록은 동시에 지금 보이는 목록이 되지 않아 기억 하나를 같이 씁니다.
 export function useSheetListScrollMemory() {
   const scrollOffsetRef = useRef(0);
-  // 장소 목록이 BottomSheetList 안에 있어 줄 타입을 모르는 채로 스크롤 위치만 다룹니다.
+  // 장소 목록이 SheetList 안에 있어 줄 타입을 모르는 채로 스크롤 위치만 다룹니다.
   const listRef = useRef<FlatList<unknown>>(null);
   const pendingOffsetRef = useRef<number | null>(null);
   const restoringOffsetRef = useRef<number | null>(null);
@@ -73,7 +73,7 @@ export function useSheetListScrollMemory() {
 
   // 목록 FlatList에 거는 props입니다. preview(폴더 상세 뒤에 비친 목록)는 기억한 위치만 보여 주고 기록하지 않습니다.
   const getScrollMemoryProps = useCallback(
-    (preview: boolean): BottomSheetListControl['scrollMemoryProps'] => ({
+    (preview: boolean): SheetListControl['scrollMemoryProps'] => ({
       listRef: preview ? undefined : listRef,
       contentOffset: preview ? { x: 0, y: scrollOffsetRef.current } : undefined,
       onScrollBeginDrag: event => {

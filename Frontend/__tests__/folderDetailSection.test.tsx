@@ -4,7 +4,7 @@ import TestRenderer, {act} from 'react-test-renderer';
 
 import type {Place} from '../src/entities/place/types';
 import {FolderDetailSection} from '../src/pages/map/components/FolderDetailSection';
-import type {RenderBottomSheetList} from '../src/pages/map/components/BottomSheetList';
+import type {SheetListControl} from '../src/pages/map/components/SheetList';
 import type {PlaceResultEmptyState} from '../src/pages/map/components/PlaceList';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -24,22 +24,13 @@ const places = [
   {id: 'p2', name: '카페 둘'},
 ] as Place[];
 
-// 시트 대신 목록 틀을 흉내 냅니다: 받은 데이터를 줄마다 그리고, 비면 빈 안내를 그립니다.
-const renderList: RenderBottomSheetList = ({
-  data,
-  keyExtractor,
-  renderItem,
-  ListEmptyComponent,
-}) => (
-  <>
-    {data.length === 0 ? ListEmptyComponent : null}
-    {data.map((item, index) => (
-      <React.Fragment key={keyExtractor(item)}>
-        {renderItem({item, index, onRowPressIn: () => undefined})}
-      </React.Fragment>
-    ))}
-  </>
-);
+// 시트가 펼쳐진 중간 높이처럼, 스크롤할 수 있고 스크롤 기억은 쓰지 않는 목록 값입니다.
+const listControl: SheetListControl = {
+  scrollEnabled: true,
+  bottomPadding: 0,
+  onRowPressIn: () => undefined,
+  scrollMemoryProps: {},
+};
 
 const texts = (renderer: TestRenderer.ReactTestRenderer) =>
   renderer.root.findAllByType(Text).map(node => node.props.children);
@@ -57,7 +48,7 @@ async function render(
         places={count === 0 ? [] : places}
         onSelectPlace={onSelectPlace}
         onDeleted={jest.fn()}
-        renderList={renderList}
+        listControl={listControl}
         emptyState={emptyState}
       />,
     );

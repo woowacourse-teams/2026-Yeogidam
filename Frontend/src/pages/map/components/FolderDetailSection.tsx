@@ -6,7 +6,7 @@ import type { Place } from '../../../entities/place/types';
 import { FolderDetailHeader } from './FolderDetailHeader';
 import type { FolderListItem } from './FolderListSection';
 import { FolderMenuSection } from './FolderMenuSection';
-import type { RenderBottomSheetList } from './BottomSheetList';
+import type { SheetListControl } from './SheetList';
 import { PlaceList, type PlaceResultEmptyState } from './PlaceList';
 
 // 열린 폴더 화면을 맡습니다.
@@ -17,19 +17,19 @@ export function FolderDetailSection({
   places,
   onSelectPlace,
   onDeleted,
-  renderList,
+  listControl,
   emptyState,
 }: {
   // 열린 폴더입니다. count는 폴더에 담긴 장소 수입니다.
   folder: FolderListItem;
   // 이 폴더에서 보여 줄 장소입니다(카테고리·검색으로 거른 뒤).
   places: readonly Place[];
-  // 장소를 누르면 시트가 상세를 엽니다. position은 1부터 셉니다.
+  // 장소를 누르면 MapScreen이 상세를 엽니다. position은 1부터 셉니다.
   onSelectPlace: (place: Place, position: number) => void;
   // 이 폴더를 지우면 부모가 폴더를 닫을 수 있게 알립니다.
   onDeleted: (folderId: string) => void;
-  // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백·스크롤 기억)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
-  renderList: RenderBottomSheetList;
+  // 시트 목록 틀(SheetList)에 넘길 시트 값입니다. 장소 목록에 그대로 건넵니다.
+  listControl: SheetListControl;
   // 목록이 비었을 때 왜 비었는지입니다. 걸러서 비면 PlaceList가 장소 탭과 같은 안내를 보이고,
   // 불러오는 중·실패면 폴더 장소 수를 아직 몰라 빈 폴더 안내 대신 그 안내를 보입니다.
   emptyState: PlaceResultEmptyState;
@@ -77,7 +77,7 @@ export function FolderDetailSection({
         <PlaceList
           places={places}
           onSelectPlace={onSelectPlace}
-          renderList={renderList}
+          listControl={listControl}
           emptyState={emptyState}
         />
       )}

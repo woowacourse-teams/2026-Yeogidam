@@ -1,7 +1,7 @@
 import React from 'react';
 
 import type { Place } from '../../../entities/place/types';
-import type { RenderBottomSheetList } from './BottomSheetList';
+import type { SheetListControl } from './SheetList';
 import { PlaceFolderToggle, type PlaceFolderView } from './PlaceFolderToggle';
 import { FolderListSection } from './FolderListSection';
 import { PlaceList, type PlaceResultEmptyState } from './PlaceList';
@@ -16,7 +16,8 @@ type PlaceFolderListProps = {
   emptyState: PlaceResultEmptyState;
   onSelectPlace: (place: Place, position: number) => void;
   onOpenFolder: (folderId: string) => void;
-  renderList: RenderBottomSheetList;
+  /** 시트 목록 틀(SheetList)에 넘길 시트 값입니다. 고른 목록에 그대로 건넵니다. */
+  listControl: SheetListControl;
 };
 
 // 시트의 장소·폴더 목록 페이지(placeFolderList)입니다. 장소/폴더 토글을 두고, 고른 쪽 목록을 그립니다.
@@ -29,7 +30,7 @@ export function PlaceFolderList({
   emptyState,
   onSelectPlace,
   onOpenFolder,
-  renderList,
+  listControl,
 }: PlaceFolderListProps) {
   return (
     <>
@@ -39,13 +40,13 @@ export function PlaceFolderList({
       {showsFolders ? (
         <FolderListSection
           onOpenFolder={onOpenFolder}
-          renderList={renderList}
+          listControl={listControl}
         />
       ) : (
         <PlaceList
           places={places}
           onSelectPlace={onSelectPlace}
-          renderList={renderList}
+          listControl={listControl}
           emptyState={emptyState}
         />
       )}
