@@ -215,13 +215,22 @@ function stopCompletedRefresh() {
   completedRefreshTimer = null;
 }
 
-/** 새 완료를 감지하면 정해진 간격으로 장소·게시물을 다시 받는다. 읽는 화면이 있는 쪽만 받는다. */
+/**
+ * 새 완료를 감지하면 정해진 간격으로 장소와 게시물을 다시 받는다. 읽는 화면이 있는 쪽만 받는다.
+ * 받는 중인 요청은 완료 전에 나갔을 수 있어 같이 쓰지 않고 새로 보낸다. 그 요청의 응답은 번호가 달라 버려진다.
+ */
 function startCompletedRefresh() {
   stopCompletedRefresh();
   const run = (attempt: number) => {
     completedRefreshTimer = null;
-    if (placesListeners.size > 0) refreshSavedPlaces().catch(() => undefined);
-    if (postsListeners.size > 0) refreshSavedPosts().catch(() => undefined);
+    if (placesListeners.size > 0) {
+      placesInFlight = null;
+      refreshSavedPlaces().catch(() => undefined);
+    }
+    if (postsListeners.size > 0) {
+      postsInFlight = null;
+      refreshSavedPosts().catch(() => undefined);
+    }
     const nextAttempt = attempt + 1;
     if (nextAttempt < COMPLETED_REFRESH_DELAYS_MS.length) {
       completedRefreshTimer = setTimeout(

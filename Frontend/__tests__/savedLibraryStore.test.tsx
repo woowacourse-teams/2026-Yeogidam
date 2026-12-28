@@ -315,6 +315,45 @@ describe('폴러 구독', () => {
     screen.unmount();
   });
 
+  test('공유 완료 전에 나간 장소 요청이 남아 있어도 새로 받아 새 장소를 넣는다', async () => {
+    const screen = mount('places');
+    poller.__emit({reels: [], nextCursor: null});
+    // 공유 완료 전에 나간 요청이라 응답에 새 장소가 없다.
+    let resolveOld!: (items: SavedPlaceListItem[]) => void;
+    jest.mocked(getSavedPlaces).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    act(() => { refreshSavedPlaces(); });
+
+    jest.mocked(getSavedPlaces).mockResolvedValue([savedPlace('a'), savedPlace('new')]);
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush(10_000);
+    // 앞 요청의 응답이 나중에 와도 새로 받은 장소를 덮어쓰지 않는다.
+    resolveOld([savedPlace('a')]);
+    await flush();
+
+    expect(getSavedPlaces).toHaveBeenCalledTimes(1 + COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedPlacesState().items).toEqual([savedPlace('a'), savedPlace('new')]);
+    screen.unmount();
+  });
+
+  test('공유 완료 전에 나간 게시물 요청이 남아 있어도 새로 받아 새 게시물을 넣는다', async () => {
+    const screen = mount('posts');
+    poller.__emit({reels: [], nextCursor: null});
+    // 공유 완료 전에 나간 요청이라 응답에 새 게시물이 없다.
+    let resolveOld!: (page: Awaited<ReturnType<typeof getSavedMedia>>) => void;
+    jest.mocked(getSavedMedia).mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    act(() => { refreshSavedPosts(); });
+
+    jest.mocked(getSavedMedia).mockResolvedValue({reels: [reel('new'), reel('post-1')], nextCursor: null});
+    poller.__emit({reels: [reel('new')], nextCursor: null});
+    await flush(10_000);
+    resolveOld({reels: [reel('post-1')], nextCursor: null});
+    await flush();
+
+    expect(getSavedMedia).toHaveBeenCalledTimes(1 + COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedPostsState().items?.map(item => item.id)).toEqual(['new', 'post-1']);
+    screen.unmount();
+  });
+
   test('화면이 모두 떠나면 다시 받기를 멈춘다', async () => {
     const screen = mount('places');
     poller.__emit({reels: [], nextCursor: null});
