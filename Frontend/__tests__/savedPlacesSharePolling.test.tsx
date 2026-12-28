@@ -17,7 +17,7 @@ import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlac
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {showAlert} from '../src/lib/app-alert';
 import {clearShareResult} from '../src/lib/share-intent';
-import {setSharedSaveState} from '../src/lib/reel-save-state';
+import {getSharedSaveState, setSharedSaveState} from '../src/lib/reel-save-state';
 import {announce, focusAccessibility} from '../src/lib/accessibility';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 
@@ -95,11 +95,16 @@ async function tick(ms: number) {
   });
 }
 
-async function render(onEditModeChange?: (isEditing: boolean) => void) {
+async function render(
+  props: Pick<
+    React.ComponentProps<typeof SavedBoxScreen>,
+    'onEditModeChange' | 'onRequireLogin'
+  > = {},
+) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onEditModeChange={onEditModeChange} onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen {...props} onOpenDetail={jest.fn()} />,
     );
   });
   return renderer;
@@ -166,6 +171,9 @@ async function completeInstagramShare() {
     });
   });
 }
+
+const recentReelIds = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+  renderer.root.findByType(RecentSharesSection).props.reels.map((reel: HistoryReel) => reel.id);
 
 const gridPostIds = (renderer: ReactTestRenderer.ReactTestRenderer) =>
   renderer.root.findByType(PostGrid).props.reels.map((reel: HistoryReel) => reel.id);
@@ -317,6 +325,133 @@ test('목록 조회가 연속으로 실패하면 세 번째에 처리 상태 확
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('저장한 링크가 공유 목록에 세 번 연속 없으면 처리 상태 확인을 멈춘다', async () => {
+  const renderer = await render();
+
+  await saveLink(renderer);
+  for (let i = 0; i < 3; i += 1) await tick(3000);
+  expect(getHistoryReels).toHaveBeenCalledTimes(3);
+
+  await tick(4000);
+  expect(getHistoryReels).toHaveBeenCalledTimes(3);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test.each([
+  ['AUTH401_001', 1],
+  ['AUTH403_001', 0],
+])('처리 상태를 확인하다 %s 오류가 나면 바로 멈춘다(로그인 화면은 %i번 연다)', async (errorCode, loginCount) => {
+  jest.mocked(getHistoryReels).mockRejectedValue(
+    new ReelApiError({errorCode, message: '확인하지 못했어요.', retryable: false}),
+  );
+  const onRequireLogin = jest.fn();
+  const renderer = await render({onRequireLogin});
+
+  await saveLink(renderer);
+  await tick(3000);
+  expect(onRequireLogin).toHaveBeenCalledTimes(loginCount);
+
+  await tick(4000);
+  expect(getHistoryReels).toHaveBeenCalledTimes(1);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('링크를 저장하지 못하면 최근 공유에 실패한 항목을 남기지 않는다', async () => {
+  jest.mocked(saveContent).mockRejectedValue(
+    new ReelApiError({errorCode: 'REEL400_001', message: '링크를 확인해주세요.', retryable: false}),
+  );
+  const renderer = await render();
+
+  await saveLink(renderer);
+
+  expect(recentReelIds(renderer)).toEqual([]);
+  expect(getSharedSaveState()).toMatchObject({status: 'FAILED', source: 'url_input'});
+  await tick(4000);
+  expect(getHistoryReels).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+describe('공유 시트로 보낸 공유', () => {
+  const sharedState = (id: string) => ({
+    shareResultId: 'share-8',
+    source: 'instagram_share' as const,
+    url: LINK,
+    status: 'PROCESSING' as const,
+    reel: {
+      id,
+      processing_status: 'PROCESSING' as const,
+      failure_reason: null,
+      instagram_thumbnail_url: null,
+      created_at: '2026-10-16T00:00:00Z',
+    },
+  });
+  const share = (id: string) =>
+    ReactTestRenderer.act(async () => setSharedSaveState(sharedState(id)));
+
+  test('저장 요청의 응답이 오기 전에는 상태를 묻지 않고 최근 공유에 보여 준다', async () => {
+    const renderer = await render();
+
+    await share('share-8');
+
+    expect(recentReelIds(renderer)).toEqual(['share-8']);
+    await tick(4000);
+    expect(getReelProcessingStatus).not.toHaveBeenCalled();
+    expect(getHistoryReels).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('처리 중이라고 남아 있으면 서버에서 확인한 뒤 보여 주고, 3초마다 상태를 확인한다', async () => {
+    let respond!: (status: Awaited<ReturnType<typeof getReelProcessingStatus>>) => void;
+    jest.mocked(getReelProcessingStatus).mockReturnValue(
+      new Promise(resolve => { respond = resolve; }),
+    );
+    const renderer = await render();
+
+    await share('8');
+    expect(recentReelIds(renderer)).toEqual([]);
+
+    // 확인하는 동안 같은 결과를 다시 받아도 한 번만 묻는다.
+    await share('8');
+    expect(getReelProcessingStatus).toHaveBeenCalledTimes(1);
+
+    await ReactTestRenderer.act(async () =>
+      // 확인한 시각은 90초가 지나지 않은 공유여야 상태를 계속 확인한다.
+      respond({...sharedState('8').reel, created_at: new Date().toISOString()}),
+    );
+    expect(recentReelIds(renderer)).toEqual(['8']);
+
+    await tick(3000);
+    expect(getHistoryReels).toHaveBeenCalledTimes(1);
+    expect(getReelProcessingStatus).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('서버에 없는 공유면 보여 주지 않고 공유 결과를 지운다', async () => {
+    const renderer = await render();
+
+    await share('8');
+
+    expect(recentReelIds(renderer)).toEqual([]);
+    expect(getSharedSaveState()).toBeNull();
+    expect(clearShareResult).toHaveBeenCalledWith('share-8');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('서버에서 확인하지 못하면 보여 주지 않고 공유 결과는 남긴다', async () => {
+    jest.mocked(getReelProcessingStatus).mockRejectedValue(
+      new ReelApiError({errorCode: 'CLIENT000_001', message: '인터넷 연결을 확인해주세요.', retryable: true}),
+    );
+    const renderer = await render();
+
+    await share('8');
+
+    expect(recentReelIds(renderer)).toEqual([]);
+    expect(getSharedSaveState()).not.toBeNull();
+    expect(clearShareResult).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
 test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 최근 공유 줄이 있는 보관함 모양을 유지한다', async () => {
   const {SavedPlacesSkeleton} = require('../src/pages/saved-box/components/SavedPlacesSkeleton');
   const {SavedPlacesErrorState} = require('../src/pages/saved-box/components/SavedPlacesErrorState');
@@ -375,7 +510,7 @@ test('게시물 편집에서 선택한 ID를 삭제 API로 보내고 지운 것�
     reels: [historyReel('81', 'COMPLETED'), historyReel('80', 'COMPLETED')], nextCursor: null,
   });
   const onEditModeChange = jest.fn();
-  const renderer = await render(onEditModeChange);
+  const renderer = await render({onEditModeChange});
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesViewToggle).props.onPressEdit();
     renderer.root.findByType(PostGrid).props.onToggleReelSelection('81');
