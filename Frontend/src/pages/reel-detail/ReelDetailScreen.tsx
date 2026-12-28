@@ -19,7 +19,7 @@ import {ReelCaptionSection} from './components/ReelCaptionSection';
 import {ReelPlacesSection} from './components/ReelPlacesSection';
 import {ReelPostImage} from './components/ReelPostImage';
 import {ReelTopBar} from './components/ReelTopBar';
-import {COLLAPSED_RATIO, EXPANDED_RATIO, SHEET_RADIUS} from './reelDetailLayout';
+import {getSheetTops, SHEET_RADIUS} from './reelDetailLayout';
 import {useReelSheet} from './useReelSheet';
 
 // App.tsx와 테스트가 이 파일에서 가져가므로 다시 내보냅니다.
@@ -42,8 +42,7 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
   const analytics = useScreenAnalytics('reel_detail');
   const insets = useSafeAreaInsets();
   const {height: windowHeight, width: windowWidth} = useWindowDimensions();
-  const collapsedTop = Math.round(windowHeight * COLLAPSED_RATIO);
-  const expandedTop = Math.round(windowHeight * EXPANDED_RATIO);
+  const {collapsedTop, expandedTop} = getSheetTops(windowHeight);
 
   // 🤝 캡션을 펼쳤는지(배치 상태). 캡션 영역과 시트 끌기가 함께 씁니다.
   const [isCaptionOpen, setIsCaptionOpen] = useState(false);
@@ -101,17 +100,12 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
         />
 
         <ReelCaptionSection
-          collapsedTop={collapsedTop}
-          expandedTop={expandedTop}
           isOpen={isCaptionOpen}
           isSheetExpanded={isSheetExpanded}
           onOpenChange={setIsCaptionOpen}
           reel={reel}
           sheetTop={sheetTop}
-          topInset={insets.top}
           trackButton={analytics.button}
-          windowHeight={windowHeight}
-          windowWidth={windowWidth}
         />
 
         <ReelTopBar
@@ -133,8 +127,6 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
             },
           ]}>
           <ReelPlacesSection
-            bottomInset={insets.bottom}
-            collapsedTop={collapsedTop}
             isSheetExpanded={isSheetExpanded}
             onNotice={showNotice}
             onOpenPlace={
@@ -152,7 +144,6 @@ export function ReelDetailScreen({reel, onBack, onOpenPlace}: ReelDetailScreenPr
             reel={reel}
             trackButton={analytics.button}
             trackModal={analytics.modal}
-            windowHeight={windowHeight}
           />
         </Animated.View>
       </View>

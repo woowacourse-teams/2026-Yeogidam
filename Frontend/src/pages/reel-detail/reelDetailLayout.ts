@@ -2,8 +2,8 @@ import {colors} from '@design-system/tokens';
 
 // 릴스 상세의 여러 컴포넌트가 함께 쓰는 배치 상수와 순수 함수입니다.
 
-export const COLLAPSED_RATIO = 600 / 844;
-export const EXPANDED_RATIO = 250 / 844;
+const COLLAPSED_RATIO = 600 / 844;
+const EXPANDED_RATIO = 250 / 844;
 export const SHEET_RADIUS = 28;
 export const COLLAPSED_CAPTION_LINES = 2;
 export const CAPTION_SCRIM_COLOR = colors.overlay.dim;
@@ -11,6 +11,14 @@ export const CAPTION_SCRIM_COLOR = colors.overlay.dim;
 export const CAPTION_ELLIPSIS_WIDTH = 24;
 export const CAPTION_SIDE_PADDING = 20;
 export const FOLD_BAR_HEIGHT = 44;
+
+/** 접힌 시트와 펼친 시트의 윗선 y 위치입니다. */
+export function getSheetTops(windowHeight: number) {
+  return {
+    collapsedTop: Math.round(windowHeight * COLLAPSED_RATIO),
+    expandedTop: Math.round(windowHeight * EXPANDED_RATIO),
+  };
+}
 
 // 이전 버튼이 있는 위쪽 띠(상태 표시줄 + 상단 버튼). 스와이프 뒤로가기 구역에서 뺍니다.
 const TOP_BAR_CLEARANCE = 100;
@@ -20,7 +28,7 @@ const TOP_BAR_CLEARANCE = 100;
  * 접힌 캡션·접기 버튼이 그 안에 걸려 눌리지 않을 수 있으므로, 그 위치만 구역에서 빼 줍니다.
  */
 export function getReelBackGestureRegion(windowHeight: number) {
-  const collapsedTop = Math.round(windowHeight * COLLAPSED_RATIO);
+  const {collapsedTop} = getSheetTops(windowHeight);
   return {
     top: TOP_BAR_CLEARANCE,
     bottom: windowHeight - (collapsedTop - FOLD_BAR_HEIGHT - 16),

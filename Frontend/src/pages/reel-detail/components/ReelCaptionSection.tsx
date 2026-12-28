@@ -1,9 +1,11 @@
 import React, {useEffect, useRef} from 'react';
-import {Animated, type Text as RNText} from 'react-native';
+import {Animated, type Text as RNText, useWindowDimensions} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {normalizeReelCaption} from '../../../entities/content/title';
 import type {HistoryReel} from '../../../entities/content/types';
 import {announce, focusAccessibility} from '../../../lib/accessibility';
+import {getSheetTops} from '../reelDetailLayout';
 import {ReelCaptionOverlay} from './ReelCaptionOverlay';
 import {ReelCollapsedCaption} from './ReelCollapsedCaption';
 
@@ -22,13 +24,6 @@ type ReelCaptionSectionProps = {
   isSheetExpanded: boolean;
   /** 시트 윗선의 y 위치. 접힌 캡션이 시트를 따라 움직이고, 시트를 끌어올릴수록 사라집니다. */
   sheetTop: Animated.Value;
-  /** 접힌 시트의 윗선 y 위치 */
-  collapsedTop: number;
-  /** 펼친 시트의 윗선 y 위치 */
-  expandedTop: number;
-  topInset: number;
-  windowHeight: number;
-  windowWidth: number;
   trackButton: (buttonName: string) => void;
 };
 
@@ -39,13 +34,11 @@ export function ReelCaptionSection({
   onOpenChange,
   isSheetExpanded,
   sheetTop,
-  collapsedTop,
-  expandedTop,
-  topInset,
-  windowHeight,
-  windowWidth,
   trackButton,
 }: ReelCaptionSectionProps) {
+  const {top: topInset} = useSafeAreaInsets();
+  const {height: windowHeight, width: windowWidth} = useWindowDimensions();
+  const {collapsedTop, expandedTop} = getSheetTops(windowHeight);
   // 🤝 캡션 펼침 진행도(접힘 0 ↔ 펼침 1). 펼친 캡션의 막 투명도와 접힌 캡션을 숨기는 투명도가 함께 씁니다.
   const captionProgress = useRef(new Animated.Value(0)).current;
   // 캡션을 펼치고 접을 때 스크린 리더 포커스를 옮길 곳. 두 캡션이 각자의 글자에 붙입니다.

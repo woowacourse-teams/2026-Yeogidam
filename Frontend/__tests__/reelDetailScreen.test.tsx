@@ -35,7 +35,10 @@ import {
   shouldDismissCaptionOnDragEnd,
 } from '../src/pages/reel-detail/ReelDetailScreen';
 import {ReelPostImage} from '../src/pages/reel-detail/components/ReelPostImage';
-import {shouldCaptureCaptionDismissDrag} from '../src/pages/reel-detail/reelDetailLayout';
+import {
+  getSheetTops,
+  shouldCaptureCaptionDismissDrag,
+} from '../src/pages/reel-detail/reelDetailLayout';
 
 const mockPostHog = {capture: jest.fn()};
 jest.mock('posthog-react-native', () => ({usePostHog: () => mockPostHog}));
@@ -479,6 +482,11 @@ test('장소를 불러오지 못하면 안내 문구를 보여 준다', async ()
 
   expect(texts(renderer)).toContain('장소를 불러오지 못했어요.');
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('접힌 시트와 펼친 시트의 윗선은 화면 높이에 비례하고 소수점 없이 맞춘다', () => {
+  expect(getSheetTops(844)).toEqual({collapsedTop: 600, expandedTop: 250});
+  expect(getSheetTops(667)).toEqual({collapsedTop: 474, expandedTop: 198});
 });
 
 test('스와이프 뒤로가기 구역에서 이전 버튼과 접힌 캡션·접기 위치를 비운다', () => {

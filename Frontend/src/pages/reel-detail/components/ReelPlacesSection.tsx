@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
 
 import {Text} from '@design-system/Text';
@@ -10,6 +11,7 @@ import type {HistoryReel} from '../../../entities/content/types';
 import type {Place} from '../../../entities/place/types';
 import {useScreenReaderEnabled} from '../../../lib/accessibility';
 import {useIsGuest} from '../../../lib/auth/session';
+import {getSheetTops} from '../reelDetailLayout';
 import {useReelPlaces} from '../useReelPlaces';
 import {ReelReportSection} from './ReelReportSection';
 
@@ -18,10 +20,6 @@ type ReelPlacesSectionProps = {
   isSheetExpanded: boolean;
   /** 시트 윗부분(손잡이·제목 줄)을 눌렀을 때. 시트를 펼치거나 접는 일은 Screen이 합니다. */
   onToggleSheet: () => void;
-  /** 접힌 시트의 윗선 y 위치. 스크린 리더가 켜져 있을 때 목록 높이를 보이는 영역에 맞추는 데 씁니다. */
-  collapsedTop: number;
-  windowHeight: number;
-  bottomInset: number;
   /** 지정하면 장소 항목을 눌렀을 때 해당 장소 상세로 이동합니다. */
   onOpenPlace?: (place: Place) => void;
   /** 북마크 결과를 화면 아래 토스트로 띄웁니다. 토스트는 Screen이 그립니다. */
@@ -35,9 +33,6 @@ export function ReelPlacesSection({
   reel,
   isSheetExpanded,
   onToggleSheet,
-  collapsedTop,
-  windowHeight,
-  bottomInset,
   onOpenPlace,
   onNotice,
   trackButton,
@@ -46,6 +41,9 @@ export function ReelPlacesSection({
   // 비회원 여부는 App에서 받지 않고 세션에서 직접 읽는다.
   const isGuest = useIsGuest();
   const screenReaderEnabled = useScreenReaderEnabled();
+  const {bottom: bottomInset} = useSafeAreaInsets();
+  const {height: windowHeight} = useWindowDimensions();
+  const {collapsedTop} = getSheetTops(windowHeight);
   const {placesState, savingPlaceIds, toggleSavedPlace} = useReelPlaces({reel, onNotice});
   const [sheetHeaderHeight, setSheetHeaderHeight] = useState(0);
 
