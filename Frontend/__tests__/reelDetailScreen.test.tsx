@@ -388,6 +388,91 @@ describe('게시물 사진의 위치와 높이', () => {
   });
 });
 
+describe('캡션과 장소 영역의 위치', () => {
+  // 화면 높이가 844면 접힌 시트의 윗선은 600이고, 시트는 화면에 244만큼 보입니다.
+  // 안전 영역은 위 47, 아래 34입니다.
+  beforeEach(() => {
+    jest
+      .spyOn(Dimensions, 'get')
+      .mockReturnValue({width: 390, height: 844, scale: 3, fontScale: 1});
+  });
+
+  const press = (renderer: ReactTestRenderer.ReactTestRenderer, props: object) =>
+    ReactTestRenderer.act(async () => renderer.root.findByProps(props).props.onPress());
+  const captionScroll = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+    renderer.root.findAllByType(ScrollView).find(scroll => scroll.props.onScroll)!;
+  const placesScroll = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+    renderer.root.findAllByType(ScrollView).find(scroll => !scroll.props.onScroll)!;
+
+  test('접힌 캡션은 시트 바로 위에 놓인다', async () => {
+    const {renderer} = await render();
+    let wrap = renderer.root.findAllByProps({accessibilityLabel: '작성자 seongsu_cafe'})[0].parent!;
+    while (typeof wrap.type !== 'string') {
+      wrap = wrap.parent!;
+    }
+
+    expect(StyleSheet.flatten(wrap.props.style)).toMatchObject({bottom: 244, opacity: 1});
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('접힌 캡션의 둘째 줄은 화면 폭에 맞춰 자른다', async () => {
+    const {renderer} = await render();
+    const [measure] = renderer.root.findAll(node => node.props.onTextLayout);
+    await ReactTestRenderer.act(async () =>
+      measure.props.onTextLayout({
+        nativeEvent: {
+          lines: [
+            {text: '첫 줄 ', width: 330},
+            {text: '12345678901234567890', width: 345},
+            {text: '셋째 줄', width: 50},
+          ],
+        },
+      }),
+    );
+
+    // 글이 놓이는 폭 350에서 말줄임 자리 24를 빼면 326이라, 둘째 줄 끝의 두 글자를 자릅니다.
+    expect(texts(renderer)).toContain('첫 줄 123456789012345678...');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('펼친 캡션은 상단 버튼 아래에서 시작해 접힌 시트 위에서 끝난다', async () => {
+    const {renderer} = await render();
+    await press(renderer, {accessibilityLabel: '캡션 전체 보기'});
+
+    expect(StyleSheet.flatten(captionScroll(renderer).props.style)).toMatchObject({
+      top: 47 + 64,
+      bottom: 244 + 44 + 16,
+    });
+    const foldButton = renderer.root.findByProps({accessibilityLabel: '캡션 접기'});
+    expect(StyleSheet.flatten(foldButton.props.style)).toMatchObject({bottom: 244 + 8});
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('찾은 장소 아래에는 하단 안전 영역만큼 여백을 더 둔다', async () => {
+    const {renderer} = await render();
+
+    expect(
+      StyleSheet.flatten(placesScroll(renderer).props.contentContainerStyle),
+    ).toMatchObject({paddingBottom: 34 + 24});
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('스크린 리더를 켜면 장소 영역을 접힌 시트가 보이는 높이로 줄이고, 시트를 펼치면 줄이지 않는다', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const {renderer} = await render();
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({accessibilityHint: '두 번 탭하면 목록을 펼쳐요'})
+        .props.onLayout({nativeEvent: {layout: {height: 64}}}),
+    );
+    expect(placesScroll(renderer).props.style).toEqual({maxHeight: 244 - 64});
+
+    await press(renderer, {accessibilityHint: '두 번 탭하면 목록을 펼쳐요'});
+    expect(placesScroll(renderer).props.style).toBeUndefined();
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
 test('장소를 불러오지 못하면 안내 문구를 보여 준다', async () => {
   jest.mocked(getHistoryReelDetail).mockRejectedValue(new Error('network'));
   const {renderer} = await render();
@@ -783,6 +868,40 @@ test('이미 제보한 게시물을 다시 열면 제보 완료 상태로 시작
 
   expect(renderer.root.findByProps({accessibilityLabel: '제보 완료'}).props.disabled).toBe(true);
   expect(reportHistoryReel).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('캡션, 장소, 제보에서 누른 버튼과 확인창은 릴스 상세 화면으로 기록한다', async () => {
+  const {renderer} = await render();
+  const press = (accessibilityLabel: string) =>
+    ReactTestRenderer.act(async () =>
+      renderer.root.findByProps({accessibilityLabel}).props.onPress(),
+    );
+
+  await press('캡션 전체 보기');
+  await press('캡션 접기');
+  await press('카페 온월 북마크하기');
+  await press('장소가 빠졌거나 잘못 찾았다면 제보하기');
+  const [cancel, confirm] = jest.mocked(showAlert).mock.calls[0][2] ?? [];
+  await ReactTestRenderer.act(async () => cancel.onPress?.());
+  await ReactTestRenderer.act(async () => confirm.onPress?.());
+
+  const recorded = mockPostHog.capture.mock.calls
+    .filter(([event]) => event !== 'action_finished')
+    .map(([event, properties]) => [
+      event,
+      properties.screen_name,
+      properties.button_name ?? properties.modal_name,
+    ]);
+  expect(recorded).toEqual([
+    ['button_pressed', 'reel_detail', 'caption_open'],
+    ['button_pressed', 'reel_detail', 'caption_close'],
+    ['button_pressed', 'reel_detail', 'bookmark_place'],
+    ['button_pressed', 'reel_detail', 'report'],
+    ['modal_viewed', 'reel_detail', 'report_confirm'],
+    ['button_pressed', 'reel_detail', 'report_confirm_cancel'],
+    ['button_pressed', 'reel_detail', 'report_confirm_ok'],
+  ]);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
