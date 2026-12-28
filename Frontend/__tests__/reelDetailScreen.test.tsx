@@ -407,7 +407,7 @@ describe('게시물 사진의 위치와 높이', () => {
   });
 });
 
-describe('캡션과 장소 영역의 위치', () => {
+describe('상단 버튼, 캡션, 장소 영역의 위치', () => {
   // 화면 높이가 844면 접힌 시트의 윗선은 600이고, 시트는 화면에 244만큼 보입니다.
   // 안전 영역은 위 47, 아래 34입니다.
   beforeEach(() => {
@@ -440,6 +440,17 @@ describe('캡션과 장소 영역의 위치', () => {
     ReactTestRenderer.act(async () => {
       jest.advanceTimersByTime(1000);
     });
+
+  test('이전 버튼과 원본 버튼은 위쪽 안전 영역 바로 아래에 놓인다', async () => {
+    const {renderer} = await render();
+    let bar = renderer.root.findAllByProps({accessibilityLabel: '이전 화면으로 돌아가기'})[0].parent!;
+    while (typeof bar.type !== 'string') {
+      bar = bar.parent!;
+    }
+
+    expect(StyleSheet.flatten(bar.props.style)).toMatchObject({top: 47 + 4});
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 
   test('접힌 캡션은 시트 바로 위에 놓인다', async () => {
     const {renderer} = await render();
