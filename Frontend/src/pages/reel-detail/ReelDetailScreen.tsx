@@ -22,7 +22,8 @@ import {ReelPlacesSection} from './components/ReelPlacesSection';
 import {ReelPostImage} from './components/ReelPostImage';
 import {ReelTopBar} from './components/ReelTopBar';
 import {COLLAPSED_RATIO, EXPANDED_RATIO, SHEET_RADIUS} from './reelDetailLayout';
-import {useReelSheetGesture} from './useReelSheetGesture';
+import {useReelCaption} from './useReelCaption';
+import {useReelSheet} from './useReelSheet';
 
 // App.tsx와 테스트가 이 파일에서 가져가므로 다시 내보냅니다.
 export {
@@ -50,16 +51,22 @@ export function ReelDetailScreen({reel, onBack, onReported, onOpenPlace}: ReelDe
 
   const {
     isCaptionOpen,
-    isSheetExpanded,
-    sheetTop,
     captionProgress,
     collapsedCaptionRef,
     fullCaptionRef,
     captionScrollYRef,
     toggleCaption,
-    snapSheet,
-    panHandlers,
-  } = useReelSheetGesture({collapsedTop, expandedTop, analytics});
+    closeCaptionSilently,
+  } = useReelCaption({analytics});
+  const {isSheetExpanded, sheetTop, snapSheet, panHandlers} = useReelSheet({
+    collapsedTop,
+    expandedTop,
+    analytics,
+    isCaptionOpen,
+    captionScrollYRef,
+    onExpand: closeCaptionSilently,
+    onDismissCaption: () => toggleCaption(false),
+  });
 
   // 🤝 화면 아래 토스트. 장소 영역의 북마크가 정하고, 화면 전체를 감싼 토스트가 띄웁니다.
   const [notice, setNotice] = useState<BookmarkNotice | null>(null);

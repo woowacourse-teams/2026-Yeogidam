@@ -27,8 +27,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 | 대상 | 판단 | 이유 |
 |---|---|---|
-| 시트 끌기와 캡션 묶음: `isCaptionOpen`, `isSheetExpanded`, `sheetTop`, `captionProgress`, effect 2개, `panResponder`, `snapSheet`, `toggleCaption`, 캡션 포커스 ref 2개, `captionScrollYRef`, 나머지 제스처 ref | 훅 하나(`useReelSheetGesture`)로 빼고 Screen에서 부름(어디서 부르나 2번) | 상태와 effect 4개가 엮여 있다(세 개 넘음). 제스처가 캡션 열림과 캡션 스크롤을 읽고, `snapSheet`가 캡션을 닫고, 끌기를 놓으면 `toggleCaption`을 부른다. 훅 두 개로 나누면 서로의 ref와 setter를 주고받아야 해서 하나로 둔다. 결과를 접힌 캡션, 펼친 캡션, 장소 영역, 화면 전체 `View`가 같이 쓰므로 Screen에서 불러 props로 내린다 |
-| `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | 훅 파일로 함께 옮김 | 이 묶음만 쓴다 |
+| 캡션 묶음: `isCaptionOpen`, `captionProgress`와 그 effect, 포커스 ref 2개, `captionScrollYRef`, `toggleCaption` | 훅 `useReelCaption`으로 빼고 Screen에서 부름(어디서 부르나 2번) | 시트 묶음과 합쳐 상태와 effect 4개가 엮여 있었다(세 개 넘음). 접힌 캡션, 펼친 캡션, 시트 끌기가 `isCaptionOpen`을 같이 쓴다. 캡션 코드는 시트 값을 읽지 않는다 |
+| 시트 묶음: `isSheetExpanded`, `sheetTop`과 리스너 effect, `snapSheet`, `panResponder`, 나머지 제스처 ref | 훅 `useReelSheet`로 빼고 Screen에서 부름(어디서 부르나 2번) | 접힌 캡션과 장소 영역이 `isSheetExpanded`를 같이 쓰고, `panHandlers`는 화면 전체 `View`에 붙는다. 캡션 값은 Screen이 `useReelCaption`에서 받아 넘긴다 |
+| `clamp`, 캡션 애니메이션 시간과 포커스 지연 상수 | 각 훅 파일로 함께 옮김 | 그 묶음만 쓴다 |
 | 토스트 `notice`, `showNotice` | Screen에 둠, 🤝 유지 | 상태 하나에 effect가 없다. 장소 영역이 정하고 화면 전체를 감싼 토스트가 띄운다 |
 | 원본 열기 `openOriginal` | Screen에 둠 | 상태가 없다. 확인창을 띄우고 분석을 남기는 콜백이다 |
 | 작성자와 캡션 글 만들기 | Screen에 둠, 🤝 유지 | `normalizeReelCaption`(이미 순수 함수)을 부르고 `@`를 붙이는 세 줄이다. 따로 뺄 계산이 남지 않는다 |
@@ -58,7 +59,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 `ReelPostImage`(`postImageRatio`), `ReelCollapsedCaption`(`captionPreview`), `ReelCaptionOverlay`(`isRendered`와 `progress` 리스너)는 그대로 둔다. 모두 보여지는 것에 대한 상태이고 서버 호출이 없다. #786에서 넘긴 "자기 UI 상태" 문제는 #817에서 이름을 표시 컴포넌트로 바꿔 끝냈다.
 
 ## 범위
-- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 `pages/reel-detail/`에 추가, 장소 상세 `usePlaceBookmark.ts`와 같은 자리)
+- 바꿀 것: `src/pages/reel-detail/` (훅 파일 4개를 `pages/reel-detail/`에 추가, 장소 상세 `usePlaceBookmark.ts`와 같은 자리)
 - 바꾸지 않을 것
   - 동작과 분석 이벤트 이름. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
@@ -71,7 +72,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 2. `useReelPlaces`로 장소 불러오기, 북마크, 다른 화면 북마크 구독 빼기
 - [x] 3. 손가락으로 끄는 동작을 흉내 낸 테스트를 고치기 전 코드로 먼저 만든 뒤, `useReelSheetGesture`로 시트 끌기와 캡션 묶음 빼기. 옮긴 상태의 🤝 주석 6개 지우기
 - [x] 4. 관련 jest(`reelDetailScreen`, `reelDetailRenderCount`, `placeReelNavigation`, `savedPlacesOptimisticReel`, `savedLibraryStore`), `npx tsc --noEmit`, report
-- [ ] 5. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
+- [x] 5. 캡션이 닫히는 두 경우(끌어 닫기, 시트를 펼쳐서 닫힘)를 가르는 테스트를 먼저 만든 뒤, `useReelSheetGesture`를 `useReelCaption`과 `useReelSheet`로 나누기
+- [ ] 6. 캡션을 아래로 끌어 닫는 제스처를 `ReelCaptionOverlay`로 옮기기
+- [ ] 7. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, 북마크, 제보) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -101,3 +104,5 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · 지금은 어느 화면도 store를 읽지 않아 store에 받아 둔 저장 장소가 없다 · 그래서 해제 함수를 바꿔도 서버 요청과 화면은 전과 같다. store를 읽는 화면이 생기면 해제는 store에 바로 반영되지만 저장은 반영되지 않는다. 그 화면을 옮길 때 저장도 store에 반영할지 정해야 한다
 - 2026-12-28 · 손가락으로 끄는 동작을 흉내 낸 테스트 4개를 제스처를 옮기기 전 코드에서 먼저 통과시킴 · 그 전 테스트는 끌기를 받을지 정하는 순수 함수와 시트 탭만 봤다. `panResponder`를 옮긴 뒤에도 같은지 볼 기준이 필요했다
 - 2026-12-21 · 히스토리 실패 상세에도 `reportHistoryReel`, `getHistoryReelDetail` 호출이 있고 장소 상세 `usePlaceBookmark`도 북마크를 한다 · 합치는 것은 기준 3(공통화) 후보로 남김. 이번에는 릴스 상세 안에서만 훅으로 뺀다
+- 2026-12-28 · 시트 끌기와 캡션을 훅 두 개로 나눔(12/21 결정을 바꿈, 포도 결정) · 훅 하나일 때 이름은 `useReelSheetGesture`인데 캡션의 열림 상태, 애니메이션, 포커스까지 맡았다. 12/21에 적은 "서로의 ref와 setter를 주고받는다"는 틀렸다. 캡션 코드는 시트 값을 읽지 않고, 시트 쪽만 캡션 값을 쓴다
+- 2026-12-28 · 캡션을 닫는 함수를 `toggleCaption(false)`와 `closeCaptionSilently` 두 개로 둠 · 끌어 닫거나 접기를 누르면 `caption_close`를 기록하고 "캡션 접힘"을 읽어 준다. 시트를 펼쳐서 닫힐 때는 둘 다 하지 않는다. 하나로 합치면 시트를 펼칠 때도 기록이 남고, 가려진 접힌 캡션으로 스크린 리더 포커스가 간다

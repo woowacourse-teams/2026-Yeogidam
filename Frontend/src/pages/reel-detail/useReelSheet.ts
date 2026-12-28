@@ -1,66 +1,57 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Animated, PanResponder, type Text as RNText} from 'react-native';
+import {type RefObject, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, PanResponder} from 'react-native';
 
 import type {useScreenAnalytics} from '../../analytics/uiEvents';
-import {announce, focusAccessibility} from '../../lib/accessibility';
 import {
   CAPTION_DISMISS_DISTANCE,
   CAPTION_DISMISS_VELOCITY,
   shouldCaptureSheetDrag,
 } from './reelDetailLayout';
 
-const CAPTION_TRANSITION_DURATION_MS = 200;
-// 캡션을 펼친 뒤 애니메이션이 끝나고 펼친 캡션으로 스크린 리더 포커스를 옮길 때까지의 시간입니다.
-const CAPTION_OPEN_FOCUS_DELAY_MS = CAPTION_TRANSITION_DURATION_MS + 50;
-// '캡션 접힘' 안내를 다 읽은 뒤 접힌 캡션으로 포커스를 옮깁니다. 포커스를 먼저 옮기면 안내가 끊겨요.
-const CAPTION_CLOSE_FOCUS_DELAY_MS = 900;
-
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-type UseReelSheetGestureOptions = {
+type UseReelSheetOptions = {
   /** 접힌 시트의 윗선 y 위치 */
   collapsedTop: number;
   /** 펼친 시트의 윗선 y 위치 */
   expandedTop: number;
   analytics: ReturnType<typeof useScreenAnalytics>;
+  /** 캡션이 펼쳐져 있으면 시트에서 시작한 끌기만 받습니다. */
+  isCaptionOpen: boolean;
+  /** 펼친 캡션의 스크롤 위치. 맨 위일 때만 아래로 끌어 닫습니다. */
+  captionScrollYRef: RefObject<number>;
+  /** 시트를 펼칠 때 부릅니다. */
+  onExpand: () => void;
+  /** 펼친 캡션을 아래로 끌어 닫을 때 부릅니다. */
+  onDismissCaption: () => void;
 };
 
-/** 화면 끌기로 시트를 펼치고 접고, 캡션을 펼치고 닫습니다. 둘은 같은 끌기를 나눠 받아 함께 둡니다. */
-export function useReelSheetGesture({
+/** 시트를 펼치고 접습니다. 화면 전체에서 세로 끌기를 받습니다. */
+export function useReelSheet({
   collapsedTop,
   expandedTop,
   analytics,
-}: UseReelSheetGestureOptions) {
-  const [isCaptionOpen, setIsCaptionOpen] = useState(false);
+  isCaptionOpen,
+  captionScrollYRef,
+  onExpand,
+  onDismissCaption,
+}: UseReelSheetOptions) {
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
-  const collapsedCaptionRef = useRef<RNText>(null);
-  const fullCaptionRef = useRef<RNText>(null);
 
   // 시트 위쪽 y 위치(접힘 collapsedTop ↔ 끌어올림 expandedTop)
   const sheetTop = useRef(new Animated.Value(collapsedTop)).current;
   const layoutRef = useRef({collapsedTop, expandedTop});
   layoutRef.current = {collapsedTop, expandedTop};
   const dragStartTopRef = useRef(collapsedTop);
-  // 캡션 펼침 진행도(접힘 0 ↔ 펼침 1)
-  const captionProgress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    // sheetTop과 함께 접힌 캡션의 투명도를 계산하므로 같은 JS 드라이버를 씁니다.
-    Animated.timing(captionProgress, {
-      toValue: isCaptionOpen ? 1 : 0,
-      duration: CAPTION_TRANSITION_DURATION_MS,
-      useNativeDriver: false,
-    }).start();
-  }, [captionProgress, isCaptionOpen]);
 
   const snapSheet = useCallback(
     (expanded: boolean) => {
       const target = expanded ? expandedTop : collapsedTop;
       setIsSheetExpanded(expanded);
       if (expanded) {
-        setIsCaptionOpen(false);
+        onExpand();
       }
       Animated.spring(sheetTop, {
         toValue: target,
@@ -69,7 +60,7 @@ export function useReelSheetGesture({
         useNativeDriver: false,
       }).start();
     },
-    [collapsedTop, expandedTop, sheetTop],
+    [collapsedTop, expandedTop, onExpand, sheetTop],
   );
   const snapSheetRef = useRef(snapSheet);
   snapSheetRef.current = snapSheet;
@@ -81,8 +72,8 @@ export function useReelSheetGesture({
   analyticsRef.current = analytics;
   const isCaptionOpenRef = useRef(isCaptionOpen);
   isCaptionOpenRef.current = isCaptionOpen;
-  // 펼친 캡션의 스크롤 위치. 맨 위일 때만 아래로 끌어 닫습니다.
-  const captionScrollYRef = useRef(0);
+  const onDismissCaptionRef = useRef(onDismissCaption);
+  onDismissCaptionRef.current = onDismissCaption;
   // 이번 끌기가 캡션 닫기 제스처인지(시트 제스처와 구분).
   const isCaptionDismissDragRef = useRef(false);
   const sheetTopRef = useRef(collapsedTop);
@@ -135,7 +126,7 @@ export function useReelSheetGesture({
               gesture.dy > CAPTION_DISMISS_DISTANCE ||
               gesture.vy > CAPTION_DISMISS_VELOCITY
             ) {
-              toggleCaptionRef.current(false);
+              onDismissCaptionRef.current();
             }
             return;
           }
@@ -152,37 +143,8 @@ export function useReelSheetGesture({
         },
         onPanResponderTerminationRequest: () => false,
       }),
-    [sheetTop],
+    [captionScrollYRef, sheetTop],
   );
 
-  const toggleCaption = useCallback(
-    (open: boolean) => {
-      analytics.button(open ? 'caption_open' : 'caption_close');
-      captionScrollYRef.current = 0;
-      setIsCaptionOpen(open);
-      if (open) {
-        // 펼친 캡션 본문부터 바로 읽도록 포커스를 옮깁니다.
-        focusAccessibility(fullCaptionRef, CAPTION_OPEN_FOCUS_DELAY_MS);
-      } else {
-        announce('캡션 접힘');
-        focusAccessibility(collapsedCaptionRef, CAPTION_CLOSE_FOCUS_DELAY_MS);
-      }
-    },
-    [analytics],
-  );
-  const toggleCaptionRef = useRef(toggleCaption);
-  toggleCaptionRef.current = toggleCaption;
-
-  return {
-    isCaptionOpen,
-    isSheetExpanded,
-    sheetTop,
-    captionProgress,
-    collapsedCaptionRef,
-    fullCaptionRef,
-    captionScrollYRef,
-    toggleCaption,
-    snapSheet,
-    panHandlers: panResponder.panHandlers,
-  };
+  return {isSheetExpanded, sheetTop, snapSheet, panHandlers: panResponder.panHandlers};
 }
