@@ -600,6 +600,39 @@ test('현재 탭을 다시 누르면 네비게이션은 유지하고 화면만 �
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('보관함 탭을 다시 누르면 보던 위치가 아니라 맨 위에서 시작한다', async () => {
+  const renderer = await renderGuestMain();
+  const previousSaved = renderer.root.findByType(SavedBoxScreen);
+  await ReactTestRenderer.act(async () => previousSaved.props.onScrollOffsetChange(1200));
+
+  await ReactTestRenderer.act(async () => {
+    activeBar(renderer).props.onNavigate('saved');
+    // 스크롤이 움직이는 중이면 새 화면을 그리기 전에 이전 화면의 위치가 한 번 더 온다.
+    previousSaved.props.onScrollOffsetChange(1240);
+  });
+
+  expect(renderer.root.findByType(SavedBoxScreen).props.initialScrollOffset).toBe(0);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('로그인 화면에 다녀오면 보관함을 보던 위치에서 다시 연다', async () => {
+  const renderer = await renderGuestMain();
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedBoxScreen).props.onScrollOffsetChange(1200);
+  });
+
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedBoxScreen).props.onRequireLogin();
+  });
+  expect(renderer.root.findAllByType(SavedBoxScreen)).toHaveLength(0);
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(LoginScreen).props.onClose();
+  });
+
+  expect(renderer.root.findByType(SavedBoxScreen).props.initialScrollOffset).toBe(1200);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('보관함과 히스토리의 성공 게시물은 같은 릴스 상세 화면을 연다', async () => {
   const completedReel: HistoryReel = {
     id: '81',

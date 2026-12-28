@@ -464,7 +464,8 @@ function App() {
   // 보관함으로 이미 이동시킨 공유. 처리 단계가 바뀌어도 같은 공유로 다시 화면을 옮기지 않는다.
   const navigatedShareKeysRef = useRef<Set<string>>(new Set());
   const lastLoggedShareResultsRef = useRef<string | null>(null);
-  const savedPlacesScrollOffsetRef = useRef(0);
+  // 보관함 스크롤 위치. 탭을 다시 눌러 새로 만든 화면은 맨 위에서 시작하도록, 몇 번째 화면에서 잰 값인지 함께 둡니다.
+  const savedPlacesScrollRef = useRef({refreshCount: 0, offset: 0});
   const [currentProfile, setCurrentProfile] = useState<ProfileInfo | null>(
     null,
   );
@@ -975,7 +976,7 @@ function App() {
       setIsOnboardingVisible(false);
       setSelectedPlace(null);
       setSelectedPlaceViewContext(null);
-      savedPlacesScrollOffsetRef.current = 0;
+      savedPlacesScrollRef.current.offset = 0;
       setHasPendingShareLogin(false);
       setIsLogoutPending(false);
       setPendingSocialProvider(null);
@@ -1644,7 +1645,11 @@ function App() {
             }
             isActive={currentScreen === 'saved' && myPageOverlay === null && reelDetail === null && detailLayers.length === 0}
             onNestedBackStateChange={reportSavedBackState}
-            initialScrollOffset={savedPlacesScrollOffsetRef.current}
+            initialScrollOffset={
+              savedPlacesScrollRef.current.refreshCount === tabRefreshCount.saved
+                ? savedPlacesScrollRef.current.offset
+                : 0
+            }
             onAuthenticationRequired={requestLogin}
             onOpenGuide={() => setMyPageOverlay('guide')}
             onEditModeChange={setIsSavedPlacesEditing}
@@ -1658,7 +1663,7 @@ function App() {
               openDetailFrom('saved', place, context)
             }
             onScrollOffsetChange={offset => {
-              savedPlacesScrollOffsetRef.current = offset;
+              savedPlacesScrollRef.current = {refreshCount: tabRefreshCount.saved, offset};
             }}
             onRequireLogin={requestLogin}
           />
