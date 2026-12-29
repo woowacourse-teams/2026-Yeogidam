@@ -124,19 +124,23 @@ export function MapScreen({
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets();
+  // 🤝 지도 영역 높이. 처음 그릴 때 재고, 시트 배치(getMapSheetLayout)를 거쳐 시트(MapBottomSheet) · 내 위치 버튼(CurrentLocationButton)
+  // · 시트 목록(SheetList) · 카메라 훅(useMapCamera, 하단 여백) · 뒤로 스와이프 영역(App)이 같이 씀
   const [mapHeight, setMapHeight] = useState(0);
-  // 🤝 고른 카테고리. 카테고리 칩 · 지도 핀 · 시트 목록이 같이 씀
+  // 🤝 고른 카테고리. 카테고리 칩(CategoryFilterChips) · 지도 핀(MapView) · 시트 목록(PlaceFolderList)이 같이 씀
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  // 🤝 장소/폴더 탭. 지도 핀(폴더 탭이면 폴더 색) · 장소·폴더 목록 페이지(PlaceFolderList)가 같이 씀
+  // 🤝 장소/폴더 탭. 지도 핀(MapView, 폴더 탭이면 폴더에 담긴 장소만 폴더 색으로) · 장소·폴더 목록 페이지(PlaceFolderList)가 같이 씀
   const [sheetView, setSheetView] = useState<PlaceFolderView>('places');
   // 🤝 시트 안에 쌓은 페이지(폴더 상세 · 장소 상세). App의 detailLayers처럼 쌓고 뺀다. 목록은 맨 아래에 늘 깔려 있다.
-  // 지도(핀 색·선택한 핀·카메라 여백) · 검색창(< 버튼) · 시트 안 스택 · 뒤로가기가 같이 씀
+  // 지도 핀(MapView, 연 폴더의 장소만 · 고른 핀) · 시트(MapBottomSheet, 상세 높이) · 시트 안 스택(SwipeBackStack)
+  // · 검색창(MapSearchBar, < 버튼) · 장소 상세(PlaceDetailSection) · 카메라 훅(useMapCamera, 상세 여백)이 같이 씀
   const [mapLayers, setMapLayers] = useState<MapLayer[]>([]);
   const openedFolderId = findFolderDetailLayer(mapLayers)?.folderId ?? null;
   const openedPlace = findPlaceDetailLayer(mapLayers);
   const selectedPlaceId = openedPlace?.place.id;
   const { folders, getPlaceFolderIds } = usePlaceFolders(!isGuest);
-  // 🤝 시트 높이 단계. 내 위치 버튼 · 지도 카메라 여백 · 시트(MapBottomSheet) · 시트 목록 · 뒤로 스와이프 영역이 같이 씀
+  // 🤝 시트 높이 단계. 시트(MapBottomSheet) · 내 위치 버튼(CurrentLocationButton) · 시트 목록(SheetList, 스크롤 · 아래 여백)
+  // · 시트 안 스택(SwipeBackStack) · 카메라 훅(useMapCamera, 하단 여백) · 뒤로 스와이프 영역(App)이 같이 씀
   const [snapIndex, setSnapIndex] = useState<SheetSnapIndex>(1);
   const isPlaceDetailVisible = openedPlace !== null;
   const isSheetExpanded = snapIndex === 0;
@@ -164,7 +168,8 @@ export function MapScreen({
   useEffect(() => {
     if (isGuest && isSheetExpanded) showGuestLoginPrompt();
   }, [isGuest, isSheetExpanded]);
-  // 🤝 지도 위 안내 문구. 지도 오류 · 내 위치 · 장소 불러오기가 쓰고 안내가 보여 줌
+  // 🤝 지도 위 안내 문구. 지도 오류(MapView) · 내 위치 권한 확인 실패(useMapCurrentLocation)
+  // · 탭이 보일 때 저장 장소 불러오기 실패가 쓰고, 안내(MapMessage)가 보여 주고 닫음
   const [mapMessage, setMapMessage] = useState<string | null>(null);
   const { locationGranted, currentLocationRequestId, requestCurrentLocation } =
     useMapCurrentLocation({ isGuest, analytics, onError: setMapMessage });
@@ -204,7 +209,7 @@ export function MapScreen({
     listPlaceBottomInset: getListPlaceCameraBottomInset(sheetLayout, topInset),
   });
   const { visibleBounds } = mapCamera;
-  // 🤝 시트 위치 값. 시트가 끌어 움직이고, 내 위치 버튼이 따라 움직입니다.
+  // 🤝 시트 위치 값. 시트(MapBottomSheet)가 끌어 움직이고, 내 위치 버튼(CurrentLocationButton)이 따라 움직이며 시트를 끝까지 올리면 흐려짐
   const [sheetTranslateY] = useState(() => new Animated.Value(0));
   // 뒤로 스와이프를 시작할 수 있는 곳(시트 위쪽 ~ 시트 아래를 덮는 하단 탭 위)을 App에 알립니다.
   const backGestureTop = Math.max(0, sheetLayout.snapOffsets[snapIndex]);
