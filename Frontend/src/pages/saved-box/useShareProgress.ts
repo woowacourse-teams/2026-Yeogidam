@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePostHog } from 'posthog-react-native';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -9,7 +9,6 @@ import {
   saveContent,
 } from '../../entities/content/api';
 import { normalizeReelError } from '../../entities/content/errors';
-import { getHistoryReelPlaceCount } from '../../entities/content/history-api';
 import {
   getRecentSharesSnapshot,
   subscribeRecentShares,
@@ -22,7 +21,6 @@ import {
   refreshSavedPlaces,
   refreshSavedPosts,
 } from '../../entities/info/savedLibraryStore';
-import { announce } from '../../lib/accessibility';
 import {
   getSharedSaveState,
   setSharedSaveState,
@@ -36,18 +34,12 @@ import {
   isSameHistoryReels,
   isTemporaryShareId,
 } from './shareProgress';
-import {
-  getShareCompletedMessage,
-  SHARE_FAILED_MESSAGE,
-  SHARE_PROCESSING_MESSAGE,
-} from './shareStatusMessages';
+import { useShareAnnouncements } from './useShareAnnouncements';
 import { useShareStatusPolling } from './useShareStatusPolling';
 
 // 공용 폴러는 구독자 중 가장 짧은 주기를 따릅니다. 최근 공유 행은 하단 탭 바(5초)나
 // 링크 처리 폴링(3초)이 읽은 결과를 받아 쓰면 되므로, 자체 주기는 길게 잡아 요청을 늘리지 않습니다.
 const RECENT_SHARES_INTERVAL_MS = 60_000;
-// 공유 시트에서 앱으로 돌아온 직후 VoiceOver가 화면을 다 읽을 때까지 기다리는 시간입니다.
-const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
 
 /** 방금 완료된 공유의 장소와 게시물을 새로 받습니다. 저장 장소를 받았으면 true를 돌려줍니다. */
 async function refreshCompletedShare() {
@@ -81,36 +73,8 @@ export function useShareProgress({
   const [processingReelId, setProcessingReelId] = useState<string | null>(null);
   const [processingReel, setProcessingReel] =
     useState<ReelProcessingStatus | null>(null);
-  // 같은 공유의 결과를 폴링마다 다시 읽지 않도록 안내한 공유 ID를 기억합니다.
-  const announcedResultIdsRef = useRef(new Set<string>());
-  const announcedProcessingKeysRef = useRef(new Set<string>());
-  // 이 화면에서 장소 찾기를 본 공유입니다. 최근 공유 목록에서 끝난 것을 보면 결과를 안내합니다.
-  // 상태 확인 폴링이 90초 뒤 멈춰도 안내합니다.
-  const watchedReelIdsRef = useRef(new Set<string>());
-  const shareAnnounceTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
-  useEffect(() => {
-    const timers = shareAnnounceTimersRef.current;
-    return () => timers.forEach(clearTimeout);
-  }, []);
-  // 진행 상태가 링 색으로만 보이므로, 장소 찾기가 끝나거나 실패하면 스크린 리더로도 알립니다.
-  const announceExtractionResult = useCallback(
-    async (reelId: string, status: 'COMPLETED' | 'FAILED') => {
-      if (announcedResultIdsRef.current.has(reelId)) return;
-      announcedResultIdsRef.current.add(reelId);
-      if (status === 'FAILED') {
-        announce(SHARE_FAILED_MESSAGE);
-        return;
-      }
-      let placeCount: number | null = null;
-      try {
-        placeCount = await getHistoryReelPlaceCount(reelId);
-      } catch {
-        // 장소 수를 못 읽어도 끝났다는 사실은 알립니다.
-      }
-      announce(getShareCompletedMessage(placeCount));
-    },
-    [],
-  );
+  const { announceProcessing, watchResult, skipResult, announceResults } =
+    useShareAnnouncements();
 
   useEffect(() => {
     if (isGuest) {
@@ -193,26 +157,12 @@ export function useShareProgress({
 
       const isShareInProgress =
         state.status === 'PENDING' || state.status === 'PROCESSING';
-      // 공유 시트에서 보낸 링크는 이 화면에서 시작한 동작이 아니라 포커스는 그대로 두고 읽어만 줍니다.
-      const announceShareProcessing = () => {
-        if (state.source !== 'instagram_share') return;
-        const key = state.shareResultId ?? state.url;
-        if (announcedProcessingKeysRef.current.has(key)) return;
-        announcedProcessingKeysRef.current.add(key);
-        // 공유 시트에서 앱으로 막 돌아온 때라 VoiceOver가 화면을 읽는 중이에요. 바로 안내하면 버려지므로
-        // 잠시 기다렸다가 읽던 내용 뒤에 이어 읽게 합니다.
-        const timer = setTimeout(() => {
-          shareAnnounceTimersRef.current.delete(timer);
-          announce(SHARE_PROCESSING_MESSAGE, {queue: true});
-        }, SHARE_PROCESSING_ANNOUNCE_DELAY_MS);
-        shareAnnounceTimersRef.current.add(timer);
-      };
       if (isShareInProgress && isTemporaryShareId(state.reel.id)) {
         // 링크 저장이나 Share Extension이 보낸 요청의 응답을 기다리는 상태입니다.
         // reelId가 오기 전에는 상태를 묻지 않고 응답 대기 카드만 표시합니다.
         setProcessingReelId(null);
         setProcessingReel(state.reel);
-        announceShareProcessing();
+        announceProcessing(state);
         return;
       }
 
@@ -235,8 +185,8 @@ export function useShareProgress({
       setProcessingReelId(isShareInProgress ? state.reel.id : null);
       setProcessingReel(state.reel);
       if (isShareInProgress) {
-        watchedReelIdsRef.current.add(state.reel.id);
-        announceShareProcessing();
+        watchResult(state.reel.id);
+        announceProcessing(state);
       }
       if (state.status === 'COMPLETED') {
         if (state.source === 'instagram_share') {
@@ -254,7 +204,7 @@ export function useShareProgress({
       isActive = false;
       unsubscribe();
     };
-  }, [isGuest]);
+  }, [announceProcessing, isGuest, watchResult]);
 
   // 공유 상태(setSharedSaveState)만 바꾸면, 위에서 구독하는 applySharedState가 진행 카드와 상태 확인을 맞춥니다.
   // 입력창을 닫거나 오류를 보여 주는 일은 LinkDialogSection이 결과를 보고 합니다.
@@ -296,7 +246,7 @@ export function useShareProgress({
       // 입력창이 닫힌 뒤 포커스가 갈 곳이 없으므로 방금 추가한 공유로 옮깁니다.
       // 썸네일 label이 진행 상태를 읽어 주므로 따로 안내하지 않습니다.
       if (response.status === 'COMPLETED' || response.status === 'FAILED') {
-        announcedResultIdsRef.current.add(response.reelId);
+        skipResult(response.reelId);
       }
       return {status: 'saved', focusReelId: response.reelId};
       // v2 대기함 흐름 복원 시:
@@ -343,19 +293,11 @@ export function useShareProgress({
       onResult: ({ reels }) => {
         // 폴링은 대부분 같은 목록을 돌려줍니다. 내용이 같으면 이전 배열을 그대로 써서 보관함 전체를 다시 그리지 않습니다.
         setSharedReels(current => (isSameHistoryReels(current, reels) ? current : reels));
-        reels.forEach(reel => {
-          if (
-            watchedReelIdsRef.current.has(reel.id) &&
-            (reel.processing_status === 'COMPLETED' || reel.processing_status === 'FAILED')
-          ) {
-            watchedReelIdsRef.current.delete(reel.id);
-            announceExtractionResult(reel.id, reel.processing_status).catch(() => undefined);
-          }
-        });
+        announceResults(reels);
       },
     });
     return () => subscription.unsubscribe();
-  }, [announceExtractionResult, isGuest]);
+  }, [announceResults, isGuest]);
 
   const recentRowReels = useMemo(
     () =>
