@@ -230,6 +230,7 @@ MapScreen effect | \buse(?:Layout)?Effect\( | src/pages/map/MapScreen.tsx
 MapScreen useRef | \buseRef[<(] | src/pages/map/MapScreen.tsx
 ```
 - 기준값(`45f7289`): 저장 장소 상태 10개(1파일), 다시 받기 신호 3개(1파일), 바뀜 콜백 4개(2파일), 직접 불러오는 곳 10개(8파일), MapScreen `useState` 22개, effect 8개, 지도 🤝 16개(3파일, MapScreen 14개), MapScreen `useRef` 7개
+- 최종값(6단계, 5단계까지 커밋한 뒤): 저장 장소 상태 0개, 다시 받기 신호 0개, 바뀜 콜백 0개, 직접 불러오는 곳 9개(7파일), MapScreen `useState` 7개, effect 4개, 지도 🤝 9개(3파일), MapScreen `useRef` 0개. 렌더 수는 지도 저장 장소 폴링 2번 동안 React 커밋 · 바텀시트 · 지도 렌더 4 → 0, 저장 장소 요청 5 → 1이고 지도 검색 입력은 그대로다. MapScreen은 1,029줄 → 736줄
 - 둘째~넷째 줄은 #805 계획 파일의 지표를 이어받았다. 다섯째~일곱째 줄은 범위를 MapScreen 전체 기준 2로 넓히며 더했다. 마지막 줄(`useRef`)은 3단계 카메라에서 ref 4개를 옮기며 더했다(기준값은 `45f7289`에서 잼)
 
 ## 결정 기록

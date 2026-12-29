@@ -1,26 +1,26 @@
 import React from 'react';
-import TestRenderer, {act} from 'react-test-renderer';
-import {AccessibilityInfo, View} from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+import { AccessibilityInfo, View } from 'react-native';
 
-import {getSavedPlaces} from '../src/entities/info/api';
-import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
-import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
-import {ensureLocationPermission} from '../src/lib/location-permission';
-import {MapScreen} from '../src/pages/map/MapScreen';
-import {CurrentLocationButton} from '../src/pages/map/components/CurrentLocationButton';
-import {MapMessage} from '../src/pages/map/components/MapMessage';
+import { getSavedPlaces } from '../src/entities/info/api';
+import { resetSavedLibraryForTesting } from '../src/entities/info/savedLibraryStore';
+import { resetSessionForTesting, setSession } from '../src/lib/auth/session';
+import { ensureLocationPermission } from '../src/lib/location-permission';
+import { MapScreen } from '../src/pages/map/MapScreen';
+import { CurrentLocationButton } from '../src/pages/map/components/CurrentLocationButton';
+import { MapMessage } from '../src/pages/map/components/MapMessage';
 
 // 지도 화면의 내 위치: 권한 구독 · 회원의 첫 자동 이동 · 내 위치 버튼.
 // 지도(GoogleMapNativeComponent)가 받는 값과 안내 문구로만 본다. 위치 로직이 MapScreen에 있든 훅에 있든 같은 테스트가 통과해야 한다.
-jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
+jest.mock('posthog-react-native', () => ({ usePostHog: () => null }));
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('../src/components/BottomNavigationBar', () => ({
   BOTTOM_NAVIGATION_BAR_HEIGHT: 64,
   getBottomNavigationBarOffset: () => 0,
 }));
-jest.mock('../src/entities/info/api', () => ({getSavedPlaces: jest.fn()}));
+jest.mock('../src/entities/info/api', () => ({ getSavedPlaces: jest.fn() }));
 jest.mock('../src/entities/content/recent-shares-poller', () => ({
   subscribeRecentShares: jest.fn(() => ({
     refresh: jest.fn(),
@@ -71,13 +71,20 @@ jest.mock('../src/pages/map/components/FolderSelectSection', () => ({
 }));
 // 시트는 안의 내용(장소·폴더 목록)만 그리도록 바꿉니다. 목록이 받은 값만 봅니다.
 jest.mock('../src/pages/map/components/MapBottomSheet', () => ({
-  MapBottomSheet: ({children}: {children: (content: object) => unknown}) =>
-    children({onInteractivePressIn: () => undefined, detail: {}, redraw: () => undefined}),
+  MapBottomSheet: ({ children }: { children: (content: object) => unknown }) =>
+    children({
+      onInteractivePressIn: () => undefined,
+      detail: {},
+      redraw: () => undefined,
+    }),
 }));
 jest.mock('../src/pages/map/components/PlaceFolderList', () => ({
   PlaceFolderList: () => null,
 }));
-let mockMapProps: {showsCurrentLocation?: boolean; currentLocationRequestId?: number} = {};
+let mockMapProps: {
+  showsCurrentLocation?: boolean;
+  currentLocationRequestId?: number;
+} = {};
 jest.mock('../spec/GoogleMapNativeComponent', () => (props: object) => {
   mockMapProps = props;
   return null;
@@ -94,7 +101,9 @@ async function renderMap() {
     renderer = TestRenderer.create(<MapScreen />);
   });
   await act(async () => {
-    renderer.root.findByType(View).props.onLayout?.({nativeEvent: {layout: {height: 800}}});
+    renderer.root
+      .findByType(View)
+      .props.onLayout?.({ nativeEvent: { layout: { height: 800 } } });
   });
   return renderer;
 }
@@ -111,13 +120,15 @@ async function pressCurrentLocation(renderer: TestRenderer.ReactTestRenderer) {
 
 beforeEach(async () => {
   resetSessionForTesting();
-  await setSession({status: 'member', memberId: 'member-1'});
+  await setSession({ status: 'member', memberId: 'member-1' });
   resetSavedLibraryForTesting();
   permission.__reset();
   mockMapProps = {};
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue([]);
   jest.mocked(ensureLocationPermission).mockReset().mockResolvedValue(false);
-  jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+  jest
+    .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+    .mockResolvedValue(false);
 });
 
 afterEach(() => {
@@ -143,7 +154,7 @@ test('회원은 위치 권한이 생기면 내 위치 점을 켜고, 처음 한 
 });
 
 test('비회원은 위치 권한이 있어도 내 위치 점만 켜고 자동으로 옮기지 않는다', async () => {
-  await setSession({status: 'guest'});
+  await setSession({ status: 'guest' });
   const renderer = await renderMap();
 
   await emitPermission(true);
@@ -156,7 +167,10 @@ test('내 위치 버튼은 권한을 받으면 내 위치로 옮기고, 받지 �
   const renderer = await renderMap();
 
   await pressCurrentLocation(renderer);
-  expect(ensureLocationPermission).toHaveBeenCalledWith(false, expect.any(Function));
+  expect(ensureLocationPermission).toHaveBeenCalledWith(
+    false,
+    expect.any(Function),
+  );
   expect(mockMapProps.currentLocationRequestId).toBe(0);
 
   jest.mocked(ensureLocationPermission).mockResolvedValue(true);
