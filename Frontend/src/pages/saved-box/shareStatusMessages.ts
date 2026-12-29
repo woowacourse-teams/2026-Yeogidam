@@ -3,9 +3,6 @@ import type {HistoryReel} from '../../entities/content/types';
 /** Instagram 공유 시트로 보낸 링크를 앱에서 처리하기 시작했을 때 읽어 줍니다. */
 export const SHARE_PROCESSING_MESSAGE = '공유한 링크에서 장소를 찾는 중이에요.';
 
-/** 장소 찾기가 오래 걸릴 때 멈춘 게 아니라는 것을 한 번만 알립니다. */
-export const SHARE_STILL_PROCESSING_MESSAGE = '아직 장소를 찾고 있어요.';
-
 /** 서버가 장소 찾기에 실패했을 때 읽어 줍니다. */
 export const SHARE_FAILED_MESSAGE = '장소를 찾지 못했어요. 다시 시도해 주세요.';
 

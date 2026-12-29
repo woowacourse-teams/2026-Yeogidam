@@ -672,7 +672,7 @@ describe('장소 찾기 상태 안내', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  test('10초가 지나도 찾는 중이면 아직 찾고 있다고 한 번만 읽고, 끝나면 결과를 읽는다', async () => {
+  test('장소 찾기가 오래 걸려도 중간에는 읽지 않고, 끝나면 결과를 읽는다', async () => {
     jest
       .mocked(getHistoryReels)
       .mockResolvedValue({reels: [historyReel('8', 'PROCESSING')], nextCursor: null});
@@ -681,16 +681,8 @@ describe('장소 찾기 상태 안내', () => {
     await saveLink(renderer);
     jest.mocked(announce).mockClear();
 
-    await tick(6000);
+    for (let elapsed = 0; elapsed < 42_000; elapsed += 3000) await tick(3000);
     expect(announce).not.toHaveBeenCalled();
-    await tick(1000);
-    expect(announce).not.toHaveBeenCalled();
-    await tick(3000);
-    expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('아직 장소를 찾고 있어요.', {queue: true});
-
-    await tick(30_000);
-    expect(announce).toHaveBeenCalledTimes(1);
 
     jest
       .mocked(getHistoryReels)
@@ -698,22 +690,6 @@ describe('장소 찾기 상태 안내', () => {
     jest.mocked(getHistoryReelPlaceCount).mockResolvedValue(4);
     await tick(3000);
     expect(announce).toHaveBeenLastCalledWith('장소 4곳을 찾았어요.');
-    await ReactTestRenderer.act(async () => renderer.unmount());
-  });
-
-  test('10초 전에 끝나면 아직 찾고 있다는 안내는 읽지 않는다', async () => {
-    jest
-      .mocked(getHistoryReels)
-      .mockResolvedValueOnce({reels: [historyReel('8', 'PROCESSING')], nextCursor: null})
-      .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
-    const renderer = await render();
-
-    await saveLink(renderer);
-    await tick(3000);
-    await tick(3000);
-    await tick(30_000);
-
-    expect(announce).not.toHaveBeenCalledWith('아직 장소를 찾고 있어요.', {queue: true});
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

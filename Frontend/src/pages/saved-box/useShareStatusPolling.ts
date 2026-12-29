@@ -3,24 +3,20 @@ import { useEffect, useRef } from 'react';
 import { normalizeReelError } from '../../entities/content/errors';
 import { subscribeRecentShares } from '../../entities/content/recent-shares-poller';
 import type { HistoryReel } from '../../entities/content/types';
-import { announce } from '../../lib/accessibility';
 import {
   getSharedSaveState,
   setSharedSaveState,
 } from '../../lib/reel-save-state';
 import { toProcessingReel } from './shareProgress';
-import { SHARE_STILL_PROCESSING_MESSAGE } from './shareStatusMessages';
 
 const REEL_POLL_INTERVAL_MS = 3000;
 const REEL_POLL_TIMEOUT_MS = 90_000;
 const REEL_POLL_FAILURE_LIMIT = 3;
-// 장소 찾기가 이만큼 지나도 끝나지 않으면 멈춘 게 아니라고 한 번 알립니다.
-const SHARE_STILL_PROCESSING_ANNOUNCE_MS = 10_000;
 
 type UseShareStatusPollingOptions = {
   /** 장소를 찾는 중인 공유입니다. null이면 확인하지 않습니다. */
   reelId: string | null;
-  /** 그 공유를 만든 시각입니다. 확인을 시작할 때의 값부터 90초 제한과 10초 안내를 잽니다. */
+  /** 그 공유를 만든 시각입니다. 확인을 시작할 때의 값부터 90초 제한을 잽니다. */
   createdAt: string | undefined;
   /** 90초가 지났거나 더 확인할 수 없으면 부릅니다. 받은 쪽이 reelId를 null로 바꿉니다. */
   onStop: () => void;
@@ -30,7 +26,6 @@ type UseShareStatusPollingOptions = {
 
 /**
  * 장소를 찾는 중인 공유의 상태를 3초마다 확인해 공유 상태(setSharedSaveState)에 넣습니다.
- * 10초가 지나도 끝나지 않으면 아직 찾고 있다고 스크린 리더로 한 번 알립니다.
  */
 export function useShareStatusPolling({
   reelId,
@@ -40,7 +35,6 @@ export function useShareStatusPolling({
 }: UseShareStatusPollingOptions) {
   const startedAtRef = useRef<number | null>(null);
   const failureCountRef = useRef(0);
-  const remindedReelIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!reelId) {
@@ -141,15 +135,4 @@ export function useShareStatusPolling({
       subscription.unsubscribe();
     };
   }, [createdAt, onRequireLogin, onStop, reelId]);
-
-  useEffect(() => {
-    if (!reelId || remindedReelIdsRef.current.has(reelId)) return;
-    // 진행 중에는 반복해 읽지 않고, 오래 걸릴 때만 한 번 알립니다. 끝나면 정리되어 읽지 않아요.
-    const startedAt = startedAtRef.current ?? Date.now();
-    const timeoutId = setTimeout(() => {
-      remindedReelIdsRef.current.add(reelId);
-      announce(SHARE_STILL_PROCESSING_MESSAGE, {queue: true});
-    }, Math.max(0, SHARE_STILL_PROCESSING_ANNOUNCE_MS - (Date.now() - startedAt)));
-    return () => clearTimeout(timeoutId);
-  }, [reelId]);
 }
