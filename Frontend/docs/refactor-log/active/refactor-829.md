@@ -93,11 +93,11 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
 
-끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 835줄. 300줄을 넘는 파일은 하나 늘었다(`useShareProgress.ts`, 빈 줄을 뺀 511줄). 나누지 않은 이유는 결정 기록에 있다.
+끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 835줄. 300줄을 넘는 파일은 하나 늘었다(`useShareProgress.ts`, 빈 줄을 뺀 467줄).
 
 ## 확인 결과 (2026-12-28)
 
-- 자동: jest 파일 85개의 테스트 719개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
+- 자동: jest 파일 85개의 테스트 720개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
 - 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드(이 브랜치는 `2c9b5fbc`까지): 충돌이 없고, jest 파일 86개의 테스트 758개 통과, `npx tsc --noEmit` 오류 0개
 - 시뮬레이터: iPhone 17 Pro 개발 빌드에서, 저장 장소가 126곳인 계정으로 기준 커밋과 이 브랜치의 요청 수를 비교했다. 링크 저장과 삭제는 가짜 응답으로 확인해 서버에는 보내지 않았다
 
@@ -116,7 +116,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - `SavedBoxScreen`의 `places`: App이 넘기지 않고 테스트만 쓴다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
-- 링크를 저장하고 응답을 기다리는 동안의 폴링: 서버에 없는 `manual-` ID를 3초마다 공유 목록에서 찾는다(기준 커밋에서도 같다)
+- 임시 공유 ID 검사: `shareProgress.ts`의 `isTemporaryShareId`와 `HistoryListSection.tsx`가 같은 접두어(`manual-`, `share-`)를 따로 검사한다
 - Library라는 이름: `savedLibraryStore`, `savedLibraryCache`, `useSavedLibrarySearch`, `SavedLibraryView`, `libraryView`를 Saved-box로 바꿀지 본다
 - 지도 작업(#831)과 겹치는 것: 두 PR이 모두 올라간 뒤 store와 폴러에 비슷한 함수가 있는지 본다
 
@@ -143,3 +143,6 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-28 · `useShareProgress`가 쓰는 계산은 `shareProgress.ts`에 모음 · `ReelProcessingStatus`를 만들던 여섯 곳 가운데 두 곳은 `handleSaveResponse`와 함께 없어졌다. 나머지는 `createProcessingReel`(3곳)과 `toProcessingReel`(1곳)이 만든다
 - 2026-12-28 · 보관함 스크롤 위치를 몇 번째 화면에서 잰 값인지(`refreshCount`)와 함께 저장하고, 탭을 다시 눌러 새로 만든 화면은 맨 위에서 시작하게 함(`App.tsx`) · 위치를 0으로 돌리던 줄은 #584에 있다가 #573에서 빠졌다. 지금까지는 새 화면의 게시물이 비어 있어 위치를 되돌려도 맨 위에 머물렀는데, store가 게시물을 들고 있게 되면서 보던 자리로 돌아갔다. 그 줄만 되살리면 스크롤이 움직이는 중에 눌렀을 때 새 화면을 그리기 전에 이전 화면의 `onScroll`이 한 번 더 와서 0을 덮어쓴다(시뮬레이터 기록: 2914에서 누름, 0으로 돌림, 2953이 옴)
 - 2026-12-29 · `useSavedBoxEdit`의 인자를 8개에서 4개로 줄임(포도 결정) · `places`와 `posts`는 지울 때 ID와 주소를 찾는 데만 써서, 그때 store에서 읽는다. `isGuest`와 `onDeleteGuestPlaces`는 비회원 장소를 지우는 코드만 썼는데, App이 `onDeleteGuestPlaces`를 넘기지 않고 비회원의 장소는 늘 비어 있어 실행될 일이 없었다. 그 코드와 `SavedBoxScreen`의 `onDeleteGuestPlaces`, 테스트 하나를 지웠다
+- 2026-12-29 · `useShareProgress`에서 두 번 하던 일과 실행될 일이 없는 코드를 지움(포도 요청) · 3초 폴링이 직접 부르던 완료 안내와 `processingReel` 바꾸기는 최근 공유 구독과 `applySharedState`가 이미 한다. 구독하면서 바로 한 번 받는데 그 앞에서 `applySharedState`를 또 불렀다. `processingReelId`가 있으면 상태는 늘 진행 중이라 `FAILED` 검사는 실행되지 않았다. 공유 상태의 `reused`는 읽는 곳이 없었다
+- 2026-12-29 · 링크 저장의 응답을 기다리는 동안 폴링하지 않음 · 서버에 없는 `manual-` ID를 3초마다 찾았다. 못 찾은 횟수가 응답 뒤에도 이어져, 응답이 6초 넘게 걸리면 상태 확인이 일찍 멈출 수 있었다. 90초 제한과 10초 안내는 요청한 때가 아니라 응답이 온 때부터 잰다
+- 2026-12-29 · 12-28에 `useShareProgress`를 나누지 않은 이유는 지금 코드와 맞지 않음 · `saveLink`는 `processingReel`을 읽지 않고, 3초 폴링은 안내를 부르지 않는다. 나눌지 다시 정한다

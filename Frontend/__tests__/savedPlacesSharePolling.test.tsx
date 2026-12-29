@@ -275,6 +275,33 @@ test('링크 저장 뒤 처리 상태는 3초마다 공용 목록 폴링으로 �
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+test('저장 요청의 응답을 기다리는 동안에는 공유 목록을 묻지 않고, 응답이 온 뒤부터 3초마다 확인한다', async () => {
+  let respond!: (response: Awaited<ReturnType<typeof saveContent>>) => void;
+  jest.mocked(saveContent).mockReturnValue(new Promise(resolve => { respond = resolve; }));
+  const renderer = await render();
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '링크 추가'}).props.onPress();
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedPlacesLinkDialog).props.onChangeValue(LINK);
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedPlacesLinkDialog).props.onSubmit();
+  });
+
+  expect(recentReelIds(renderer)[0]).toMatch(/^manual-/);
+  await tick(4000);
+  expect(getHistoryReels).not.toHaveBeenCalled();
+
+  await ReactTestRenderer.act(async () =>
+    respond({reelId: '8', status: 'PROCESSING', reused: false}),
+  );
+  expect(recentReelIds(renderer)).toEqual(['8']);
+  await tick(3000);
+  expect(getHistoryReels).toHaveBeenCalledTimes(1);
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
 test('링크가 바로 완료되면 폴링을 기다리지 않고 장소와 게시물을 다시 읽는다', async () => {
   jest.mocked(saveContent).mockResolvedValue({reelId: '8', status: 'COMPLETED', reused: false});
   const renderer = await render();
@@ -727,6 +754,9 @@ describe('장소 찾기 상태 안내', () => {
 
     expect(announce).toHaveBeenLastCalledWith('장소를 찾지 못했어요. 다시 시도해 주세요.');
     expect(getHistoryReelPlaceCount).not.toHaveBeenCalled();
+    // 실패로 끝나도 3초 폴링을 멈춘다. 5초 주기만 남는다.
+    await tick(4000);
+    expect(getHistoryReels).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

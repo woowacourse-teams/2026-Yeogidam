@@ -27,6 +27,11 @@ export function createProcessingReel({
   };
 }
 
+/** 서버가 접수하기 전에 앱이 붙인 ID인지 봅니다. 서버에는 없는 ID라 상태를 물을 수 없습니다. */
+export function isTemporaryShareId(id: string) {
+  return id.startsWith('manual-') || id.startsWith('share-');
+}
+
 /** 공유 목록의 공유에서 장소 찾기 상태에 쓰는 값만 꺼냅니다. */
 export function toProcessingReel(reel: HistoryReel): ReelProcessingStatus {
   return {

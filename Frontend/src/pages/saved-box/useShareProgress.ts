@@ -34,6 +34,7 @@ import {
   createProcessingReel,
   getRecentRowReels,
   isSameHistoryReels,
+  isTemporaryShareId,
   toProcessingReel,
 } from './shareProgress';
 import {
@@ -92,8 +93,8 @@ export function useShareProgress({
   const announcedResultIdsRef = useRef(new Set<string>());
   const announcedProcessingKeysRef = useRef(new Set<string>());
   const remindedProcessingIdsRef = useRef(new Set<string>());
-  // 이 화면에서 장소 찾기를 시작한 공유입니다. 상태 확인 폴링이 90초 뒤 멈춰도
-  // 최근 공유 목록에서 끝난 것을 보고 결과를 안내합니다.
+  // 이 화면에서 장소 찾기를 본 공유입니다. 최근 공유 목록에서 끝난 것을 보면 결과를 안내합니다.
+  // 상태 확인 폴링이 90초 뒤 멈춰도 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
   const shareAnnounceTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
@@ -135,12 +136,7 @@ export function useShareProgress({
       verificationInFlight.add(verificationKey);
       try {
         // 토큰 갱신과 401 재시도는 Spring API 클라이언트가 처리합니다.
-        let currentStatus: ReelProcessingStatus | null;
-        try {
-          currentStatus = await getReelProcessingStatus(state.reel.id);
-        } catch (statusError) {
-          throw normalizeReelError(statusError);
-        }
+        const currentStatus = await getReelProcessingStatus(state.reel.id);
 
         if (!isActive) {
           return;
@@ -204,7 +200,6 @@ export function useShareProgress({
         return;
       }
 
-      const hasRealReelId = !state.reel.id.startsWith('share-');
       const isShareInProgress =
         state.status === 'PENDING' || state.status === 'PROCESSING';
       // 공유 시트에서 보낸 링크는 이 화면에서 시작한 동작이 아니라 포커스는 그대로 두고 읽어만 줍니다.
@@ -221,9 +216,9 @@ export function useShareProgress({
         }, SHARE_PROCESSING_ANNOUNCE_DELAY_MS);
         shareAnnounceTimersRef.current.add(timer);
       };
-      if (isShareInProgress && !hasRealReelId) {
-        // Share Extension이 현재 requestId/URL로 API 응답을 기다리는 실제 상태입니다.
-        // reelId가 오기 전에는 상태 API를 호출하지 않고 응답 대기 카드만 표시합니다.
+      if (isShareInProgress && isTemporaryShareId(state.reel.id)) {
+        // 링크 저장이나 Share Extension이 보낸 요청의 응답을 기다리는 상태입니다.
+        // reelId가 오기 전에는 상태를 묻지 않고 응답 대기 카드만 표시합니다.
         setProcessingReelId(null);
         setProcessingReel(state.reel);
         announceShareProcessing();
@@ -233,7 +228,7 @@ export function useShareProgress({
       const verificationKey = `${state.reel.id}:${state.reel.created_at}`;
       if (
         state.source === 'instagram_share' &&
-        (state.status === 'PENDING' || state.status === 'PROCESSING') &&
+        isShareInProgress &&
         !verifiedKeys.has(verificationKey)
       ) {
         setProcessingReelId(null);
@@ -246,14 +241,9 @@ export function useShareProgress({
         return;
       }
 
-      setProcessingReelId(
-        (state.status === 'PROCESSING' || state.status === 'PENDING') &&
-          hasRealReelId
-          ? state.reel.id
-          : null,
-      );
+      setProcessingReelId(isShareInProgress ? state.reel.id : null);
       setProcessingReel(state.reel);
-      if (isShareInProgress && hasRealReelId) {
+      if (isShareInProgress) {
         watchedReelIdsRef.current.add(state.reel.id);
         announceShareProcessing();
       }
@@ -267,7 +257,7 @@ export function useShareProgress({
       }
     };
 
-    applySharedState(getSharedSaveState());
+    // 구독하면 지금 상태도 바로 한 번 받습니다.
     const unsubscribe = subscribeSharedSaveState(applySharedState);
     return () => {
       isActive = false;
@@ -297,7 +287,6 @@ export function useShareProgress({
         url: normalizedUrl,
         status: response.status,
         source: 'url_input',
-        reused: response.reused,
         reel: createProcessingReel({
           id: response.reelId,
           status: response.status,
@@ -352,12 +341,6 @@ export function useShareProgress({
       return;
     }
 
-    if (processingReel?.processing_status === 'FAILED') {
-      reelPollStartedAtRef.current = null;
-      reelPollFailureCountRef.current = 0;
-      return;
-    }
-
     let isActive = true;
     const persistedStartedAt = Date.parse(processingReel?.created_at ?? '');
     reelPollStartedAtRef.current ??= Number.isFinite(persistedStartedAt)
@@ -375,16 +358,11 @@ export function useShareProgress({
         return;
       }
       try {
-        let nextStatus: ReelProcessingStatus | null;
-        try {
-          // 서버에 단건 상태 조회 API가 없어 공유 목록 첫 페이지에서 찾습니다.
-          const reel = (await recentReels).find(
-            item => item.id === processingReelId,
-          );
-          nextStatus = reel ? toProcessingReel(reel) : null;
-        } catch (statusError) {
-          throw normalizeReelError(statusError);
-        }
+        // 서버에 단건 상태 조회 API가 없어 공유 목록 첫 페이지에서 찾습니다.
+        const reel = (await recentReels).find(
+          item => item.id === processingReelId,
+        );
+        const nextStatus = reel ? toProcessingReel(reel) : null;
 
         if (isActive && !nextStatus) {
           if (__DEV__) {
@@ -402,7 +380,6 @@ export function useShareProgress({
 
         if (isActive && nextStatus) {
           reelPollFailureCountRef.current = 0;
-          setProcessingReel(nextStatus);
           if (__DEV__) {
             console.info('[InstagramShare][status-response]', {
               reelId: nextStatus.id,
@@ -410,6 +387,7 @@ export function useShareProgress({
               failureReason: nextStatus.failure_reason,
             });
           }
+          // 진행 카드를 바꾸고, 끝났으면 폴링을 멈추는 일은 applySharedState가 합니다.
           const sharedState = getSharedSaveState();
           if (sharedState?.reel.id === nextStatus.id) {
             setSharedSaveState({
@@ -417,18 +395,6 @@ export function useShareProgress({
               status: nextStatus.processing_status,
               reel: nextStatus,
             });
-          }
-          if (
-            nextStatus.processing_status === 'COMPLETED' ||
-            nextStatus.processing_status === 'FAILED'
-          ) {
-            announceExtractionResult(
-              nextStatus.id,
-              nextStatus.processing_status,
-            ).catch(() => undefined);
-          }
-          if (nextStatus.processing_status === 'COMPLETED') {
-            setProcessingReelId(null);
           }
         }
       } catch (pollError) {
@@ -443,12 +409,10 @@ export function useShareProgress({
               attempt: reelPollFailureCountRef.current,
             });
           }
-          if (normalizedError.errorCode === 'AUTH401_001') {
-            setProcessingReelId(null);
-            onRequireLogin?.();
-          } else if (normalizedError.errorCode === 'AUTH403_001') {
-            setProcessingReelId(null);
-          } else if (
+          if (normalizedError.errorCode === 'AUTH401_001') onRequireLogin?.();
+          if (
+            normalizedError.errorCode === 'AUTH401_001' ||
+            normalizedError.errorCode === 'AUTH403_001' ||
             !normalizedError.retryable ||
             reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT
           ) {
@@ -472,20 +436,11 @@ export function useShareProgress({
       isActive = false;
       subscription.unsubscribe();
     };
-  }, [
-    announceExtractionResult,
-    onRequireLogin,
-    processingReel?.created_at,
-    processingReel?.id,
-    processingReel?.processing_status,
-    processingReelId,
-  ]);
+  }, [onRequireLogin, processingReel?.created_at, processingReelId]);
 
-  const processingStatus = processingReel?.processing_status;
   useEffect(() => {
     if (
       !processingReelId ||
-      (processingStatus !== 'PENDING' && processingStatus !== 'PROCESSING') ||
       remindedProcessingIdsRef.current.has(processingReelId)
     ) {
       return;
@@ -497,7 +452,7 @@ export function useShareProgress({
       announce(SHARE_STILL_PROCESSING_MESSAGE, {queue: true});
     }, Math.max(0, SHARE_STILL_PROCESSING_ANNOUNCE_MS - (Date.now() - startedAt)));
     return () => clearTimeout(timeoutId);
-  }, [processingReelId, processingStatus]);
+  }, [processingReelId]);
 
   useEffect(() => {
     if (isGuest) {
