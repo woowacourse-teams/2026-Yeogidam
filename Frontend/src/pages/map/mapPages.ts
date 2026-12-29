@@ -36,6 +36,14 @@ export function findPlaceDetailLayer(
   );
 }
 
+// 한 종류의 페이지를 스택에서 뺍니다. 종류마다 많아야 한 장이라 그 페이지를 닫는 것과 같습니다.
+export function removeLayer(
+  layers: MapLayer[],
+  kind: MapLayer['kind'],
+): MapLayer[] {
+  return layers.filter(layer => layer.kind !== kind);
+}
+
 // 맨 위 페이지가 지금 페이지이고, 그 아래 페이지가 뒤로 스와이프할 때 보입니다. (App의 activeLayerKey · backLayerKey)
 export function getMapLayerKeys(layers: MapLayer[]): {
   activeKey: MapPageKey;

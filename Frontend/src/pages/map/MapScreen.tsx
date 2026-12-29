@@ -58,6 +58,7 @@ import {
   findPlaceDetailLayer,
   getMapBackAction,
   getMapLayerKeys,
+  removeLayer,
   type MapLayer,
   type SheetSnapIndex,
 } from './mapPages';
@@ -148,7 +149,7 @@ export function MapScreen({
     (place: Place, viewContext: SavedPlaceViewContext | null) => {
       // 상세 위에서 핀을 누르면 쌓지 않고 맨 위 상세를 바꿉니다.
       setMapLayers(current => [
-        ...current.filter(layer => layer.kind !== 'placeDetail'),
+        ...removeLayer(current, 'placeDetail'),
         { kind: 'placeDetail', place, viewContext },
       ]);
       setSnapIndex(1);
@@ -157,9 +158,7 @@ export function MapScreen({
   );
   // 장소 상세를 닫습니다. 시트는 지금 높이 그대로 목록을 보여 줍니다.
   const closePlace = useCallback(() => {
-    setMapLayers(current =>
-      current.filter(layer => layer.kind !== 'placeDetail'),
-    );
+    setMapLayers(current => removeLayer(current, 'placeDetail'));
   }, []);
   useEffect(() => {
     onPlaceDetailVisibleChange?.(isPlaceDetailVisible);
@@ -289,9 +288,7 @@ export function MapScreen({
         query_length: keyword.length,
       });
       // 검색 결과는 바로 확인할 수 있도록 상세를 닫고 목록을 중간 높이로 엽니다.
-      setMapLayers(current =>
-        current.filter(layer => layer.kind !== 'placeDetail'),
-      );
+      setMapLayers(current => removeLayer(current, 'placeDetail'));
       setSnapIndex(1);
       mapCamera.focusOnPlaces(visiblePlaces);
     },
@@ -374,9 +371,7 @@ export function MapScreen({
   const handleChangeSheetView = (view: PlaceFolderView) => {
     analytics.selection('sheet_mode', view);
     setSheetView(view);
-    setMapLayers(current =>
-      current.filter(layer => layer.kind !== 'folderDetail'),
-    );
+    setMapLayers(current => removeLayer(current, 'folderDetail'));
     setSelectedCategory(ALL_CATEGORY);
     clearSearch();
   };
@@ -404,9 +399,7 @@ export function MapScreen({
 
   const handleCloseFolder = useCallback(() => {
     analytics.button('close_folder');
-    setMapLayers(current =>
-      current.filter(layer => layer.kind !== 'folderDetail'),
-    );
+    setMapLayers(current => removeLayer(current, 'folderDetail'));
     setSelectedCategory(ALL_CATEGORY);
   }, [analytics]);
 
@@ -514,7 +507,7 @@ export function MapScreen({
   // 폴더 목록에서 사라진 폴더(지운 직후 등)의 페이지는 그리지 않습니다.
   const sheetLayers = openedFolder
     ? mapLayers
-    : mapLayers.filter(layer => layer.kind !== 'folderDetail');
+    : removeLayer(mapLayers, 'folderDetail');
 
   // 목록 틀(SheetList)을 쓰는 페이지(장소·폴더 목록 · 폴더 상세)입니다.
   // preview면 폴더 상세를 뒤로 스와이프할 때 밑에 보이는 폴더 목록을 그립니다. 스크롤 기억은 지금 보이는 목록만 씁니다.

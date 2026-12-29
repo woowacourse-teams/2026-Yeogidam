@@ -183,6 +183,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - (3) 폴더를 그릴 모양(`{id, name, color, count}`)으로 바꾸는 코드가 세 곳(MapScreen `openedFolderItem` · `FolderListSection` · `FolderSelectSection`)에 같게 있었다. 순수 함수 `toFolderListItem`으로 모으고, 타입 `FolderListItem`과 함께 원천 타입 `PlaceFolder` 옆(`src/lib/usePlaceFolders.ts`)에 뒀다. 담긴 장소 수 기준(#765)이 한곳에 모인다. 처음에는 `src/entities/folder/`에 두려 했으나 `savedPlaceIds`가 있는 `PlaceFolder`가 `lib`에 있고 `entities`가 `lib`를 가져오면 방향이 거꾸로라 옮겼다. 지도 폴더(`FolderListSection`)에 두지 않은 것은 장소 상세 화면도 쓰는 `FolderSelectSection`이 나중에 `src/components/`로 가면 거꾸로 된 import가 하나 더 생기기 때문이다
   - 그리기용 모양은 폴더 상세만 쓰므로 `FolderDetailSection`이 원천 폴더(`PlaceFolder`)를 받아 직접 바꾼다. 폴더 목록 · 폴더 고르기 시트도 원천을 받아 안에서 바꾸고 있어 셋이 같아졌다. 어느 폴더가 열렸는지(`openedFolder`)는 핀 · 스택 · 목록 · 카메라가 함께 써서 MapScreen에 남는다. MapScreen은 `openedFolderItem`(9줄)을 지우고 "열린 폴더가 있나"는 `openedFolder`로 본다
   - 테스트 `folderDetailSection` · `mapPageSwipe`는 폴더를 원천 모양(`savedPlaceIds`)으로 넘기고, `mapCamera`의 폴더 모듈 대역은 `toFolderListItem`만 실제 것을 쓴다. 개수 세기를 망가뜨리면(`count: 0`) 2개가 실패한다
+- 핸들러 · render 함수도 기준 2로 봤다. 핸들러는 모두 MapScreen 상태를 바꾸고 자기 상태가 없어 순수 함수도 훅도 아니다(여러 영역 상태를 한 번에 바꾸는 중계, 기준 1). render 함수는 기준 1 이야기이고, `renderSheetListPage`는 시트가 주는 `sheet` 값을 받아 같은 틀의 두 페이지(밑에 깔린 목록 · 폴더 상세)에 쓰여 함수로 둔다. App도 스택 페이지 내용을 render 함수로 만든다. `renderPlaceDetailPage`는 한 번만 불러 없어도 되지만 짝을 맞춰 두었다
+- (4) 핸들러 안의 같은 계산 "스택에서 한 종류의 페이지 빼기"(6곳)를 순수 함수 `removeLayer`(`mapPages.ts`)로 모았다. `mapPages` 테스트에 한 개를 더했다. "폴더에 담긴 장소 고르기"(`handleOpenFolder` 안 2번)와 페이지 스택 · 높이 훅은 이득이 작아 두었다
 - 그대로 둔 것: 장소를 열 때의 `viewContext`(`placeId` · `savedPlaceId` · `placeViewId` · `source`) 만들기와 `captureSavedPlaceSelected`가 MapScreen 두 곳(목록 · 핀)과 보관함(`SavedBoxScreen`)에 비슷하게 있다. 지도 두 곳만 모으면 이득이 작고, 셋을 모으려면 보관함을 고쳐야 하며, 이벤트를 어디서 보낼지("포도와 얘기할 것")와도 엮인다
 
 ## 포도와 얘기할 것
@@ -254,3 +256,4 @@ MapScreen useRef | \buseRef[<(] | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 장소 상세의 `guestReelsByPlace` prop을 지우고 세션의 `isGuest`로 본다 · MapScreen이 늘 `{}`/없음만 넘겼고 장소 상세가 이미 세션에서 비회원 여부를 읽고 있었다. 비회원 예시 게시물은 더 보여 주지 않는다(사용자 확인)
 - 2026-12-29 · 비회원 시트 로그인 안내(끌어 놓을 때 · 끝까지 올렸을 때)를 MapScreen에서 시트로 옮기고 시트가 `showGuestLoginPrompt()`를 직접 부른다 · 안내 모듈이 "어디서든 직접 부르기"로 만들어져 있고 `SearchBar`도 그렇게 쓴다. "비회원이 시트를 올리려 한다"는 시트의 동작이다. 효과만 지우면 손잡이 탭으로 올릴 때 안내가 빠져 둘 다 옮겼다(사용자 확인)
 - 2026-12-29 · 폴더를 그릴 모양으로 바꾸는 코드를 `toFolderListItem`(`src/lib/usePlaceFolders.ts`)으로 모으고, 폴더 상세는 원천 폴더를 받아 직접 바꾼다 · 같은 코드가 세 곳에 있었고, 그리기용 모양은 그리는 쪽만 쓴다(폴더 목록 · 고르기 시트와 같은 방식). 폴더 상세가 직접 바꾸는 쪽은 사용자 확인. 장소 열기 `viewContext` 중복은 보관함 · 이벤트 위치와 엮여 이번에는 두기로 비서가 제안했다
+- 2026-12-29 · 스택에서 한 종류의 페이지를 빼는 계산을 `removeLayer`로 모은다. 핸들러와 render 함수는 그대로 둔다 · 핸들러는 여러 영역 상태를 같이 바꾸는 중계라 기준 1대로 Screen에, 안의 같은 계산만 기준 2의 순수 함수로. 숨은 탭 거르기는 `MapView`로 옮긴다(사용자 선택)
