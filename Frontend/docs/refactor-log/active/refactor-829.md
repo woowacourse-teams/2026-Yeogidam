@@ -32,7 +32,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 게시물: `postReels`, `postCursor`, `isLoadingPosts`, `postError`, `loadPostPage` | store의 `useSavedPosts`로 읽음(3번) | 화면을 다시 만들어도 남아야 한다 |
 | 앱을 켤 때 읽는 기기 캐시: `startupCache`, `hasPostsFromCacheRef` | store가 앱을 켤 때 넣음 | 화면이 따로 들고 있으면, 서버 응답이 오기 전에 지운 장소가 화면에 남는다 |
 | 공유 완료 뒤 여러 번 다시 받기: `completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` | 지움 | store가 폴러를 구독해 새 완료를 보면 한 번 받는다 |
-| 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. `saveLink` 안에서만 쓰던 `saveRequestIdRef`를 없애 옮긴 뒤에는 ref가 7개다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
+| 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. `saveLink` 안에서만 쓰던 `saveRequestIdRef`를 없앴다. 3초 확인과 10초 안내는 `useShareStatusPolling`으로 다시 뺐고, 남은 ref는 4개다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
 | 편집과 삭제: `isEditing`, `selectedIds`, `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수 | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기, 삭제 오류 배너가 같이 쓴다. 인자는 `libraryView`, `librarySearch`, `onEditModeChange`, `onAuthenticationRequired` 4개다 |
 | 최근 검색어: `recentSearches`, `isRecentSearchesHydrated`와 effect 2개 | 훅 `useRecentSearches`로 빼고 Screen에서 부름(2번) | 상태와 effect 네 개가 엮여 있다. 헤더의 검색과 최근 검색어 누르기가 함께 부르는 `submitSearch`가 검색어를 더한다 |
 | 빈 결과 안내 고르기 `emptyResult` | 순수 함수 | 상태 없이 계산만 한다. 54줄이고 값 14개를 본다 |
@@ -93,7 +93,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
 
-끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 835줄. 300줄을 넘는 파일은 하나 늘었다(`useShareProgress.ts`, 빈 줄을 뺀 467줄).
+끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 835줄. 300줄을 넘는 파일은 하나 늘었다(`useShareProgress.ts`, 빈 줄을 뺀 351줄).
 
 ## 확인 결과 (2026-12-28)
 
@@ -146,3 +146,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-29 · `useShareProgress`에서 두 번 하던 일과 실행될 일이 없는 코드를 지움(포도 요청) · 3초 폴링이 직접 부르던 완료 안내와 `processingReel` 바꾸기는 최근 공유 구독과 `applySharedState`가 이미 한다. 구독하면서 바로 한 번 받는데 그 앞에서 `applySharedState`를 또 불렀다. `processingReelId`가 있으면 상태는 늘 진행 중이라 `FAILED` 검사는 실행되지 않았다. 공유 상태의 `reused`는 읽는 곳이 없었다
 - 2026-12-29 · 링크 저장의 응답을 기다리는 동안 폴링하지 않음 · 서버에 없는 `manual-` ID를 3초마다 찾았다. 못 찾은 횟수가 응답 뒤에도 이어져, 응답이 6초 넘게 걸리면 상태 확인이 일찍 멈출 수 있었다. 90초 제한과 10초 안내는 요청한 때가 아니라 응답이 온 때부터 잰다
 - 2026-12-29 · 12-28에 `useShareProgress`를 나누지 않은 이유는 지금 코드와 맞지 않음 · `saveLink`는 `processingReel`을 읽지 않고, 3초 폴링은 안내를 부르지 않는다. 나눌지 다시 정한다
+- 2026-12-29 · 3초 상태 확인과 10초 안내를 훅 `useShareStatusPolling`으로 뺌(포도 결정) · 주고받는 값이 `reelId`, `createdAt`, `onStop`, `onRequireLogin` 4개뿐이다. 나머지 스크린 리더 안내는 공유 시트 처리, 링크 저장, 최근 공유 구독 세 곳에서 불려 `useShareProgress`에 둔다

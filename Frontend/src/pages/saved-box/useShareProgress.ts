@@ -35,25 +35,19 @@ import {
   getRecentRowReels,
   isSameHistoryReels,
   isTemporaryShareId,
-  toProcessingReel,
 } from './shareProgress';
 import {
   getShareCompletedMessage,
   SHARE_FAILED_MESSAGE,
   SHARE_PROCESSING_MESSAGE,
-  SHARE_STILL_PROCESSING_MESSAGE,
 } from './shareStatusMessages';
+import { useShareStatusPolling } from './useShareStatusPolling';
 
-const REEL_POLL_INTERVAL_MS = 3000;
-const REEL_POLL_TIMEOUT_MS = 90_000;
-const REEL_POLL_FAILURE_LIMIT = 3;
 // 공용 폴러는 구독자 중 가장 짧은 주기를 따릅니다. 최근 공유 행은 하단 탭 바(5초)나
 // 링크 처리 폴링(3초)이 읽은 결과를 받아 쓰면 되므로, 자체 주기는 길게 잡아 요청을 늘리지 않습니다.
 const RECENT_SHARES_INTERVAL_MS = 60_000;
 // 공유 시트에서 앱으로 돌아온 직후 VoiceOver가 화면을 다 읽을 때까지 기다리는 시간입니다.
 const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
-// 장소 찾기가 이만큼 지나도 끝나지 않으면 멈춘 게 아니라고 한 번 알립니다.
-const SHARE_STILL_PROCESSING_ANNOUNCE_MS = 10_000;
 
 /** 방금 완료된 공유의 장소와 게시물을 새로 받습니다. 저장 장소를 받았으면 true를 돌려줍니다. */
 async function refreshCompletedShare() {
@@ -87,12 +81,9 @@ export function useShareProgress({
   const [processingReelId, setProcessingReelId] = useState<string | null>(null);
   const [processingReel, setProcessingReel] =
     useState<ReelProcessingStatus | null>(null);
-  const reelPollStartedAtRef = useRef<number | null>(null);
-  const reelPollFailureCountRef = useRef(0);
   // 같은 공유의 결과를 폴링마다 다시 읽지 않도록 안내한 공유 ID를 기억합니다.
   const announcedResultIdsRef = useRef(new Set<string>());
   const announcedProcessingKeysRef = useRef(new Set<string>());
-  const remindedProcessingIdsRef = useRef(new Set<string>());
   // 이 화면에서 장소 찾기를 본 공유입니다. 최근 공유 목록에서 끝난 것을 보면 결과를 안내합니다.
   // 상태 확인 폴링이 90초 뒤 멈춰도 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
@@ -334,125 +325,13 @@ export function useShareProgress({
     }
   };
 
-  useEffect(() => {
-    if (!processingReelId) {
-      reelPollStartedAtRef.current = null;
-      reelPollFailureCountRef.current = 0;
-      return;
-    }
-
-    let isActive = true;
-    const persistedStartedAt = Date.parse(processingReel?.created_at ?? '');
-    reelPollStartedAtRef.current ??= Number.isFinite(persistedStartedAt)
-      ? Math.min(persistedStartedAt, Date.now())
-      : Date.now();
-    const poll = async (recentReels: Promise<HistoryReel[]>) => {
-      if (!isActive) return;
-      if (
-        Date.now() - (reelPollStartedAtRef.current ?? Date.now()) >=
-        REEL_POLL_TIMEOUT_MS
-      ) {
-        if (isActive) {
-          setProcessingReelId(null);
-        }
-        return;
-      }
-      try {
-        // 서버에 단건 상태 조회 API가 없어 공유 목록 첫 페이지에서 찾습니다.
-        const reel = (await recentReels).find(
-          item => item.id === processingReelId,
-        );
-        const nextStatus = reel ? toProcessingReel(reel) : null;
-
-        if (isActive && !nextStatus) {
-          if (__DEV__) {
-            console.warn('[InstagramShare][status-response]', {
-              reelId: processingReelId,
-              result: null,
-            });
-          }
-          reelPollFailureCountRef.current += 1;
-          if (reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT) {
-            setProcessingReelId(null);
-          }
-          return;
-        }
-
-        if (isActive && nextStatus) {
-          reelPollFailureCountRef.current = 0;
-          if (__DEV__) {
-            console.info('[InstagramShare][status-response]', {
-              reelId: nextStatus.id,
-              status: nextStatus.processing_status,
-              failureReason: nextStatus.failure_reason,
-            });
-          }
-          // 진행 카드를 바꾸고, 끝났으면 폴링을 멈추는 일은 applySharedState가 합니다.
-          const sharedState = getSharedSaveState();
-          if (sharedState?.reel.id === nextStatus.id) {
-            setSharedSaveState({
-              ...sharedState,
-              status: nextStatus.processing_status,
-              reel: nextStatus,
-            });
-          }
-        }
-      } catch (pollError) {
-        if (isActive) {
-          reelPollFailureCountRef.current += 1;
-          const normalizedError = normalizeReelError(pollError);
-          if (__DEV__) {
-            console.warn('[InstagramShare][status-error]', {
-              reelId: processingReelId,
-              errorCode: normalizedError.errorCode ?? null,
-              message: normalizedError.message,
-              attempt: reelPollFailureCountRef.current,
-            });
-          }
-          if (normalizedError.errorCode === 'AUTH401_001') onRequireLogin?.();
-          if (
-            normalizedError.errorCode === 'AUTH401_001' ||
-            normalizedError.errorCode === 'AUTH403_001' ||
-            !normalizedError.retryable ||
-            reelPollFailureCountRef.current >= REEL_POLL_FAILURE_LIMIT
-          ) {
-            setProcessingReelId(null);
-          }
-        }
-      }
-    };
-
-    // 앱 전체가 같이 쓰는 공유 목록 폴러를 3초 주기로 구독합니다.
-    const subscription = subscribeRecentShares({
-      intervalMs: REEL_POLL_INTERVAL_MS,
-      onResult: ({ reels }) => {
-        poll(Promise.resolve(reels)).catch(() => undefined);
-      },
-      onError: pollError => {
-        poll(Promise.reject(pollError)).catch(() => undefined);
-      },
-    });
-    return () => {
-      isActive = false;
-      subscription.unsubscribe();
-    };
-  }, [onRequireLogin, processingReel?.created_at, processingReelId]);
-
-  useEffect(() => {
-    if (
-      !processingReelId ||
-      remindedProcessingIdsRef.current.has(processingReelId)
-    ) {
-      return;
-    }
-    // 진행 중에는 반복해 읽지 않고, 오래 걸릴 때만 한 번 알립니다. 끝나면 정리되어 읽지 않아요.
-    const startedAt = reelPollStartedAtRef.current ?? Date.now();
-    const timeoutId = setTimeout(() => {
-      remindedProcessingIdsRef.current.add(processingReelId);
-      announce(SHARE_STILL_PROCESSING_MESSAGE, {queue: true});
-    }, Math.max(0, SHARE_STILL_PROCESSING_ANNOUNCE_MS - (Date.now() - startedAt)));
-    return () => clearTimeout(timeoutId);
-  }, [processingReelId]);
+  const stopPolling = useCallback(() => setProcessingReelId(null), []);
+  useShareStatusPolling({
+    reelId: processingReelId,
+    createdAt: processingReel?.created_at,
+    onStop: stopPolling,
+    onRequireLogin,
+  });
 
   useEffect(() => {
     if (isGuest) {
