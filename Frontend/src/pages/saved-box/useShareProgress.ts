@@ -73,7 +73,7 @@ export function useShareProgress({
   const [processingReelId, setProcessingReelId] = useState<string | null>(null);
   const [processingReel, setProcessingReel] =
     useState<ReelProcessingStatus | null>(null);
-  const { announceProcessing, watchResult, skipResult, announceResults } =
+  const { announceProcessing, watchResult, announceResults } =
     useShareAnnouncements();
 
   useEffect(() => {
@@ -245,9 +245,6 @@ export function useShareProgress({
       }
       // 입력창이 닫힌 뒤 포커스가 갈 곳이 없으므로 방금 추가한 공유로 옮깁니다.
       // 썸네일 label이 진행 상태를 읽어 주므로 따로 안내하지 않습니다.
-      if (response.status === 'COMPLETED' || response.status === 'FAILED') {
-        skipResult(response.reelId);
-      }
       return {status: 'saved', focusReelId: response.reelId};
       // v2 대기함 흐름 복원 시:
       // if (response.saveMode === 'REVIEW_QUEUE') onOpenInbox?.();

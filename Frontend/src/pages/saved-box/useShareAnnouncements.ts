@@ -19,11 +19,9 @@ const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
  */
 export function useShareAnnouncements() {
   const announcedProcessingKeysRef = useRef(new Set<string>());
-  // 이 화면에서 장소 찾기를 본 공유입니다. 최근 공유 목록에서 끝난 것을 보면 결과를 안내합니다.
+  // 이 화면에서 장소 찾기를 본 공유입니다. 최근 공유 목록에서 끝난 것을 보면 결과를 한 번 안내하고 뺍니다.
   // 상태 확인 폴링이 90초 뒤 멈춰도 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
-  // 결과를 이미 안내했거나 안내하지 않을 공유입니다.
-  const announcedResultIdsRef = useRef(new Set<string>());
   const timersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const timers = timersRef.current;
@@ -51,11 +49,6 @@ export function useShareAnnouncements() {
     watchedReelIdsRef.current.add(reelId);
   }, []);
 
-  /** 이 공유의 결과는 알리지 않습니다. */
-  const skipResult = useCallback((reelId: string) => {
-    announcedResultIdsRef.current.add(reelId);
-  }, []);
-
   /** 최근 공유 가운데 기억해 둔 공유가 끝났으면 결과를 알립니다. */
   const announceResults = useCallback((reels: HistoryReel[]) => {
     reels.forEach(({ id, processing_status: status }) => {
@@ -66,8 +59,6 @@ export function useShareAnnouncements() {
         return;
       }
       watchedReelIdsRef.current.delete(id);
-      if (announcedResultIdsRef.current.has(id)) return;
-      announcedResultIdsRef.current.add(id);
       if (status === 'FAILED') {
         announce(SHARE_FAILED_MESSAGE);
         return;
@@ -79,5 +70,5 @@ export function useShareAnnouncements() {
     });
   }, []);
 
-  return { announceProcessing, watchResult, skipResult, announceResults };
+  return { announceProcessing, watchResult, announceResults };
 }
