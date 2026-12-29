@@ -94,7 +94,6 @@ import {
   SwipeBackStack,
   type BackGestureRegion,
 } from '../../components/navigation/SwipeBackStack';
-import { showGuestLoginPrompt } from '../../lib/auth/guestLoginPrompt';
 import { useIsGuest } from '../../lib/auth/session';
 
 type MapScreenProps = {
@@ -165,9 +164,6 @@ export function MapScreen({
   useEffect(() => {
     onPlaceDetailVisibleChange?.(isPlaceDetailVisible);
   }, [isPlaceDetailVisible, onPlaceDetailVisibleChange]);
-  useEffect(() => {
-    if (isGuest && isSheetExpanded) showGuestLoginPrompt();
-  }, [isGuest, isSheetExpanded]);
   // 🤝 지도 위 안내 문구. 지도 오류(MapView) · 내 위치 권한 확인 실패(useMapCurrentLocation)
   // · 탭이 보일 때 저장 장소 불러오기 실패가 쓰고, 안내(MapMessage)가 보여 주고 닫음
   const [mapMessage, setMapMessage] = useState<string | null>(null);
@@ -638,9 +634,6 @@ export function MapScreen({
             snapIndex={snapIndex}
             onSnapChange={setSnapIndex}
             hasDetail={isPlaceDetailVisible}
-            onGuestExpandInteraction={
-              isGuest ? showGuestLoginPrompt : undefined
-            }
           >
             {sheet => (
               <SwipeBackStack

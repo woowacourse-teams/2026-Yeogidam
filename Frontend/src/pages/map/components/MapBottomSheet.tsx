@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,6 +19,7 @@ import {
 import { colors } from '@design-system/tokens';
 
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
+import { showGuestLoginPrompt } from '../../../lib/auth/guestLoginPrompt';
 import type { SheetSnapIndex } from '../mapPages';
 import {
   COLLAPSED_HANDLE_HEIGHT,
@@ -67,7 +69,6 @@ type MapBottomSheetProps = {
   onSnapChange: (snapIndex: SheetSnapIndex) => void;
   /** 장소 상세가 열렸는지입니다. 상세만 끝까지 올리면 화면 꼭대기에 붙는 페이지가 됩니다. */
   hasDetail: boolean;
-  onGuestExpandInteraction?: () => void;
   /** 시트 카드 맨 위부터 그려집니다. 손잡이가 그 위에 뜨므로 페이지는 손잡이 높이(COLLAPSED_HANDLE_HEIGHT)만큼 위를 비웁니다. */
   children: (content: MapBottomSheetContent) => React.ReactNode;
 };
@@ -84,7 +85,6 @@ export function MapBottomSheet({
   snapIndex: activeSnapIndex,
   onSnapChange,
   hasDetail,
-  onGuestExpandInteraction,
   children,
 }: MapBottomSheetProps) {
   const analytics = useScreenAnalytics('map');
@@ -125,6 +125,11 @@ export function MapBottomSheet({
   const [isPageMode, setIsPageMode] = useState(false);
   const [tapDirection, setTapDirection] = useState<'up' | 'down'>('up');
   const isExpanded = activeSnapIndex === 0;
+  // 비회원이 시트를 올리려 하면 로그인을 안내합니다(끝까지 올렸을 때 · 위로 끌어 놓았을 때).
+  // 안내는 App이 띄우고, 비회원이 아니면 showGuestLoginPrompt가 아무것도 하지 않습니다.
+  useEffect(() => {
+    if (isExpanded) showGuestLoginPrompt();
+  }, [isExpanded]);
   const updatePageMode = useCallback((nextIsPageMode: boolean) => {
     if (isPageModeRef.current === nextIsPageMode) {
       return;
@@ -292,7 +297,7 @@ export function MapBottomSheet({
       onPanResponderRelease: (_, gesture) => {
         sheetDragRevision.current += 1;
         if (gesture.dy < -4 || gesture.vy < -0.35) {
-          onGuestExpandInteraction?.();
+          showGuestLoginPrompt();
         }
 
         if (Math.abs(gesture.dy) < 3) {
@@ -348,7 +353,6 @@ export function MapBottomSheet({
       snapTo,
       topOffset,
       translateY,
-      onGuestExpandInteraction,
       updatePageMode,
     ],
   );
