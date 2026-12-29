@@ -584,7 +584,6 @@ export function MapScreen({
         <PlaceDetailSection
           place={openedPlace.place}
           viewContext={openedPlace.viewContext}
-          guestReelsByPlace={isGuest ? {} : undefined}
           onOpenReel={onOpenReel}
           onAuthenticationRequired={onAuthenticationRequired}
           onBack={popLayer}

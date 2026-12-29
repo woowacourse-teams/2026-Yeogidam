@@ -47,8 +47,6 @@ const DETAIL_ACTION_BOTTOM_PADDING = 24;
 type PlaceDetailSectionProps = {
   place: Place;
   viewContext: SavedPlaceViewContext | null;
-  /** 비회원이 볼 시드 게시물입니다. 있으면 서버에 묻지 않고 이것을 보여 줍니다. */
-  guestReelsByPlace?: Record<string, PlaceReel[]>;
   /** 지정하면 게시물을 눌렀을 때 앱 안의 게시물 상세로 이동합니다. */
   onOpenReel?: (reel: PlaceReel) => void;
   onAuthenticationRequired?: () => void;
@@ -63,7 +61,6 @@ type PlaceDetailSectionProps = {
 export function PlaceDetailSection({
   place,
   viewContext,
-  guestReelsByPlace,
   onOpenReel,
   onAuthenticationRequired,
   onBack,
@@ -72,10 +69,10 @@ export function PlaceDetailSection({
 }: PlaceDetailSectionProps) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('map');
-  // 비회원(시드 게시물을 받음)은 장소를 지울 수 없어 지우기 버튼을 두지 않습니다.
-  const canOpenDetailMore = guestReelsByPlace === undefined;
-  // 비회원에게는 폴더 버튼을 보여주지 않는다. 비회원 여부는 세션에서 직접 읽는다.
+  // 비회원 여부는 세션에서 직접 읽는다. 비회원에게는 폴더 버튼을 보여주지 않는다.
   const isGuest = useIsGuest();
+  // 비회원은 장소를 지울 수 없어 지우기 버튼을 두지 않습니다.
+  const canOpenDetailMore = !isGuest;
   // 상세 헤더의 폴더 아이콘(담겼는지)에 씁니다. 목록은 지도 화면이 이미 받아 두어 다시 요청하지 않습니다.
   const { getPlaceFolderIds } = usePlaceFolders(!isGuest, { refresh: false });
   // 폴더 버튼으로 연 폴더 선택 시트의 장소입니다. 시트를 여는 상세가 갖습니다.
@@ -87,7 +84,7 @@ export function PlaceDetailSection({
   const [isReelsLoading, setIsReelsLoading] = useState(false);
   const [detailTab, setDetailTab] = useState<PlaceTab>('게시물');
   const { placeInfo, placeBlogs } = usePlaceDetailData(
-    guestReelsByPlace !== undefined ? null : place.id,
+    isGuest ? null : place.id,
     detailTab,
   );
   const bookmark = usePlaceBookmark({
@@ -132,8 +129,9 @@ export function PlaceDetailSection({
   }, [posthog, place, viewContext]);
 
   const loadReels = useCallback(async () => {
-    if (guestReelsByPlace !== undefined) {
-      setReels(guestReelsByPlace[place.id] ?? []);
+    // 비회원은 게시물이 없어 서버에 묻지 않습니다.
+    if (isGuest) {
+      setReels([]);
       setReelsError(null);
       setIsReelsLoading(false);
       return;
@@ -148,7 +146,7 @@ export function PlaceDetailSection({
     } finally {
       setIsReelsLoading(false);
     }
-  }, [guestReelsByPlace, place]);
+  }, [isGuest, place]);
 
   useEffect(() => {
     loadReels();
