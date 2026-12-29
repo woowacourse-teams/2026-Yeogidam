@@ -143,7 +143,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 적는 방식: "한국어 이름(컴포넌트 이름, 무엇에 쓰나)"을 나열하고, 자식 컴포넌트를 앞에 · MapScreen 안의 훅과 밖의 App을 뒤에 둔다. 기준 1 문장은 "어떤 컴포넌트에서 쓰인 상태인지"이지만, 이 상태를 MapScreen에 붙잡아 두는 훅(`useMapCamera` 등) · App도 적었다. 5단계에서 Section으로 내릴 수 있는지 판단하려면 기대는 곳을 모두 알아야 해서다. 이름표를 붙여 줄을 나누는 방식 등도 비교했지만, 한국어 이름에 "훅" · "(App)"이 보여 따로 이름표 없이 구분되는 처음 방식을 골랐다
 - 더한 것: `mapHeight`에 🤝이 빠져 있었다. 시트 배치(`getMapSheetLayout`)를 거쳐 시트 · 내 위치 버튼 · 카메라 훅 · 시트 목록 · 뒤로 스와이프 영역이 쓴다. 그래서 지도 🤝이 8 → 9로 하나 늘었다(빠진 표시를 채운 것)
 - 그대로 둔 것: 폴더 Section 두 곳(`FolderListSection` · `FolderDetailSection`)의 🤝은 지금도 맞다. `MapBottomSheet`의 상태(`tapDirection` · 다시 그리기 · `isPageMode`)는 시트가 혼자 쓰거나 안의 내용 하나(장소 상세)에 알려 주는 것이라 🤝 대상이 아니다
-- 1단계에서 보지 않은 것: 1단계는 MapScreen만 봤다. 범위(`src/pages/map/`) 안의 `PlaceDetailSection`(상태 · ref · effect 15개, 서버 호출 `getPlaceReels`)과 `MapBottomSheet`(15개, 끌기 · 애니메이션)는 기준 2로 보지 않았다. 이번에 현황을 볼지, 새 이슈로 넘길지 정해야 한다
+- 1단계에서 보지 않은 것: 1단계는 MapScreen만 봤다. 4단계 뒤 범위(`src/pages/map/`) 안의 `PlaceDetailSection`과 `MapBottomSheet`를 기준 2로 봤다. 이번 브랜치에서는 고치지 않고 "포도와 얘기할 것"에 남긴다
+  - `PlaceDetailSection`(지도 시트 안 장소 상세)은 장소 상세 화면 `PlaceDetailScreen`과 같은 장소 상세를 다른 자리에 그린다. 일부는 이미 같이 쓰고, 일부는 각자 쓰고 있다
+  - `MapBottomSheet`는 서버 호출 없이 끌기 · 애니메이션만 한다(ref 11 · 상태 3 · `useLayoutEffect` 2). 놓았을 때 어느 높이로 갈지, 가장 가까운 높이 고르기는 상태 없는 계산이라 순수 함수 후보다
 
 ## 포도와 얘기할 것
 - **분석 이벤트를 훅 안에서 보낼지, 화면에서 보낼지.** 기준 2는 상태 · 로직을 둘 곳만 정하고 이벤트는 정하지 않았다
@@ -153,6 +155,18 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 정해지면 기준 2 "아직 정하지 않은 것"에 더하거나 기준에 넣자고 제안한다. 그때까지 두 훅은 지금대로 두고, 기준이 정해지면 이벤트 몇 줄만 옮긴다
 - **🤝 주석에 훅 · App도 적나.** 기준 1은 "어떤 컴포넌트에서 쓰인 상태인지"를 적으라고 한다(훅이 생기기 전 기준). 이번에는 자식 컴포넌트 뒤에 그 상태를 쓰는 훅(MapScreen 안)과 App(MapScreen 밖)도 적었다. 🤝이 "추후 합의를 위함"이라 옮길 수 있는지 판단에 필요한 곳을 모두 보이게 하려고
 - **기준 1 "Screen에 남기는 것"과 훅의 관계.** 기준 1은 배치 상태(무엇이 열렸는지 · 뒤로가기 등)를 Section으로 내리지 말라는 뜻이고, Screen이 부르는 훅으로 빼는 것은 막지 않는다고 해석했다(훅을 Screen이 부르면 상태는 여전히 Screen 것). 기준 문서에는 적혀 있지 않다
+- **지도 시트 안 장소 상세와 장소 상세 화면이 겹치는 것.** 둘은 같은 장소 상세를 지도 시트 안(`PlaceDetailSection`)과 화면 전체(`PlaceDetailScreen`)에 그린다
+  - 이미 같이 쓰는 것: 상세 본문 `PlaceDetailContent`(`src/pages/place-detail/components/`) · 정보 · 블로그 탭 `usePlaceDetailData`(`src/pages/place-detail/`) · 북마크 `usePlaceBookmark`(`src/pages/place-detail/`) · 폴더 고르기 시트 `FolderSelectSection`(`src/pages/map/components/`)
+  - 같은 일을 하는 코드, 게시물 불러오기: `PlaceDetailSection.tsx:136-158` · `PlaceDetailScreen.tsx:93-117`. 흐름(비회원이면 가진 게시물 · 아니면 `getPlaceReels` · 실패면 오류)은 같고 세부가 다르다. 서버 호출(`getPlaceReels`)에 상태 3개가 엮여 기준 2로는 공용 훅(예: `usePlaceReels`) 후보다. 다른 점이 셋 있다
+    - 로그인 풀림(401): 화면은 `onAuthenticationRequired`를 부르고, 지도 시트는 부르지 않는다. 지도에서는 로그인 요청이 안 뜨므로 버그일 수 있다
+    - 처음 불러오는 중 값: 화면은 `true`, 지도 시트는 `false`
+    - 비회원 게시물 모양: 화면은 배열(`guestReels`), 지도 시트는 장소별 묶음(`guestReelsByPlace`)
+  - 같은 코드, 장소 열람 이벤트(`captureSavedPlaceOpened`): `PlaceDetailSection.tsx:118-131` · `PlaceDetailScreen.tsx:77-91`. 본문이 같고 effect 의존 목록만 다르다(`place` · `place.savedAt`)
+  - 거꾸로 된 import: `PlaceDetailScreen.tsx:16`이 지도 폴더의 `FolderSelectSection`을 가져다 쓴다. 기준 1 "여러 기능이 함께 쓰면 `components/`"에 따라 `src/components/`로 옮길 신호다
+  - 그대로 둘 것: 지도 시트에만 있는 본문 당겨 시트 내리기 제스처(`isDetailAtTop` · ref 4 · PanResponder)
+  - 얘기할 것: 이 정리를 누가 언제 할지(장소 상세 쪽 이슈로 할지), 401 · 처음 값 차이를 어느 쪽에 맞출지
+- **`MapBottomSheet` 끌기 상태를 어떻게 볼지.** 서버 호출이 없고 ref 11 · 상태 3이 끌기 · 애니메이션에 엮여 있다. 기준 1로는 "보여지는 것에 대한 상태"(표시 컴포넌트)인데, 기준 2 "상태 · effect가 세 개 넘게 엮여 있다"에도 걸린다. 애니메이션 · 제스처 상태를 기준 2의 개수에 넣을지 정하지 않았다
+  - 후보: 놓았을 때 갈 높이 고르기 · 가장 가까운 높이 고르기를 순수 함수로 빼고 테스트를 단다. 지금 시트만 다루는 테스트는 없다(`mapPageSwipe.test.tsx`가 실제 시트를 그릴 뿐)
 
 ## 비교 기준
 - 기준 커밋: `45f7289`
@@ -196,3 +210,4 @@ MapScreen useRef | \buseRef[<(] | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 페이지 스택 · 높이 · 뒤로가기는 지금 그대로 두고 3단계를 마친다 · 훅으로 빼면 스택과 높이를 한 훅으로 묶어야 하는데 이득이 작고(상태 2 · effect 2), 5단계 Section 나누기에서 이 함수를 누가 부를지 바뀔 수 있어 그때 다시 본다. 처음에 "기준 1이 Screen에 두라고 했다"고 설명했으나 기준 1은 훅을 막지 않는다(사용자 지적으로 바로잡음)
 - 2026-12-29 · 안드로이드 뒤로가기 공용 훅은 새 이슈로 넘긴다 · 지도 · 히스토리 · 보관함 세 화면을 같이 고쳐야 효과가 있는데 이번 범위(지도만)를 넘는다
 - 2026-12-29 · `mapHeight`는 MapScreen에 두고 🤝만 단다 · 재는 View가 MapScreen 것이라 MapScreen만 잴 수 있고, 시트 배치를 거쳐 여러 영역이 쓴다. 상태 1개 · effect 없음이라 훅 조건에 못 미친다
+- 2026-12-29 · `PlaceDetailSection` · `MapBottomSheet`는 이번 브랜치에서 고치지 않고 "포도와 얘기할 것"에 남긴다 · 장소 상세는 장소 상세 화면과 같이 고쳐야 효과가 있어 지도 범위를 넘고, 시트 끌기 상태는 기준 2에서 애니메이션 상태를 어떻게 셀지 먼저 정해야 한다. 이슈는 포도와 얘기한 뒤 정한다(사용자 결정)
