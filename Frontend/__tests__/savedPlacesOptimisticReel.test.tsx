@@ -177,7 +177,7 @@ test('서버 목록에 같은 항목이 오면 임시 항목과 겹치지 않는
   const renderer = await renderAndSave();
   expect(rowReels(renderer)).toHaveLength(1); // 임시 항목
 
-  await tick(3000); // 처리 중 폴링이 서버 목록을 가져온다
+  await tick(5000); // 공유 목록 폴링이 서버 목록을 가져온다
   const reels = rowReels(renderer);
   expect(reels).toHaveLength(1);
   expect(reels[0].instagram_thumbnail_url).toBe('https://cdn.example.com/8.jpg');

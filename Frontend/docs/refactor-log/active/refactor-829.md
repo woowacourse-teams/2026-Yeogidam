@@ -32,7 +32,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 게시물: `postReels`, `postCursor`, `isLoadingPosts`, `postError`, `loadPostPage` | store의 `useSavedPosts`로 읽음(3번) | 화면을 다시 만들어도 남아야 한다 |
 | 앱을 켤 때 읽는 기기 캐시: `startupCache`, `hasPostsFromCacheRef` | store가 앱을 켤 때 넣음 | 화면이 따로 들고 있으면, 서버 응답이 오기 전에 지운 장소가 화면에 남는다 |
 | 공유 완료 뒤 여러 번 다시 받기: `completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` | 지움 | store가 폴러를 구독해 새 완료를 보면 한 번 받는다 |
-| 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. `saveLink` 안에서만 쓰던 `saveRequestIdRef`를 없앴다. 3초 확인은 `useShareStatusPolling`으로 다시 뺐고, 스크린 리더 안내는 `useShareAnnouncements`로 빼서 남은 ref가 없다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
+| 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. `saveLink` 안에서만 쓰던 `saveRequestIdRef`를 없앴다. 3초 폴링은 없애고 최근 공유 구독(5초)이 받은 결과로 상태를 확인한다. 스크린 리더 안내는 `useShareAnnouncements`로 빼서 남은 ref가 없다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
 | 편집과 삭제: `isEditing`, `selectedIds`, `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수 | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기, 삭제 오류 배너가 같이 쓴다. 인자는 `libraryView`, `librarySearch`, `onEditModeChange`, `onAuthenticationRequired` 4개다 |
 | 최근 검색어: `recentSearches`, `isRecentSearchesHydrated`와 effect 2개 | 훅 `useRecentSearches`로 빼고 Screen에서 부름(2번) | 상태와 effect 네 개가 엮여 있다. 헤더의 검색과 최근 검색어 누르기가 함께 부르는 `submitSearch`가 검색어를 더한다 |
 | 빈 결과 안내 고르기 `emptyResult` | 순수 함수 | 상태 없이 계산만 한다. 54줄이고 값 14개를 본다 |
@@ -93,11 +93,11 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
 
-끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 835줄. `useShareProgress.ts`는 빈 줄을 뺀 290줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
+끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 832줄. `useShareProgress.ts`는 빈 줄을 뺀 288줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
 
 ## 확인 결과 (2026-12-28)
 
-- 자동: jest 파일 85개의 테스트 719개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
+- 자동: jest 파일 85개의 테스트 715개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
 - 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드(이 브랜치는 `2c9b5fbc`까지): 충돌이 없고, jest 파일 86개의 테스트 758개 통과, `npx tsc --noEmit` 오류 0개
 - 시뮬레이터: iPhone 17 Pro 개발 빌드에서, 저장 장소가 126곳인 계정으로 기준 커밋과 이 브랜치의 요청 수를 비교했다. 링크 저장과 삭제는 가짜 응답으로 확인해 서버에는 보내지 않았다
 
@@ -151,3 +151,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-29 · 장소 찾기가 10초를 넘으면 스크린 리더로 "아직 장소를 찾고 있어요."를 읽던 안내를 지움(포도 결정) · #708에서 넣은 안내다. 시작과 결과 안내, 최근 공유의 "최근 공유, 장소 찾는 중" 문구로 상태를 알 수 있다. `useShareStatusPolling`은 3초 상태 확인만 한다
 - 2026-12-29 · 스크린 리더 안내를 훅 `useShareAnnouncements`로 뺌(포도 결정) · 앞에서는 안내를 부르는 곳이 세 곳이라 `useShareProgress`에 두기로 했다. 남은 ref 4개가 모두 안내에만 쓰여, 빼면 `useShareProgress`에 ref와 타이머가 남지 않는다. 읽는 문구와 시점은 그대로다
 - 2026-12-29 · 결과를 이미 안내한 공유를 기억하던 `announcedResultIdsRef`를 지움 · `watchedReelIdsRef`가 안내한 공유를 바로 빼서 같은 일을 한다. 같은 ID가 다시 진행 중이 되면 두 번째 결과를 읽게 되는 차이가 있지만, 백엔드 `createShare`가 저장할 때마다 새 공유를 만들어 그런 경우가 없다(`be-release` `d00f2dc1`에서 확인)
+- 2026-12-30 · `useShareStatusPolling`을 없애고 최근 공유 구독이 받은 결과로 공유 상태를 바꿈(포도 결정) · 같은 응답을 두 구독이 받고 있었고, 최근 공유 줄은 이 훅의 결과를 쓰지 않았다. 90초 제한과 3번 실패 제한은 3초 폴링만 멈췄고, 하단 탭 바와 보관함 store의 5초 요청은 그 뒤에도 계속됐다. 토큰 갱신이 401로 거절되면 `spring-session`의 `SIGNED_OUT`이 첫 화면으로 보낸다. 확인 간격이 3초에서 5초로 늘고, 90초를 넘겨 끝난 공유도 공유 결과를 지운다. 새 토큰으로 다시 보낸 요청까지 401이면 로그인 화면을 바로 열지 않는다

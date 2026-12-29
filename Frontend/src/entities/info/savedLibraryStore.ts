@@ -31,7 +31,7 @@ import type {SavedPlaceListItem, SavedPlacesApiError} from './types';
  * - 로그아웃·계정 변경: 목록을 비운다(app/sessionSubscriptions.ts에서 등록).
  */
 
-/** 폴러를 구독하는 주기. 폴러는 구독자 중 가장 짧은 주기로 돌아서, 보관함이 열려 있으면 3초로 받는다. */
+/** 폴러를 구독하는 주기. 폴러는 구독자 중 가장 짧은 주기로 돈다. */
 export const SAVED_LIBRARY_POLL_INTERVAL_MS = 5_000;
 /**
  * 새 완료를 감지한 뒤 장소·게시물을 다시 받는 시각.

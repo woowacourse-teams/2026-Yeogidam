@@ -174,10 +174,7 @@ export function SavedBoxScreen({
       ? (savedPlaces.error as SavedPlacesApiError | null)
       : null;
 
-  const { sharedReels, recentRowReels, saveLink } = useShareProgress({
-    isGuest,
-    onRequireLogin,
-  });
+  const { sharedReels, recentRowReels, saveLink } = useShareProgress({ isGuest });
   // 검색어가 있으면 보관함 화면은 그대로 두고 그리드 내용만 검색 결과로 바꿉니다.
   const librarySearch = useSavedLibrarySearch({
     places,

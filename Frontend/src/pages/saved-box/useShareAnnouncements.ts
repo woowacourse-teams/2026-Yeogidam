@@ -20,7 +20,6 @@ const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;
 export function useShareAnnouncements() {
   const announcedProcessingKeysRef = useRef(new Set<string>());
   // 이 화면에서 장소 찾기를 본 공유입니다. 최근 공유 목록에서 끝난 것을 보면 결과를 한 번 안내하고 뺍니다.
-  // 상태 확인 폴링이 90초 뒤 멈춰도 안내합니다.
   const watchedReelIdsRef = useRef(new Set<string>());
   const timersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {

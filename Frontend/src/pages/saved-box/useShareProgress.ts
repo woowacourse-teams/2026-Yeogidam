@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePostHog } from 'posthog-react-native';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -33,12 +33,12 @@ import {
   getRecentRowReels,
   isSameHistoryReels,
   isTemporaryShareId,
+  toProcessingReel,
 } from './shareProgress';
 import { useShareAnnouncements } from './useShareAnnouncements';
-import { useShareStatusPolling } from './useShareStatusPolling';
 
-// 공용 폴러는 구독자 중 가장 짧은 주기를 따릅니다. 최근 공유 행은 하단 탭 바(5초)나
-// 링크 처리 폴링(3초)이 읽은 결과를 받아 쓰면 되므로, 자체 주기는 길게 잡아 요청을 늘리지 않습니다.
+// 공용 폴러는 구독자 중 가장 짧은 주기를 따릅니다. 최근 공유 행은 하단 탭 바와
+// 보관함 store(5초)가 읽은 결과를 받아 쓰면 되므로, 자체 주기는 길게 잡아 요청을 늘리지 않습니다.
 const RECENT_SHARES_INTERVAL_MS = 60_000;
 
 /** 방금 완료된 공유의 장소와 게시물을 새로 받습니다. 저장 장소를 받았으면 true를 돌려줍니다. */
@@ -50,27 +50,36 @@ async function refreshCompletedShare() {
   return placesResult.status === 'fulfilled';
 }
 
+/** 장소를 찾는 중인 공유의 상태가 받은 공유에서 바뀌었으면 공유 상태(setSharedSaveState)에 넣습니다. */
+function updateSharedSaveState(reels: HistoryReel[]) {
+  const state = getSharedSaveState();
+  if (!state || (state.status !== 'PENDING' && state.status !== 'PROCESSING')) {
+    return;
+  }
+  const reel = reels.find(item => item.id === state.reel.id);
+  if (!reel || reel.processing_status === state.status) return;
+  setSharedSaveState({
+    ...state,
+    status: reel.processing_status,
+    reel: toProcessingReel(reel),
+  });
+}
+
 type UseShareProgressOptions = {
   isGuest: boolean;
-  /** 로그인이 만료돼 처리 상태를 확인하지 못하면 부릅니다. */
-  onRequireLogin?: () => void;
 };
 
 /**
  * 링크를 저장하고, 저장한 링크와 공유 시트로 보낸 공유의 장소 찾기가 끝날 때까지 상태를 확인해 스크린 리더로 알립니다.
  * 최근 공유 줄에 보여 줄 공유도 여기서 정합니다.
  */
-export function useShareProgress({
-  isGuest,
-  onRequireLogin,
-}: UseShareProgressOptions) {
+export function useShareProgress({ isGuest }: UseShareProgressOptions) {
   const posthog = usePostHog();
   // 탭을 다시 눌러 화면이 새로 마운트돼도 최근 공유 줄이 비지 않도록 폴러의 마지막 결과로 시작합니다.
   const [sharedReels, setSharedReels] = useState<HistoryReel[]>(
     () => (isGuest ? [] : getRecentSharesSnapshot()?.reels ?? []),
   );
-  // 장소를 찾는 중인 공유입니다. processingReelId가 있는 동안 3초마다 상태를 확인하고, processingReel은 최근 공유 줄의 임시 카드에도 씁니다.
-  const [processingReelId, setProcessingReelId] = useState<string | null>(null);
+  // 장소를 찾는 중이거나 방금 끝난 공유입니다. 최근 공유에 아직 없으면 임시 카드로 보여 줍니다.
   const [processingReel, setProcessingReel] =
     useState<ReelProcessingStatus | null>(null);
   const { announceProcessing, watchResult, announceResults } =
@@ -150,7 +159,6 @@ export function useShareProgress({
       if (!state) {
         // 완료되어 소비했거나 새 공유 URL을 아직 찾지 못한 경우
         // 이전 요청의 진단 정보를 현재 요청처럼 남겨두지 않습니다.
-        setProcessingReelId(null);
         setProcessingReel(null);
         return;
       }
@@ -160,7 +168,6 @@ export function useShareProgress({
       if (isShareInProgress && isTemporaryShareId(state.reel.id)) {
         // 링크 저장이나 Share Extension이 보낸 요청의 응답을 기다리는 상태입니다.
         // reelId가 오기 전에는 상태를 묻지 않고 응답 대기 카드만 표시합니다.
-        setProcessingReelId(null);
         setProcessingReel(state.reel);
         announceProcessing(state);
         return;
@@ -172,7 +179,6 @@ export function useShareProgress({
         isShareInProgress &&
         !verifiedKeys.has(verificationKey)
       ) {
-        setProcessingReelId(null);
         setProcessingReel(null);
         if (!verificationInFlight.has(verificationKey)) {
           verifySharedReelBeforeShowing(state, verificationKey).catch(
@@ -182,7 +188,6 @@ export function useShareProgress({
         return;
       }
 
-      setProcessingReelId(isShareInProgress ? state.reel.id : null);
       setProcessingReel(state.reel);
       if (isShareInProgress) {
         watchResult(state.reel.id);
@@ -206,7 +211,7 @@ export function useShareProgress({
     };
   }, [announceProcessing, isGuest, watchResult]);
 
-  // 공유 상태(setSharedSaveState)만 바꾸면, 위에서 구독하는 applySharedState가 진행 카드와 상태 확인을 맞춥니다.
+  // 공유 상태(setSharedSaveState)만 바꾸면, 위에서 구독하는 applySharedState가 진행 카드를 맞춥니다.
   // 입력창을 닫거나 오류를 보여 주는 일은 LinkDialogSection이 결과를 보고 합니다.
   const saveLink = async (value: string): Promise<SaveLinkResult> => {
     const normalizedUrl =
@@ -272,14 +277,6 @@ export function useShareProgress({
     }
   };
 
-  const stopPolling = useCallback(() => setProcessingReelId(null), []);
-  useShareStatusPolling({
-    reelId: processingReelId,
-    createdAt: processingReel?.created_at,
-    onStop: stopPolling,
-    onRequireLogin,
-  });
-
   useEffect(() => {
     if (isGuest) {
       setSharedReels([]);
@@ -290,6 +287,7 @@ export function useShareProgress({
       onResult: ({ reels }) => {
         // 폴링은 대부분 같은 목록을 돌려줍니다. 내용이 같으면 이전 배열을 그대로 써서 보관함 전체를 다시 그리지 않습니다.
         setSharedReels(current => (isSameHistoryReels(current, reels) ? current : reels));
+        updateSharedSaveState(reels);
         announceResults(reels);
       },
     });
