@@ -10,6 +10,7 @@ import {MapScreen} from '../src/pages/map/MapScreen';
 import {MapBottomSheet} from '../src/pages/map/components/MapBottomSheet';
 import {PlaceDetailSection} from '../src/pages/map/components/PlaceDetailSection';
 import {PlaceFolderList} from '../src/pages/map/components/PlaceFolderList';
+import {MapMessage} from '../src/pages/map/components/MapMessage';
 import type {SearchKeywordStore} from '../src/pages/map/searchKeywordStore';
 
 // 지도 화면의 카메라: 장소로 옮기기 · 여러 곳 맞추기 · 장소 상세 동안 하단 여백 고정 · 지도가 알린 범위.
@@ -111,6 +112,8 @@ type MockMapProps = {
   cameraBottomInset: number;
   onCameraChanged?: (event: object) => void;
   onMarkerPressed?: (event: object) => void;
+  onMapError?: (event: object) => void;
+  onMapPanStarted?: () => void;
 };
 let mockMapProps: MockMapProps;
 jest.mock('../spec/GoogleMapNativeComponent', () => (props: MockMapProps) => {
@@ -354,5 +357,34 @@ test('지도 탭이 숨어 있는 동안 지도가 알린 카메라는 무시한
 
   await act(async () => renderer.update(<MapScreen isActive />));
   expect(listPlaceIds(renderer)).toEqual(['place-a']);
+  await act(async () => renderer.unmount());
+});
+
+test('지도 탭이 숨어 있는 동안 지도 오류는 안내하지 않고, 보일 때는 안내한다', async () => {
+  const renderer = await renderMap();
+  const reportError = (message: string) =>
+    act(async () => mockMapProps.onMapError?.({nativeEvent: {message}}));
+
+  await act(async () => renderer.update(<MapScreen isActive={false} />));
+  await reportError('숨은 지도 오류');
+  expect(renderer.root.findAllByType(MapMessage)).toHaveLength(0);
+
+  await act(async () => renderer.update(<MapScreen isActive />));
+  await reportError('지도를 불러오지 못했어요.');
+  expect(renderer.root.findByType(MapMessage).props.message).toBe('지도를 불러오지 못했어요.');
+  await act(async () => renderer.unmount());
+});
+
+test('지도 탭이 숨어 있는 동안 지도를 끌어도 시트를 접지 않고, 보일 때는 접는다', async () => {
+  const renderer = await renderMap();
+  expect(sheetProps().snapIndex).toBe(1);
+
+  await act(async () => renderer.update(<MapScreen isActive={false} />));
+  await act(async () => mockMapProps.onMapPanStarted?.());
+  expect(sheetProps().snapIndex).toBe(1);
+
+  await act(async () => renderer.update(<MapScreen isActive />));
+  await act(async () => mockMapProps.onMapPanStarted?.());
+  expect(sheetProps().snapIndex).toBe(2);
   await act(async () => renderer.unmount());
 });
