@@ -33,7 +33,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 앱을 켤 때 읽는 기기 캐시: `startupCache`, `hasPostsFromCacheRef` | store가 앱을 켤 때 넣음 | 화면이 따로 들고 있으면, 서버 응답이 오기 전에 지운 장소가 화면에 남는다 |
 | 공유 완료 뒤 여러 번 다시 받기: `completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` | 지움 | store가 폴러를 구독해 새 완료를 보면 한 번 받는다 |
 | 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. `saveLink` 안에서만 쓰던 `saveRequestIdRef`를 없애 옮긴 뒤에는 ref가 7개다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
-| 편집과 삭제: `isEditing`, `selectedIds`, `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수 | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기, 삭제 오류 배너가 같이 쓴다 |
+| 편집과 삭제: `isEditing`, `selectedIds`, `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수 | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기, 삭제 오류 배너가 같이 쓴다. 인자는 `libraryView`, `librarySearch`, `onEditModeChange`, `onAuthenticationRequired` 4개다 |
 | 최근 검색어: `recentSearches`, `isRecentSearchesHydrated`와 effect 2개 | 훅 `useRecentSearches`로 빼고 Screen에서 부름(2번) | 상태와 effect 네 개가 엮여 있다. 헤더의 검색과 최근 검색어 누르기가 함께 부르는 `submitSearch`가 검색어를 더한다 |
 | 빈 결과 안내 고르기 `emptyResult` | 순수 함수 | 상태 없이 계산만 한다. 54줄이고 값 14개를 본다 |
 | 방금 저장한 공유를 최근 공유 앞에 끼우기 `recentRowReels`, 같은 공유 목록인지 보는 `isSameHistoryReels` | 순수 함수. `useShareProgress`가 부름 | 상태 없이 계산만 한다 |
@@ -93,12 +93,12 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
 
-끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 842줄. 300줄을 넘는 파일은 하나 늘었다(`useShareProgress.ts`, 빈 줄을 뺀 511줄). 나누지 않은 이유는 결정 기록에 있다.
+끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 835줄. 300줄을 넘는 파일은 하나 늘었다(`useShareProgress.ts`, 빈 줄을 뺀 511줄). 나누지 않은 이유는 결정 기록에 있다.
 
 ## 확인 결과 (2026-12-28)
 
-- 자동: jest 파일 85개의 테스트 720개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
-- 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드: 충돌이 없고, jest 파일 86개의 테스트 758개 통과, `npx tsc --noEmit` 오류 0개
+- 자동: jest 파일 85개의 테스트 719개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
+- 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드(이 브랜치는 `2c9b5fbc`까지): 충돌이 없고, jest 파일 86개의 테스트 758개 통과, `npx tsc --noEmit` 오류 0개
 - 시뮬레이터: iPhone 17 Pro 개발 빌드에서, 저장 장소가 126곳인 계정으로 기준 커밋과 이 브랜치의 요청 수를 비교했다. 링크 저장과 삭제는 가짜 응답으로 확인해 서버에는 보내지 않았다
 
 | 동작 | `GET /api/v1/saved-places` | `GET /api/v1/saved-media` |
@@ -113,7 +113,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 보관함에 기준 2를 적용하며 찾았지만 지금은 고치지 않은 것이다.
 
-- `SavedBoxScreen`의 `places`와 `onDeleteGuestPlaces`: App이 넘기지 않고 테스트만 쓴다. 지우면 비회원 장소를 지우는 코드도 함께 없앨 수 있다
+- `SavedBoxScreen`의 `places`: App이 넘기지 않고 테스트만 쓴다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
 - 링크를 저장하고 응답을 기다리는 동안의 폴링: 서버에 없는 `manual-` ID를 3초마다 공유 목록에서 찾는다(기준 커밋에서도 같다)
@@ -134,7 +134,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-28 · 공유가 완료되면 저장 장소와 게시물을 한 번만 다시 받음(`completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` 지움) · 서버가 장소 저장과 완료 표시를 한 트랜잭션으로 쓴다. 추출이 끝날 때는 `MediaExtractionResultWriter.recordSuccess`, 이미 추출된 링크를 저장할 때는 `ShareService.createShare`다. 읽기용 DB를 따로 두지도 않는다. 완료를 본 뒤에 보낸 요청의 응답에는 새 장소와 게시물이 이미 들어 있다. 추출이 끝나 완료된 공유는 store가 폴러를 보고 받고, 공유 시트의 결과와 이미 완료된 링크는 폴링을 기다리지 않고 화면이 받는다
 - 2026-12-28 · store가 스스로 다시 받은 것(공유 완료, 게시물 삭제 뒤)이 `AUTH401_001`로 실패하면 로그인 화면을 바로 열지 않음 · store에는 화면 이동이 없다. 바로 앞의 요청이 같은 토큰으로 성공한 뒤라 거의 생기지 않는다. 배너로 알리고, 다시 시도하거나 보관함으로 돌아오면 로그인 화면이 열린다
 - 2026-12-28 · 받아 둔 게시물이 없으면 첫 요청을 보내기 전부터 불러오는 중으로 봄 · 화면이 처음 그려질 때는 아직 요청을 보내지 않았다. 그때 빈 보관함 안내가 잠깐 보이지 않게 한다
-- 2026-12-28 · `SavedBoxScreen`의 `places`와 `onDeleteGuestPlaces`는 그대로 둠 · App이 넘기지 않아 지금은 테스트만 쓴다. 지울지는 기준 3에서 본다
+- 2026-12-28 · `SavedBoxScreen`의 `places`는 그대로 둠 · App이 넘기지 않아 지금은 테스트만 쓴다. 지울지는 기준 3에서 본다
 - 2026-12-28 · 공유 진행은 훅 하나(`useShareProgress`)로 둠 · 링크 저장, 3초 폴링, 스크린 리더 안내, 최근 공유 줄이 `processingReel`과 이미 안내한 공유 ID를 같이 쓴다. 나누면 훅끼리 이 값들을 주고받아야 한다
 - 2026-12-28 · `saveLink`에서 `setProcessingReelId`, `setProcessingReel`, `handleSaveResponse`, `saveRequestIdRef`를 뺌 · `setSharedSaveState`를 부르면 구독하는 `applySharedState`가 `processingReel`에 같은 값을 넣는다. `processingReelId`는 응답이 `FAILED`일 때만 달라진다(이전에는 공유 ID, 지금은 `null`). 이 값을 보는 effect 두 개는 `FAILED`면 바로 끝나므로 보이는 동작은 같다. 요청 ID는 요청마다 새로 만들고, 다시 읽는 곳이 없었다
 - 2026-12-28 · `useSavedBoxEdit`가 `useSavedLibrarySearch`의 결과를 받음 · 지운 항목을 검색 결과에서도 빼고, 검색 결과에서 고른 게시물의 주소를 찾아야 한다. 검색 훅은 편집을 몰라도 된다
@@ -142,3 +142,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-28 · `getEmptyResult`는 훅의 결과 대신 개수와 여부(검색 중인지, 아직 다 받지 못했는지)만 받음 · 상태를 만들지 않고 테스트할 수 있다. 바꾸기 전 계산과 입력 41,472가지를 비교해 결과가 모두 같았다
 - 2026-12-28 · `useShareProgress`가 쓰는 계산은 `shareProgress.ts`에 모음 · `ReelProcessingStatus`를 만들던 여섯 곳 가운데 두 곳은 `handleSaveResponse`와 함께 없어졌다. 나머지는 `createProcessingReel`(3곳)과 `toProcessingReel`(1곳)이 만든다
 - 2026-12-28 · 보관함 스크롤 위치를 몇 번째 화면에서 잰 값인지(`refreshCount`)와 함께 저장하고, 탭을 다시 눌러 새로 만든 화면은 맨 위에서 시작하게 함(`App.tsx`) · 위치를 0으로 돌리던 줄은 #584에 있다가 #573에서 빠졌다. 지금까지는 새 화면의 게시물이 비어 있어 위치를 되돌려도 맨 위에 머물렀는데, store가 게시물을 들고 있게 되면서 보던 자리로 돌아갔다. 그 줄만 되살리면 스크롤이 움직이는 중에 눌렀을 때 새 화면을 그리기 전에 이전 화면의 `onScroll`이 한 번 더 와서 0을 덮어쓴다(시뮬레이터 기록: 2914에서 누름, 0으로 돌림, 2953이 옴)
+- 2026-12-29 · `useSavedBoxEdit`의 인자를 8개에서 4개로 줄임(포도 결정) · `places`와 `posts`는 지울 때 ID와 주소를 찾는 데만 써서, 그때 store에서 읽는다. `isGuest`와 `onDeleteGuestPlaces`는 비회원 장소를 지우는 코드만 썼는데, App이 `onDeleteGuestPlaces`를 넘기지 않고 비회원의 장소는 늘 비어 있어 실행될 일이 없었다. 그 코드와 `SavedBoxScreen`의 `onDeleteGuestPlaces`, 테스트 하나를 지웠다

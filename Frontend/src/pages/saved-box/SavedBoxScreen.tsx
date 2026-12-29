@@ -105,8 +105,6 @@ type SavedBoxScreenProps = {
   // onOpenInbox?: () => void;
   /** 미리보기·테스트에서 API 대신 고정 목록을 쓸 때 넘깁니다. 비회원은 넘기지 않아도 빈 목록을 씁니다. */
   places?: Place[];
-  /** 비회원 시드 장소는 API 대신 이 콜백으로 지웁니다. */
-  onDeleteGuestPlaces?: (placeIds: string[]) => void;
 };
 
 export function SavedBoxScreen({
@@ -124,7 +122,6 @@ export function SavedBoxScreen({
   onRequireLogin,
   // onOpenInbox,
   places: placesProp,
-  onDeleteGuestPlaces,
 }: SavedBoxScreenProps) {
   const isGuest = useIsGuest();
   const posthog = usePostHog();
@@ -203,13 +200,9 @@ export function SavedBoxScreen({
     deleteSelectedPosts,
   } = useSavedBoxEdit({
     libraryView,
-    isGuest,
-    places,
-    posts: postReels,
     librarySearch,
     onEditModeChange,
     onAuthenticationRequired,
-    onDeleteGuestPlaces,
   });
 
   const scrollViewRef = useRef<ScrollView>(null);

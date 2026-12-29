@@ -5,13 +5,13 @@ import {
   trackActionFinished,
   useScreenAnalytics,
 } from '../../analytics/uiEvents';
-import type { HistoryReel } from '../../entities/content/types';
 import {
   deleteSavedPlacesInStore,
   deleteSavedPostsInStore,
+  getSavedPlacesState,
+  getSavedPostsState,
 } from '../../entities/info/savedLibraryStore';
 import type { SavedPlacesApiError } from '../../entities/info/types';
-import type { Place } from '../../entities/place/types';
 import { announce } from '../../lib/accessibility';
 import type { SavedLibraryView } from './components/SavedPlacesViewToggle';
 import type { useSavedLibrarySearch } from './useSavedLibrarySearch';
@@ -39,12 +39,7 @@ const EDIT_EVENTS = {
 type UseSavedBoxEditOptions = {
   /** 지금 탭입니다. 탭을 바꾸면 편집을 끝내므로, 편집하는 것은 늘 지금 탭의 항목입니다. */
   libraryView: SavedLibraryView;
-  isGuest: boolean;
-  /** 보관함에 있는 장소입니다. 고른 장소의 저장 장소 ID를 여기서 찾습니다. */
-  places: Place[];
-  /** 보관함에서 받아 둔 게시물입니다. 고른 게시물의 주소를 여기와 검색 결과에서 찾습니다. */
-  posts: HistoryReel[];
-  /** 지운 항목을 검색 결과에서도 뺍니다. */
+  /** 지운 항목을 검색 결과에서도 뺍니다. 검색 결과에서 고른 게시물의 주소도 여기서 찾습니다. */
   librarySearch: Pick<
     ReturnType<typeof useSavedLibrarySearch>,
     'reels' | 'removePlaces' | 'removeReels'
@@ -53,20 +48,14 @@ type UseSavedBoxEditOptions = {
   onEditModeChange?: (isEditing: boolean) => void;
   /** 로그인이 만료돼 장소를 지우지 못하면 부릅니다. */
   onAuthenticationRequired?: () => void;
-  /** 비회원의 장소는 서버 대신 이 함수로 지웁니다. */
-  onDeleteGuestPlaces?: (placeIds: string[]) => void;
 };
 
 /** 보관함 편집을 시작하고 끝내고, 고른 장소나 게시물을 지웁니다. */
 export function useSavedBoxEdit({
   libraryView,
-  isGuest,
-  places,
-  posts,
   librarySearch,
   onEditModeChange,
   onAuthenticationRequired,
-  onDeleteGuestPlaces,
 }: UseSavedBoxEditOptions) {
   const posthog = usePostHog();
   const analytics = useScreenAnalytics('saved');
@@ -142,7 +131,7 @@ export function useSavedBoxEdit({
     if (isDeleting || selectedIds.size === 0) return;
     const count = selectedIds.size;
     // 검색 결과에서 고른 게시물은 보관함에서 아직 받지 않은 페이지에 있을 수 있어 둘 다 봅니다.
-    const loadedPosts = [...posts, ...librarySearch.reels];
+    const loadedPosts = [...(getSavedPostsState().items ?? []), ...librarySearch.reels];
     setIsDeleting(true);
     setDeleteError(null);
     try {
@@ -163,7 +152,7 @@ export function useSavedBoxEdit({
     } finally {
       setIsDeleting(false);
     }
-  }, [changeEditing, isDeleting, librarySearch, posthog, posts, selectedIds]);
+  }, [changeEditing, isDeleting, librarySearch, posthog, selectedIds]);
 
   const deleteSelectedPlaces = useCallback(async () => {
     // 게시물 탭에서 불리면(게시물 삭제 오류의 재시도) 아무것도 하지 않습니다. 장소와 게시물이 선택 상태(`selectedIds`)를 같이 써서, 그대로 두면 게시물 ID로 장소를 지우게 됩니다.
@@ -172,18 +161,9 @@ export function useSavedBoxEdit({
     }
 
     const deleteCount = selectedIds.size;
-    if (isGuest) {
-      librarySearch.removePlaces(place => selectedIds.has(place.id));
-      onDeleteGuestPlaces?.([...selectedIds]);
-      changeEditing(false);
-      return;
-    }
-
-    const savedPlaceIds = places.flatMap(place =>
-      selectedIds.has(place.id) && place.savedPlaceId
-        ? [place.savedPlaceId]
-        : [],
-    );
+    const savedPlaceIds = (getSavedPlacesState().items ?? [])
+      .filter(item => selectedIds.has(item.place.id))
+      .map(item => item.id);
     if (savedPlaceIds.length !== selectedIds.size) {
       setDeleteError({
         status: 400,
@@ -225,12 +205,9 @@ export function useSavedBoxEdit({
   }, [
     changeEditing,
     isDeleting,
-    isGuest,
     libraryView,
     librarySearch,
     onAuthenticationRequired,
-    onDeleteGuestPlaces,
-    places,
     posthog,
     selectedIds,
   ]);

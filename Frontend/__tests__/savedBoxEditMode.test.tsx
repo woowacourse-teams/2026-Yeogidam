@@ -8,10 +8,10 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {deleteSavedMedia, getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
-import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
+import {refreshSavedPlaces, resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {announce} from '../src/lib/accessibility';
 import {showAlert} from '../src/lib/app-alert';
-import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
+import {resetSessionForTesting} from '../src/lib/auth/session';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {EditActionBar} from '../src/pages/saved-box/components/EditActionBar';
 import {ErrorBanner} from '../src/pages/saved-box/components/ErrorBanner';
@@ -335,33 +335,20 @@ test.each(['AUTH401_001', 'AUTH401_002'])(
   },
 );
 
-test('저장 장소 ID를 모르는 장소가 섞여 있으면 지우지 않고 배너로 알린다', async () => {
-  const places = [{id: SHARED_ID, name: '성수 카페', address: '성수동', fullAddress: '서울 성동구 성수동'}];
-  const screen = await renderScreen('places', undefined, {places: places as never});
+test('고른 뒤 다시 받은 저장 장소에 그 장소가 없으면 지우지 않고 배너로 알린다', async () => {
+  const other = {...savedPlaces[0], id: 'saved-2', place: {...savedPlaces[0].place, id: '102'}};
+  const screen = await renderScreen('places');
+  await run(() => screen.root.findByType(PlaceGrid).props.onLongPressPlace());
+  await run(() => screen.root.findByType(PlaceGrid).props.onTogglePlaceSelection(SHARED_ID));
+  jest.mocked(getSavedPlaces).mockResolvedValue([other]);
+  await run(() => refreshSavedPlaces().catch(() => undefined));
 
-  await deletePlace(screen);
+  await run(() => screen.root.findByType(EditActionBar).props.onDelete());
+  await pressAlertButton('북마크 해제');
 
   expect(deleteSavedPlaces).not.toHaveBeenCalled();
   const banner = screen.root.findByType(ErrorBanner);
   expect(banner.props.message).toBe('요청 내용을 확인해주세요.');
   expect(banner.props.onRetry).toBeUndefined();
   expect(screen.root.findByType(EditActionBar).props.selectedCount).toBe(1);
-});
-
-test('비회원은 서버를 부르지 않고 넘겨받은 함수로 지운다', async () => {
-  await setSession({status: 'guest'});
-  const places = [{id: SHARED_ID, name: '성수 카페', address: '성수동', fullAddress: '서울 성동구 성수동'}];
-  const onDeleteGuestPlaces = jest.fn();
-  const onEditModeChange = jest.fn();
-  const screen = await renderScreen('places', onEditModeChange, {
-    places: places as never,
-    onDeleteGuestPlaces,
-  });
-
-  await deletePlace(screen);
-
-  expect(onDeleteGuestPlaces).toHaveBeenCalledWith([SHARED_ID]);
-  expect(deleteSavedPlaces).not.toHaveBeenCalled();
-  expect(screen.root.findAllByType(EditActionBar)).toHaveLength(0);
-  expect(onEditModeChange).toHaveBeenLastCalledWith(false);
 });
