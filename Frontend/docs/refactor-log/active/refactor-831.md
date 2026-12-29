@@ -180,6 +180,10 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - (2) 비회원 시트 로그인 안내를 시트(`MapBottomSheet`)가 직접 띄운다. 안내 모달은 App에 하나 있고, 누구든 `showGuestLoginPrompt()`를 부르면 App이 구독해 띄운다(모듈 주석: "콜백을 props로 내려보내지 않으려고"). `SearchBar`도 직접 부른다. 지도만 MapScreen이 `isGuest ? showGuestLoginPrompt : undefined`를 시트에 내려주고, 끝까지 올라가면 띄우는 효과를 따로 들고 있었다. 두 곳은 잡는 경우가 달라 효과만 지우면 안 된다: 끌어 놓기는 중간까지만 올려도 잡지만 손잡이 탭으로 끝까지 올리는 것은 못 잡고, 효과는 그 반대다. 둘 다 시트로 옮겼다(끌어 놓을 때 직접 부르기 + `isExpanded` 효과). `isGuest` 검사는 `showGuestLoginPrompt`가 스스로 하므로 뺐다. MapScreen에서 효과 1 · prop 1 · import 1이 빠졌다
   - 테스트 `mapGuestSheetPrompt`(4개)를 옮기기 전 코드에 맞춰 먼저 쓰고, 옮긴 뒤 그대로 통과했다. 옮기기 전 · 뒤 모두 효과를 끄면 손잡이 탭 테스트가, 끌어 놓기 호출을 끄면 중간까지 올리는 테스트가 실패한다
   - 달라진 점 하나: 효과가 `isGuest`에 걸려 있어 시트를 끝까지 올린 채 비회원이 되면 안내가 떴다. 이제는 시트 높이가 바뀔 때만 본다. 시트를 끝까지 올린 채 로그아웃하는 경우라 거의 없지만, 확인하지는 않았다
+- (3) 폴더를 그릴 모양(`{id, name, color, count}`)으로 바꾸는 코드가 세 곳(MapScreen `openedFolderItem` · `FolderListSection` · `FolderSelectSection`)에 같게 있었다. 순수 함수 `toFolderListItem`으로 모으고, 타입 `FolderListItem`과 함께 원천 타입 `PlaceFolder` 옆(`src/lib/usePlaceFolders.ts`)에 뒀다. 담긴 장소 수 기준(#765)이 한곳에 모인다. 처음에는 `src/entities/folder/`에 두려 했으나 `savedPlaceIds`가 있는 `PlaceFolder`가 `lib`에 있고 `entities`가 `lib`를 가져오면 방향이 거꾸로라 옮겼다. 지도 폴더(`FolderListSection`)에 두지 않은 것은 장소 상세 화면도 쓰는 `FolderSelectSection`이 나중에 `src/components/`로 가면 거꾸로 된 import가 하나 더 생기기 때문이다
+  - 그리기용 모양은 폴더 상세만 쓰므로 `FolderDetailSection`이 원천 폴더(`PlaceFolder`)를 받아 직접 바꾼다. 폴더 목록 · 폴더 고르기 시트도 원천을 받아 안에서 바꾸고 있어 셋이 같아졌다. 어느 폴더가 열렸는지(`openedFolder`)는 핀 · 스택 · 목록 · 카메라가 함께 써서 MapScreen에 남는다. MapScreen은 `openedFolderItem`(9줄)을 지우고 "열린 폴더가 있나"는 `openedFolder`로 본다
+  - 테스트 `folderDetailSection` · `mapPageSwipe`는 폴더를 원천 모양(`savedPlaceIds`)으로 넘기고, `mapCamera`의 폴더 모듈 대역은 `toFolderListItem`만 실제 것을 쓴다. 개수 세기를 망가뜨리면(`count: 0`) 2개가 실패한다
+- 그대로 둔 것: 장소를 열 때의 `viewContext`(`placeId` · `savedPlaceId` · `placeViewId` · `source`) 만들기와 `captureSavedPlaceSelected`가 MapScreen 두 곳(목록 · 핀)과 보관함(`SavedBoxScreen`)에 비슷하게 있다. 지도 두 곳만 모으면 이득이 작고, 셋을 모으려면 보관함을 고쳐야 하며, 이벤트를 어디서 보낼지("포도와 얘기할 것")와도 엮인다
 
 ## 포도와 얘기할 것
 - **분석 이벤트를 훅 안에서 보낼지, 화면에서 보낼지.** 기준 2는 상태 · 로직을 둘 곳만 정하고 이벤트는 정하지 않았다
@@ -249,3 +253,4 @@ MapScreen useRef | \buseRef[<(] | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 5단계: 목록 시트 110ms 멈춤은 다시 재지 않는다 · 다시 그리는 범위가 #830과 같아(훅을 MapScreen에서 부르고 `snapIndex`도 MapScreen에 있음) 같은 값이 나온다. 줄이는 일은 `memo` 조건이 정해진 뒤 따로 한다(사용자 판단)
 - 2026-12-29 · 장소 상세의 `guestReelsByPlace` prop을 지우고 세션의 `isGuest`로 본다 · MapScreen이 늘 `{}`/없음만 넘겼고 장소 상세가 이미 세션에서 비회원 여부를 읽고 있었다. 비회원 예시 게시물은 더 보여 주지 않는다(사용자 확인)
 - 2026-12-29 · 비회원 시트 로그인 안내(끌어 놓을 때 · 끝까지 올렸을 때)를 MapScreen에서 시트로 옮기고 시트가 `showGuestLoginPrompt()`를 직접 부른다 · 안내 모듈이 "어디서든 직접 부르기"로 만들어져 있고 `SearchBar`도 그렇게 쓴다. "비회원이 시트를 올리려 한다"는 시트의 동작이다. 효과만 지우면 손잡이 탭으로 올릴 때 안내가 빠져 둘 다 옮겼다(사용자 확인)
+- 2026-12-29 · 폴더를 그릴 모양으로 바꾸는 코드를 `toFolderListItem`(`src/lib/usePlaceFolders.ts`)으로 모으고, 폴더 상세는 원천 폴더를 받아 직접 바꾼다 · 같은 코드가 세 곳에 있었고, 그리기용 모양은 그리는 쪽만 쓴다(폴더 목록 · 고르기 시트와 같은 방식). 폴더 상세가 직접 바꾸는 쪽은 사용자 확인. 장소 열기 `viewContext` 중복은 보관함 · 이벤트 위치와 엮여 이번에는 두기로 비서가 제안했다

@@ -14,7 +14,7 @@ import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
 import { MapBottomSheet } from '../src/pages/map/components/MapBottomSheet';
 import type { SheetListControl } from '../src/pages/map/components/SheetList';
 import { FolderDetailSection } from '../src/pages/map/components/FolderDetailSection';
-import type { FolderListItem } from '../src/pages/map/components/FolderListSection';
+import type { PlaceFolder } from '../src/lib/usePlaceFolders';
 import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderToggle';
 import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
 import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
@@ -99,7 +99,7 @@ function ControlledSheet({
   onCloseFolder?: () => void;
   sheetView?: PlaceFolderView;
   onChangeSheetView?: (view: PlaceFolderView) => void;
-  openedFolder?: FolderListItem | null;
+  openedFolder?: PlaceFolder | null;
 }) {
   const [snapIndex, setSnapIndex] = React.useState(initialSnapIndex);
   const [placeLayers, setPlaceLayers] = React.useState<MapLayer[]>([]);
@@ -305,7 +305,12 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
         onChangeSheetView={() => undefined}
         openedFolder={
           opened
-            ? { id: 'folder-one', name: '폴더', color: '#F07B3F', count: 1 }
+            ? {
+                id: 'folder-one',
+                name: '폴더',
+                color: '#F07B3F',
+                savedPlaceIds: ['saved-one'],
+              }
             : null
         }
       />

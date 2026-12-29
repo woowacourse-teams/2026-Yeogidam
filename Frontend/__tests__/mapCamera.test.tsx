@@ -37,6 +37,8 @@ jest.mock('../src/entities/content/recent-shares-poller', () => ({
 jest.mock('../src/lib/usePlaceFolders', () => ({
   MAX_FOLDER_COUNT: 10,
   syncSavedPlaceFolderIds: jest.fn(),
+  // 폴더를 그릴 모양으로 바꾸는 순수 함수는 실제 것을 씁니다.
+  toFolderListItem: jest.requireActual('../src/lib/usePlaceFolders').toFolderListItem,
   // 폴더 하나(성수 카페 · 연남 카페)가 있다.
   usePlaceFolders: () => ({
     folders: [{id: 'folder-1', name: '카페', color: '#000000', savedPlaceIds: ['saved-a', 'saved-c']}],

@@ -515,15 +515,6 @@ export function MapScreen({
   const sheetLayers = openedFolder
     ? mapLayers
     : mapLayers.filter(layer => layer.kind !== 'folderDetail');
-  const openedFolderItem = openedFolder
-    ? {
-        id: openedFolder.id,
-        name: openedFolder.name,
-        color: openedFolder.color,
-        // 폴더에 담긴 장소 수입니다. 폴더 목록·폴더 선택 시트와 같은 기준입니다. (#765 7-2단계)
-        count: openedFolder.savedPlaceIds.length,
-      }
-    : null;
 
   // 목록 틀(SheetList)을 쓰는 페이지(장소·폴더 목록 · 폴더 상세)입니다.
   // preview면 폴더 상세를 뒤로 스와이프할 때 밑에 보이는 폴더 목록을 그립니다. 스크롤 기억은 지금 보이는 목록만 씁니다.
@@ -531,7 +522,7 @@ export function MapScreen({
     sheet: MapBottomSheetContent,
     preview = false,
   ) => {
-    const showsBackFolder = preview && openedFolderItem !== null;
+    const showsBackFolder = preview && openedFolder !== null;
     // 세 목록(장소 탭·폴더 탭·열린 폴더)이 시트 목록 틀(SheetList)에 넘길 시트 값입니다. 높이 단계·접힌 시트 탭·스크롤 기억으로 채웁니다.
     const listControl: SheetListControl = {
       scrollEnabled: snapIndex !== 2,
@@ -545,9 +536,9 @@ export function MapScreen({
         // 시트는 화면 바닥까지 놓이고 목록일 때는 하단 탭이 아랫부분을 덮으므로, 목록은 탭 위에서 끝냅니다.
         style={[styles.sheetPage, { marginBottom: bottomNavigationOffset }]}
       >
-        {!showsBackFolder && openedFolderItem ? (
+        {!showsBackFolder && openedFolder ? (
           <FolderDetailSection
-            folder={openedFolderItem}
+            folder={openedFolder}
             places={placeList}
             onSelectPlace={selectListPlace}
             onDeleted={folderId => {
@@ -652,12 +643,9 @@ export function MapScreen({
                 screens={[
                   {
                     key: 'placeFolderList',
-                    content: renderSheetListPage(
-                      sheet,
-                      openedFolderItem !== null,
-                    ),
+                    content: renderSheetListPage(sheet, openedFolder !== null),
                   },
-                  ...(openedFolderItem
+                  ...(openedFolder
                     ? [
                         {
                           key: 'folderDetail',

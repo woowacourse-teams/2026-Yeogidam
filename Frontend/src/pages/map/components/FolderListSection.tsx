@@ -11,19 +11,14 @@ import { getNextFolderColor } from '../../../entities/folder/color';
 import { showAlert } from '../../../lib/app-alert';
 import {
   MAX_FOLDER_COUNT,
+  toFolderListItem,
   usePlaceFolders,
+  type FolderListItem,
 } from '../../../lib/usePlaceFolders';
 import { FolderListRow } from './FolderListRow';
 import { FolderMenuSection } from './FolderMenuSection';
 import { FolderNameDialog } from './FolderNameDialog';
 import { SheetList, type SheetListControl } from './SheetList';
-
-export type FolderListItem = {
-  id: string;
-  name: string;
-  color: string;
-  count: number;
-};
 
 // 목록 아래 여백입니다. 장소 목록처럼 시트 값(listControl)의 여백을 쓰지 않고 전부터 쓰던 값을 지킵니다.
 // 시트 여백에 맡기려면 이 상수와 bottomPadding을 지우면 됩니다. (계획 #765 "기준 3 후보")
@@ -49,13 +44,7 @@ export function FolderListSection({
   //   행들과 메뉴를 같이 그리는 이 Section뿐이라 여기에 둔다. (전에는 MapScreen의 folderActionId였다)
   const [menuFolderId, setMenuFolderId] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
-  const items: FolderListItem[] = folders.map(folder => ({
-    id: folder.id,
-    name: folder.name,
-    color: folder.color,
-    // 폴더에 담긴 장소 수입니다. 폴더 선택 시트·열린 폴더와 같은 기준입니다. (#765 7-2단계)
-    count: folder.savedPlaceIds.length,
-  }));
+  const items: FolderListItem[] = folders.map(toFolderListItem);
 
   const handleCreateFolder = () => {
     analytics.button('create_folder');

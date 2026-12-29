@@ -29,6 +29,24 @@ export type PlaceFolder = {
   savedPlaceIds: string[];
 };
 
+/** 폴더 목록 · 열린 폴더 · 폴더 고르기 시트 · 폴더 메뉴가 그리는 폴더 한 줄입니다. */
+export type FolderListItem = {
+  id: string;
+  name: string;
+  color: string;
+  count: number;
+};
+
+// 폴더에 담긴 장소 수로 셉니다. 폴더 목록 · 열린 폴더 · 폴더 고르기 시트가 같은 기준으로 셉니다. (#765 7-2단계)
+export function toFolderListItem(folder: PlaceFolder): FolderListItem {
+  return {
+    id: folder.id,
+    name: folder.name,
+    color: folder.color,
+    count: folder.savedPlaceIds.length,
+  };
+}
+
 /** 보관함 항목(savedPlaceId)마다 담긴 폴더 id입니다. 담은 시각 오름차순이라 마지막이 가장 최근에 담은 폴더입니다. */
 type FolderIdsBySavedPlace = Record<string, string[]>;
 

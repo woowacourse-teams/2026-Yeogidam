@@ -10,7 +10,7 @@ import {
 import { AppModal } from '../../../components/AppModal';
 import { showAlert } from '../../../lib/app-alert';
 import { usePlaceFolders } from '../../../lib/usePlaceFolders';
-import type { FolderListItem } from './FolderListSection';
+import type { FolderListItem } from '../../../lib/usePlaceFolders';
 import { FolderNameDialog } from './FolderNameDialog';
 
 // 폴더 하나의 메뉴(이름·색 바꾸기, 삭제)를 맡습니다.
