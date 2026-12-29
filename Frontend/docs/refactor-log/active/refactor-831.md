@@ -132,7 +132,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 ### 3단계에서 남긴 것
 - `focusOnPlaces`는 두 곳 이상이면 받은 장소가 아니라 화면이 넘기는 `cameraFitPointsJson`에 맞춘다. 지금 부르는 곳은 모두 같은 장소라 문제없다. 받은 장소로 맞추게 바꾸면 폴더가 열린 채 카테고리를 바꿀 때 등 동작이 달라질 수 있어 이번에는 두었다
-- 숨은 탭의 지도 소식 무시(`onCameraChange` · `onMapError` · `onPanStart`)를 MapScreen 세 자리에서 각자 한다. `MapView`에 `enabled`를 넘겨 한곳에서 거르면 더 낫다
+- 숨은 탭의 지도 소식 무시(`onCameraChange` · `onMapError` · `onPanStart`)를 MapScreen 세 자리에서 각자 한다. `MapView`에 `enabled`를 넘겨 한곳에서 거르면 더 낫다 → 5단계 (5)에서 했다
 - 안드로이드 뒤로가기 등록 effect(되돌릴 게 있는지 App에 알리고 시스템 뒤로가기를 잡아 `hardware_back` 이벤트 후 화면의 뒤로가기를 부름)가 지도 · 히스토리(`HistoryScreen`) · 보관함(`SavedBoxScreen`) 세 화면에 거의 같게 복사돼 있다. 다른 것은 "되돌릴 게 있나"와 "뒤로가기 함수"뿐이라 공용 훅으로 모을 만하다(기준 2 "두 곳 이상"). 다른 화면을 고쳐야 해 새 이슈로 넘긴다
 - 상세가 열린 채 다른 핀을 누르면 상세는 새 장소로 바뀌지만 하단 여백은 처음 연 상세의 값을 계속 쓴다(지금 동작, `mapCamera` 테스트에 적음). 의도인지 확인이 필요하다
 
@@ -185,6 +185,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 테스트 `folderDetailSection` · `mapPageSwipe`는 폴더를 원천 모양(`savedPlaceIds`)으로 넘기고, `mapCamera`의 폴더 모듈 대역은 `toFolderListItem`만 실제 것을 쓴다. 개수 세기를 망가뜨리면(`count: 0`) 2개가 실패한다
 - 핸들러 · render 함수도 기준 2로 봤다. 핸들러는 모두 MapScreen 상태를 바꾸고 자기 상태가 없어 순수 함수도 훅도 아니다(여러 영역 상태를 한 번에 바꾸는 중계, 기준 1). render 함수는 기준 1 이야기이고, `renderSheetListPage`는 시트가 주는 `sheet` 값을 받아 같은 틀의 두 페이지(밑에 깔린 목록 · 폴더 상세)에 쓰여 함수로 둔다. App도 스택 페이지 내용을 render 함수로 만든다. `renderPlaceDetailPage`는 한 번만 불러 없어도 되지만 짝을 맞춰 두었다
 - (4) 핸들러 안의 같은 계산 "스택에서 한 종류의 페이지 빼기"(6곳)를 순수 함수 `removeLayer`(`mapPages.ts`)로 모았다. `mapPages` 테스트에 한 개를 더했다. "폴더에 담긴 장소 고르기"(`handleOpenFolder` 안 2번)와 페이지 스택 · 높이 훅은 이득이 작아 두었다
+- (5) 숨은 탭의 지도 소식(오류 · 끌기 · 카메라) 거르기를 MapScreen 세 곳의 `if (!isActive) return;`에서 `MapView`의 `enabled`로 옮겼다. 거를 것이 지도가 보낸 소식이라 그것을 처음 받는 `MapView`가 거르고, 새 지도 소식이 생겨도 빠뜨리지 않는다. 핀 누르기는 숨은 지도를 누를 수 없어 거르지 않는다. MapScreen은 `onMapError={setMapMessage}` · `onCameraChange={mapCamera.handleCameraChange}`처럼 받은 함수를 그대로 넘긴다
+  - 테스트: 카메라는 있던 `mapCamera` 테스트, 오류 · 끌기는 옮기기 전에 두 개를 더 썼다. 옮긴 뒤 `MapView`의 거르기를 하나씩 끄면 각각 1개가 실패한다
+  - 전체 jest에서 `reelDetailScreen` 테스트가 한 번 실패했다. 지도 코드를 쓰지 않고, 따로 6번 · 전체 3번 다시 돌리면 통과해 전체 실행 때 가끔 실패하는 테스트로 본다
 - 그대로 둔 것: 장소를 열 때의 `viewContext`(`placeId` · `savedPlaceId` · `placeViewId` · `source`) 만들기와 `captureSavedPlaceSelected`가 MapScreen 두 곳(목록 · 핀)과 보관함(`SavedBoxScreen`)에 비슷하게 있다. 지도 두 곳만 모으면 이득이 작고, 셋을 모으려면 보관함을 고쳐야 하며, 이벤트를 어디서 보낼지("포도와 얘기할 것")와도 엮인다
 
 ## 포도와 얘기할 것
@@ -257,3 +260,4 @@ MapScreen useRef | \buseRef[<(] | src/pages/map/MapScreen.tsx
 - 2026-12-29 · 비회원 시트 로그인 안내(끌어 놓을 때 · 끝까지 올렸을 때)를 MapScreen에서 시트로 옮기고 시트가 `showGuestLoginPrompt()`를 직접 부른다 · 안내 모듈이 "어디서든 직접 부르기"로 만들어져 있고 `SearchBar`도 그렇게 쓴다. "비회원이 시트를 올리려 한다"는 시트의 동작이다. 효과만 지우면 손잡이 탭으로 올릴 때 안내가 빠져 둘 다 옮겼다(사용자 확인)
 - 2026-12-29 · 폴더를 그릴 모양으로 바꾸는 코드를 `toFolderListItem`(`src/lib/usePlaceFolders.ts`)으로 모으고, 폴더 상세는 원천 폴더를 받아 직접 바꾼다 · 같은 코드가 세 곳에 있었고, 그리기용 모양은 그리는 쪽만 쓴다(폴더 목록 · 고르기 시트와 같은 방식). 폴더 상세가 직접 바꾸는 쪽은 사용자 확인. 장소 열기 `viewContext` 중복은 보관함 · 이벤트 위치와 엮여 이번에는 두기로 비서가 제안했다
 - 2026-12-29 · 스택에서 한 종류의 페이지를 빼는 계산을 `removeLayer`로 모은다. 핸들러와 render 함수는 그대로 둔다 · 핸들러는 여러 영역 상태를 같이 바꾸는 중계라 기준 1대로 Screen에, 안의 같은 계산만 기준 2의 순수 함수로. 숨은 탭 거르기는 `MapView`로 옮긴다(사용자 선택)
+- 2026-12-29 · 숨은 탭의 지도 소식 거르기를 `MapView`의 `enabled`로 옮긴다 · 3단계에서 "지도 전체의 규칙"이라 MapScreen에 뒀던 것을, 그 소식을 처음 받는 지도 컴포넌트에 둔다(사용자 선택)

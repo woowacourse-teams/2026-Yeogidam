@@ -34,6 +34,9 @@ type MapViewPlace = Pick<
 >;
 
 type MapViewProps = {
+  // 지도 탭이 보이는지입니다. 탭은 숨은 채 붙어 있으므로, 숨은 동안 지도가 보낸 소식(오류 · 끌기 · 카메라)은 알리지 않습니다.
+  // 숨은 지도는 누를 수 없어 핀 누르기는 거르지 않습니다.
+  enabled: boolean;
   // 하단 탭 높이만큼 지도 아래를 띄웁니다.
   bottom: number;
   latitude: number;
@@ -61,6 +64,7 @@ type MapViewProps = {
 
 // 네이티브 Google 지도입니다. 받은 장소를 핀으로 그리고, 지도에서 일어난 일을 콜백으로 알립니다.
 export function MapView({
+  enabled,
   bottom,
   latitude,
   longitude,
@@ -128,7 +132,10 @@ export function MapView({
         onMapReady={event => {
           console.log('지도 준비:', event.nativeEvent.ready);
         }}
-        onMapError={event => onMapError(event.nativeEvent.message)}
+        onMapError={event => {
+          if (!enabled) return;
+          onMapError(event.nativeEvent.message);
+        }}
         onMarkerPressed={event => {
           onPressMarker(event.nativeEvent.id, {
             latitude: event.nativeEvent.latitude,
@@ -137,8 +144,12 @@ export function MapView({
             bottomInset: event.nativeEvent.cameraBottomInset,
           });
         }}
-        onMapPanStarted={onPanStart}
+        onMapPanStarted={() => {
+          if (!enabled) return;
+          onPanStart();
+        }}
         onCameraChanged={event => {
+          if (!enabled) return;
           const {
             latitude: lat,
             longitude: lng,

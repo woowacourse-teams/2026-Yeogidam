@@ -497,7 +497,6 @@ export function MapScreen({
   };
 
   const handleMapPanStart = () => {
-    if (!isActive) return;
     // 지도를 탭할 때처럼 끌거나 확대해도 검색 키보드를 내립니다.
     Keyboard.dismiss();
     // 중간 높이 시트는 지도를 가리지 않도록 접습니다.
@@ -585,6 +584,8 @@ export function MapScreen({
         <>
           {/* 지도입니다. 시트 밖(밑)에 한 번만 그려, 시트 안을 스와이프해도 밀리지 않습니다. */}
           <MapView
+            // 숨은 탭의 지도가 보낸 소식(오류 · 끌기 · 카메라)은 MapView가 거릅니다.
+            enabled={isActive}
             bottom={bottomNavigationOffset}
             latitude={mapCamera.mapCenter.latitude}
             longitude={mapCamera.mapCenter.longitude}
@@ -598,17 +599,10 @@ export function MapScreen({
             pinColorByPlaceId={pinColorByPlaceId}
             showsCurrentLocation={locationGranted}
             currentLocationRequestId={currentLocationRequestId}
-            onMapError={message => {
-              if (!isActive) return;
-              setMapMessage(message);
-            }}
+            onMapError={setMapMessage}
             onPressMarker={handlePressMarker}
             onPanStart={handleMapPanStart}
-            onCameraChange={(camera, bounds) => {
-              // 숨은 탭의 지도가 보낸 소식은 무시합니다(지도 오류 · 끌기와 같이).
-              if (!isActive) return;
-              mapCamera.handleCameraChange(camera, bounds);
-            }}
+            onCameraChange={mapCamera.handleCameraChange}
           />
           {/* 시트 하나를 위아래로 끌고(MapBottomSheet), 그 안에 페이지(목록 · 폴더 상세 · 장소 상세)를 쌓습니다(SwipeBackStack).
               뒤로 스와이프하면 시트 안의 내용만 옆으로 밀립니다. */}
