@@ -8,6 +8,7 @@ import {getRecentSearches, setRecentSearches} from '../src/lib/searchHistoryStor
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
 import {SavedPlacesSearchPanel} from '../src/pages/saved-box/components/SavedPlacesSearchPanel';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -55,7 +56,7 @@ let screen: ReactTestRenderer.ReactTestRenderer;
 
 async function open() {
   await act(async () => {
-    screen = ReactTestRenderer.create(<SavedBoxScreen onOpenDetail={jest.fn()} />);
+    screen = ReactTestRenderer.create(<SavedBoxScreen {...savedBoxScreenProps} />);
   });
 }
 

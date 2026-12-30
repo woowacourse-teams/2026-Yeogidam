@@ -14,6 +14,7 @@ import {SavedPlacesEmptyResult} from '../src/pages/saved-box/components/SavedPla
 import {SavedPlacesEmptyState} from '../src/pages/saved-box/components/SavedPlacesEmptyState';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -75,7 +76,7 @@ describe('회원 빈 보관함', () => {
   test('최근 공유 줄과 토글을 보여 주고, 게시물 탭 자리에 빈 안내와 저장 방법 안내를 둔다', async () => {
     const onOpenGuide = jest.fn();
     const renderer = await renderScreen(
-      <SavedBoxScreen onOpenDetail={jest.fn()} onOpenGuide={onOpenGuide} />,
+      <SavedBoxScreen {...savedBoxScreenProps} onOpenGuide={onOpenGuide} />,
     );
 
     expect(renderer.root.findAllByType(SavedPlacesEmptyState)).toHaveLength(0);
@@ -92,7 +93,7 @@ describe('회원 빈 보관함', () => {
   });
 
   test('장소 탭은 장소 빈 안내를 보여 주고, 고를 카테고리가 없어 칩을 숨긴다', async () => {
-    const renderer = await renderScreen(<SavedBoxScreen onOpenDetail={jest.fn()} />);
+    const renderer = await renderScreen(<SavedBoxScreen {...savedBoxScreenProps} />);
 
     await ReactTestRenderer.act(async () => {
       renderer.root.findAllByType(SavedPlacesViewToggle)[0].props.onChangeView('places');
@@ -106,7 +107,7 @@ describe('회원 빈 보관함', () => {
   });
 
   test('지금 탭에 고를 항목이 없으면 편집 버튼을 숨긴다', async () => {
-    const renderer = await renderScreen(<SavedBoxScreen onOpenDetail={jest.fn()} />);
+    const renderer = await renderScreen(<SavedBoxScreen {...savedBoxScreenProps} />);
 
     for (const toggle of renderer.root.findAllByType(SavedPlacesViewToggle)) {
       expect(toggle.props.onPressEdit).toBeUndefined();
@@ -135,7 +136,7 @@ describe('회원 빈 보관함', () => {
     });
     jest.useFakeTimers();
     const renderer = await renderScreen(
-      <SavedBoxScreen onOpenDetail={jest.fn()} onOpenGuide={jest.fn()} />,
+      <SavedBoxScreen {...savedBoxScreenProps} onOpenGuide={jest.fn()} />,
     );
     expect(renderer.root.findByType(SavedPlacesEmptyResult).props.onOpenGuide).toBeDefined();
 
@@ -154,7 +155,7 @@ describe('회원 빈 보관함', () => {
 describe('비회원 보관함', () => {
   test('비어 있으면 로그인 안내를 보여 주고 최근 공유 줄은 그리지 않는다', async () => {
     await setSession({status: 'guest'});
-    const renderer = await renderScreen(<SavedBoxScreen onOpenDetail={jest.fn()} />);
+    const renderer = await renderScreen(<SavedBoxScreen {...savedBoxScreenProps} />);
 
     expect(renderer.root.findAllByType(SavedPlacesEmptyState)).toHaveLength(1);
     expect(renderer.root.findAllByType(RecentSharesSection)).toHaveLength(0);

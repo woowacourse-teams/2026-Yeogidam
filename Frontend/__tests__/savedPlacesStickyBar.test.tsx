@@ -11,6 +11,7 @@ import {
   type BarScrollState,
 } from '../src/pages/saved-box/components/SavedPlacesStickyBar';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -113,7 +114,7 @@ test('화면이 스크롤 이벤트를 받아도 오류 없이 동작한다', as
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen {...savedBoxScreenProps} />,
     );
   });
   const placeholder = renderer.root.findAll(

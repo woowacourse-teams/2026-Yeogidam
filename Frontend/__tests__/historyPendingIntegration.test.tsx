@@ -10,6 +10,7 @@ import {HistoryScreen} from '../src/pages/history/HistoryScreen';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -89,7 +90,7 @@ test('보관함에서 링크를 저장하면 열려 있는 히스토리에 처�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -117,7 +118,7 @@ test('저장을 누른 직후(서버 응답 전)에도 임시 항목이 보인�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -144,7 +145,7 @@ test('링크를 저장한 뒤 히스토리를 처음 열어도 처리 중 항목
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen {...savedBoxScreenProps} />,
     );
   });
   await ReactTestRenderer.act(async () => {
@@ -158,7 +159,7 @@ test('링크를 저장한 뒤 히스토리를 처음 열어도 처리 중 항목
   await ReactTestRenderer.act(async () => {
     renderer.update(
       <>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -184,7 +185,7 @@ test('즉시 완료된 링크도 서버 목록에 나타날 때까지 히스토�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );
@@ -236,7 +237,7 @@ test('서버가 실패 상태로 접수한 링크도 히스토리에 바로 표�
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
         <HistoryScreen onBack={jest.fn()} />
       </>,
     );

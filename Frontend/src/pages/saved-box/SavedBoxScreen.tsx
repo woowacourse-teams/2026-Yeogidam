@@ -70,32 +70,37 @@ import { useShareProgress } from './useShareProgress';
 const SEARCHING_TEXT = '검색하고 있어요.';
 
 type SavedBoxScreenProps = {
-  isActive?: boolean;
-  onNestedBackStateChange?: (canGoBack: boolean) => void;
+  /** 보관함이 지금 보이는지입니다. 다른 탭이나 상세 화면에 가려지면 false입니다. */
+  isActive: boolean;
+  /** Android 뒤로가기로 보관함 안에서 먼저 닫을 것이 있는지 알립니다. */
+  onNestedBackStateChange: (canGoBack: boolean) => void;
+  /** 편집을 시작하거나 끝냈다고 알립니다. App은 편집하는 동안 하단 탭 바를 숨깁니다. */
+  onEditModeChange: (isEditing: boolean) => void;
+  /** 장소를 눌렀을 때 장소 상세를 엽니다. */
   onOpenDetail: (place: Place, context?: SavedPlaceViewContext) => void;
-  /** 로그인이 만료됐거나 로그인이 필요한 버튼을 눌렀을 때 로그인 화면을 엽니다. */
-  onAuthenticationRequired?: () => void;
-  onOpenGuide?: () => void;
-  onEditModeChange?: (isEditing: boolean) => void;
-  /** 최근 공유 '전체보기'와 게시물 카드에서 히스토리 화면으로 이동합니다. */
-  onOpenHistory?: () => void;
+  /** 게시물이나 최근 공유의 실패하지 않은 항목을 눌렀을 때 게시물 상세를 엽니다. */
+  onOpenReel: (reel: HistoryReel) => void;
   /** 최근 공유의 실패 항목을 눌렀을 때 해당 실패 상세를 엽니다. */
-  onOpenFailedReel?: (reel: HistoryReel) => void;
-  /** 게시물 카드를 눌렀을 때 해당 게시물의 상세 페이지를 엽니다. */
-  onOpenReel?: (reel: HistoryReel) => void;
+  onOpenFailedReel: (reel: HistoryReel) => void;
+  /** 최근 공유의 '전체보기'를 눌렀을 때 히스토리 탭으로 옮깁니다. */
+  onOpenHistory: () => void;
+  /** 빈 보관함에서 저장 방법 안내를 눌렀을 때 이용 안내를 엽니다. */
+  onOpenGuide: () => void;
+  /** 로그인이 만료됐거나 로그인이 필요한 버튼을 눌렀을 때 로그인 화면을 엽니다. */
+  onAuthenticationRequired: () => void;
   // onOpenInbox?: () => void;
 };
 
 export function SavedBoxScreen({
-  isActive: isScreenActive = true,
+  isActive: isScreenActive,
   onNestedBackStateChange,
-  onOpenDetail,
-  onAuthenticationRequired,
-  onOpenGuide,
   onEditModeChange,
-  onOpenHistory,
-  onOpenFailedReel,
+  onOpenDetail,
   onOpenReel,
+  onOpenFailedReel,
+  onOpenHistory,
+  onOpenGuide,
+  onAuthenticationRequired,
   // onOpenInbox,
 }: SavedBoxScreenProps) {
   const isGuest = useIsGuest();
@@ -228,16 +233,12 @@ export function SavedBoxScreen({
 
   const handleOpenHistory = () => {
     analytics.button('open_history');
-    onOpenHistory?.();
+    onOpenHistory();
   };
 
   const handleOpenReel = (reel: HistoryReel) => {
     analytics.button('open_reel_detail');
-    if (onOpenReel) {
-      onOpenReel(reel);
-      return;
-    }
-    onOpenHistory?.();
+    onOpenReel(reel);
   };
 
   // 방금 공유한 릴스: 실패한 공유는 해당 실패 상세로 바로 보냅니다.
@@ -251,8 +252,7 @@ export function SavedBoxScreen({
       return;
     }
     analytics.button('open_reel_detail');
-    if (onOpenFailedReel) onOpenFailedReel(reel);
-    else handleOpenHistory();
+    onOpenFailedReel(reel);
   };
 
   const openPlaceDetail = (
@@ -440,7 +440,7 @@ export function SavedBoxScreen({
               isLibraryEmpty
                 ? () => {
                     analytics.button('empty_open_guide');
-                    onOpenGuide?.();
+                    onOpenGuide();
                   }
                 : undefined
             }
@@ -502,11 +502,11 @@ export function SavedBoxScreen({
             <SavedPlacesEmptyState
               onLogin={() => {
                 analytics.button('empty_login');
-                onAuthenticationRequired?.();
+                onAuthenticationRequired();
               }}
               onOpenGuide={() => {
                 analytics.button('empty_open_guide');
-                onOpenGuide?.();
+                onOpenGuide();
               }}
             />
           )}

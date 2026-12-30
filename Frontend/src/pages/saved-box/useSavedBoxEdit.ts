@@ -28,7 +28,7 @@ type UseSavedBoxEditOptions = {
   /** 지금 탭입니다. 탭을 바꾸면 편집을 끝내므로, 편집하는 것은 늘 지금 탭의 항목입니다. */
   libraryView: SavedLibraryView;
   /** 편집을 시작하거나 끝낼 때 부릅니다. */
-  onEditModeChange?: (isEditing: boolean) => void;
+  onEditModeChange: (isEditing: boolean) => void;
 };
 
 /** 보관함 편집을 시작하고 끝내고, 지울 장소나 게시물을 고릅니다. */
@@ -43,7 +43,7 @@ export function useSavedBoxEdit({
   );
 
   useEffect(() => {
-    return () => onEditModeChange?.(false);
+    return () => onEditModeChange(false);
   }, [onEditModeChange]);
 
   // 편집 모드에 들어가고 나올 때 스크린 리더로 알려 줍니다. 화면 모양만 바뀌어서 알 수 없었어요.
@@ -62,7 +62,7 @@ export function useSavedBoxEdit({
   const changeEditing = (next: boolean) => {
     setIsEditing(next);
     setSelectedIds(new Set());
-    onEditModeChange?.(next);
+    onEditModeChange(next);
   };
 
   /** 편집 버튼과 취소 버튼을 눌렀을 때 부릅니다. */

@@ -90,7 +90,10 @@ function discoverRenderTests() {
 }
 const { tests: RENDER_TESTS, scenarios: PERF_SCENARIOS } =
   discoverRenderTests();
-const RENDER_SUPPORT = ['test-utils/renderMetrics.ts'];
+const RENDER_SUPPORT = [
+  'test-utils/renderMetrics.ts',
+  'test-utils/savedBoxScreenProps.ts',
+];
 // 바뀐 줄에 이 패턴이 있으면 렌더링 방식이 바뀐 것으로 본다.
 // 줄에 단어가 들어 있는 것만으로는 판단하지 않는다(스타일만 고친 줄에도 ScrollView가 나온다).
 // 바뀐 줄 안에서 단어 개수가 늘거나 줄었을 때, 즉 실제로 넣거나 뺐을 때만 렌더링 변경으로 본다.

@@ -58,7 +58,7 @@ type UseSavedBoxDeleteOptions = {
   /** 다 지웠을 때 부릅니다. */
   onDeleted: () => void;
   /** 로그인이 만료돼 장소를 지우지 못하면 부릅니다. */
-  onAuthenticationRequired?: () => void;
+  onAuthenticationRequired: () => void;
 };
 
 /** 지우지 못한 항목과 오류입니다. 그 뒤 탭이나 선택을 바꿔도 "재시도"는 확인을 받은 이 항목만 다시 지웁니다. */
@@ -137,7 +137,7 @@ export function useSavedBoxDelete({
         view === 'places' &&
         (error.errorCode === 'AUTH401_001' || error.errorCode === 'AUTH401_002')
       ) {
-        onAuthenticationRequired?.();
+        onAuthenticationRequired();
       }
     } finally {
       setIsDeleting(false);

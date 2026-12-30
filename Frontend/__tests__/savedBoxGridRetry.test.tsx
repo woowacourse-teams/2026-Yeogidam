@@ -13,6 +13,7 @@ import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {GridStatusText} from '../src/pages/saved-box/components/GridStatusText';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(
@@ -114,7 +115,7 @@ afterEach(async () => {
 
 async function renderScreen(view: 'places' | 'posts') {
   await act(async () => {
-    renderer = ReactTestRenderer.create(<SavedBoxScreen onOpenDetail={jest.fn()} />);
+    renderer = ReactTestRenderer.create(<SavedBoxScreen {...savedBoxScreenProps} />);
   });
   await flush();
   await act(async () => {

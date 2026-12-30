@@ -25,6 +25,7 @@ import {SavedPlacesErrorState} from '../src/pages/saved-box/components/SavedPlac
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
 import {SavedPlacesSkeleton} from '../src/pages/saved-box/components/SavedPlacesSkeleton';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 const mockCapture = jest.fn();
 jest.mock('posthog-react-native', () => {
@@ -137,9 +138,8 @@ async function flush(ms = 0) {
 let current: Screen | null = null;
 
 function element(isActive: boolean, screenKey = 'saved-0') {
-  return <SavedBoxScreen key={screenKey} isActive={isActive} onOpenDetail={noop} />;
+  return <SavedBoxScreen key={screenKey} {...savedBoxScreenProps} isActive={isActive} />;
 }
-function noop() {}
 
 async function open() {
   await act(async () => {
@@ -514,7 +514,7 @@ describe('삭제', () => {
     await flush(5000);
     const late = pendingRequest<Awaited<ReturnType<typeof getHistoryReels>>>();
     jest.mocked(getHistoryReels).mockReturnValueOnce(late.promise);
-    const other = subscribeRecentShares({intervalMs: 60_000, onResult: noop});
+    const other = subscribeRecentShares({intervalMs: 60_000, onResult: jest.fn()});
     other.refresh();
 
     await deletePosts(screen, ['post-1']);
@@ -601,7 +601,7 @@ test.each([
       if (report.mock.calls.length > 20) return;
       setState(state => (state.saved === canGoBack ? state : {saved: canGoBack}));
     }, []);
-    return <SavedBoxScreen onOpenDetail={jest.fn()} onNestedBackStateChange={handleChange} />;
+    return <SavedBoxScreen {...savedBoxScreenProps} onNestedBackStateChange={handleChange} />;
   }
   let screen!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => { screen = ReactTestRenderer.create(<Host />); });

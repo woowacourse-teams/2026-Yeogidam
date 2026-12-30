@@ -28,7 +28,7 @@ const localPlaces = [
 
 type Search = ReturnType<typeof useSavedLibrarySearch>;
 
-async function renderSearch(isGuest = false, onAuthenticationRequired?: () => void) {
+async function renderSearch(isGuest = false, onAuthenticationRequired: () => void = jest.fn()) {
   const result: {current: Search} = {current: null as never};
   function Harness() {
     result.current = useSavedLibrarySearch({

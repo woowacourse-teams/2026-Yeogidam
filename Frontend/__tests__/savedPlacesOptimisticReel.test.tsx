@@ -13,6 +13,7 @@ import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStor
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -77,7 +78,7 @@ async function renderAndSave() {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen {...savedBoxScreenProps} />,
     );
   });
   // 사용자처럼 최근 공유 줄의 "+ 링크 추가"를 눌러 입력창을 연 뒤 저장합니다.
@@ -197,7 +198,7 @@ describe('기기에 남은 실패 공유', () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <SavedBoxScreen onOpenDetail={jest.fn()} />,
+        <SavedBoxScreen {...savedBoxScreenProps} />,
       );
     });
     await tick(60_000); // 최근 공유 목록을 가져온다
@@ -249,7 +250,7 @@ describe('최근 공유 링 누르기', () => {
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
         <SavedBoxScreen
-          onOpenDetail={jest.fn()}
+          {...savedBoxScreenProps}
           onOpenHistory={onOpenHistory}
           onOpenFailedReel={onOpenFailedReel}
           onOpenReel={onOpenReel}

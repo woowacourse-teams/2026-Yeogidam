@@ -20,6 +20,7 @@ import {clearShareResult} from '../src/lib/share-intent';
 import {getSharedSaveState, setSharedSaveState} from '../src/lib/reel-save-state';
 import {announce, focusAccessibility} from '../src/lib/accessibility';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('../src/lib/share-intent', () => ({
@@ -96,12 +97,12 @@ async function tick(ms: number) {
 }
 
 async function render(
-  props: Pick<React.ComponentProps<typeof SavedBoxScreen>, 'onEditModeChange'> = {},
+  props: Partial<React.ComponentProps<typeof SavedBoxScreen>> = {},
 ) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen {...props} onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen {...savedBoxScreenProps} {...props} />,
     );
   });
   return renderer;
@@ -451,14 +452,13 @@ test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 최�
   const {SavedPlacesSkeleton} = require('../src/pages/saved-box/components/SavedPlacesSkeleton');
   const {SavedPlacesErrorState} = require('../src/pages/saved-box/components/SavedPlacesErrorState');
   const renderer = await render();
-  const onOpenDetail = renderer.root.findByType(SavedBoxScreen).props.onOpenDetail;
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedBoxScreen isActive={false} onOpenDetail={onOpenDetail} />);
+    renderer.update(<SavedBoxScreen {...savedBoxScreenProps} isActive={false} />);
   });
   let rejectQuery!: (error: unknown) => void;
   jest.mocked(getSavedPlaces).mockImplementationOnce(() => new Promise((_, reject) => { rejectQuery = reject; }));
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedBoxScreen isActive onOpenDetail={onOpenDetail} />);
+    renderer.update(<SavedBoxScreen {...savedBoxScreenProps} />);
   });
   expect(renderer.root.findAllByType(SavedPlacesSkeleton)).toHaveLength(0);
   expect(renderer.root.findAllByType(RecentSharesSection)).toHaveLength(1);

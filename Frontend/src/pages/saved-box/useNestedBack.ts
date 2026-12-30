@@ -9,7 +9,7 @@ type UseNestedBackOptions = {
   /** Android 뒤로가기 버튼을 눌렀을 때 화면 안에서 연 것을 닫습니다. */
   onBack: () => void;
   /** `canGoBack`이 바뀌거나 화면이 사라질 때 App에 알립니다. */
-  onNestedBackStateChange?: (canGoBack: boolean) => void;
+  onNestedBackStateChange: (canGoBack: boolean) => void;
 };
 
 /** 화면 안에서 닫을 것이 있으면, Android 뒤로가기 버튼이 탭을 옮기는 대신 그것을 먼저 닫게 합니다. */
@@ -24,8 +24,8 @@ export function useNestedBack({
   onBackRef.current = onBack;
 
   useEffect(() => {
-    onNestedBackStateChange?.(canGoBack);
-    return () => onNestedBackStateChange?.(false);
+    onNestedBackStateChange(canGoBack);
+    return () => onNestedBackStateChange(false);
   }, [canGoBack, onNestedBackStateChange]);
 
   useEffect(() => {

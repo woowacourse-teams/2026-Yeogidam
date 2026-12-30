@@ -12,6 +12,7 @@ import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlac
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(
@@ -122,7 +123,7 @@ async function renderSettledScreen(view: 'places' | 'posts') {
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <Profiler id="SavedBoxScreen" onRender={() => { profile.commits += 1; }}>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
       </Profiler>,
     );
   });

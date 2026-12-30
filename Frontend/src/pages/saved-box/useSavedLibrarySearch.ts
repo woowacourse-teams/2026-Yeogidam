@@ -36,7 +36,7 @@ type UseSavedLibrarySearchOptions = {
   places: Place[];
   isGuest: boolean;
   /** 로그인이 만료돼 검색하지 못하면 부릅니다. */
-  onAuthenticationRequired?: () => void;
+  onAuthenticationRequired: () => void;
 };
 
 /**
@@ -60,7 +60,7 @@ export function useSavedLibrarySearch({
   const isLoadingMoreReelsRef = useRef(false);
 
   const handleError = (error: unknown, requestId: number) => {
-    if (isAuthenticationError(error)) onAuthenticationRequired?.();
+    if (isAuthenticationError(error)) onAuthenticationRequired();
     return requestId === requestIdRef.current ? toErrorMessage(error) : null;
   };
 

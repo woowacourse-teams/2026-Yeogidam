@@ -18,6 +18,7 @@ import {ErrorBanner} from '../src/pages/saved-box/components/ErrorBanner';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 const mockCapture = jest.fn();
 jest.mock('posthog-react-native', () => {
@@ -139,7 +140,7 @@ async function renderScreen(
 ) {
   await act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} onEditModeChange={onEditModeChange} {...props} />,
+      <SavedBoxScreen {...savedBoxScreenProps} onEditModeChange={onEditModeChange} {...props} />,
     );
   });
   await flush();

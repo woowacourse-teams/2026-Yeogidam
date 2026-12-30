@@ -27,7 +27,7 @@ type UseSavedBoxItemsOptions = {
   /** 보관함이 가려지지 않고 보이는지입니다. */
   isScreenActive: boolean;
   /** 로그인이 만료돼 저장 장소를 받지 못하면 부릅니다. */
-  onAuthenticationRequired?: () => void;
+  onAuthenticationRequired: () => void;
 };
 
 /** 보관함에 보여 줄 저장 장소와 게시물을 store에서 읽고, 보관함이 보일 때 서버에서 받습니다. */
@@ -79,7 +79,7 @@ export function useSavedBoxItems({
     } catch (loadError) {
       markStartupFullDisplay(false);
       if ((loadError as SavedPlacesApiError).errorCode === 'AUTH401_001') {
-        onAuthenticationRequired?.();
+        onAuthenticationRequired();
       }
       return false;
     }
