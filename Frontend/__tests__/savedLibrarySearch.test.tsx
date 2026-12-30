@@ -68,8 +68,8 @@ test('장소와 게시물 캡션을 함께 검색하고 결과 수를 돌려준�
   expect(mockSearchSavedMedia).toHaveBeenCalledWith('성수', undefined);
   expect(counts).toEqual({placeCount: 1, reelCount: 2});
   expect(search.current.query).toBe('성수');
-  expect(search.current.places.map(place => place.name)).toEqual(['성수 카페']);
-  expect(search.current.reels.map(item => item.id)).toEqual(['81', '82']);
+  expect(search.current.places.items.map(place => place.name)).toEqual(['성수 카페']);
+  expect(search.current.posts.items.map(item => item.id)).toEqual(['81', '82']);
 });
 
 test('다음 게시물 페이지는 같은 검색어와 커서로 이어 붙인다', async () => {
@@ -86,15 +86,17 @@ test('다음 게시물 페이지는 같은 검색어와 커서로 이어 붙인�
     await search.current.search('카페');
   });
   await ReactTestRenderer.act(async () => {
-    search.current.loadMoreReels();
+    search.current.posts.loadMore();
   });
 
   expect(mockSearchSavedMedia).toHaveBeenLastCalledWith('카페', {
     created_at: '2026-11-04T00:00:00Z',
     id: '81',
   });
-  expect(search.current.reels.map(item => item.id)).toEqual(['81', '80']);
-  expect(search.current.reelCursor).toBeNull();
+  expect(search.current.posts.items.map(item => item.id)).toEqual(['81', '80']);
+  // 다음 페이지가 없으면 요청을 보내지 않는다.
+  expect(search.current.posts.loadMore()).toBe(false);
+  expect(mockSearchSavedMedia).toHaveBeenCalledTimes(2);
 });
 
 test('검색어가 바뀌면 이전 검색의 늦은 응답은 버린다', async () => {
@@ -115,7 +117,7 @@ test('검색어가 바뀌면 이전 검색의 늦은 응답은 버린다', async
 
   expect(firstCounts).toBeNull();
   expect(search.current.query).toBe('망원');
-  expect(search.current.places.map(place => place.name)).toEqual(['망원 식당']);
+  expect(search.current.places.items.map(place => place.name)).toEqual(['망원 식당']);
 });
 
 test('로그인이 만료돼 검색하지 못하면 로그인 요청을 알리고 오류 문구를 남긴다', async () => {
@@ -130,8 +132,8 @@ test('로그인이 만료돼 검색하지 못하면 로그인 요청을 알리�
   });
 
   expect(onAuthenticationRequired).toHaveBeenCalled();
-  expect(search.current.placeError).toBe('로그인이 필요해요.');
-  expect(search.current.reelError).toBe('로그인이 필요해요.');
+  expect(search.current.places.error).toBe('로그인이 필요해요.');
+  expect(search.current.posts.error).toBe('로그인이 필요해요.');
 });
 
 test('게스트는 서버를 부르지 않고 기기 안의 장소를 이름·주소로 거른다', async () => {
@@ -143,7 +145,7 @@ test('게스트는 서버를 부르지 않고 기기 안의 장소를 이름·�
 
   expect(mockSearchSavedPlaces).not.toHaveBeenCalled();
   expect(mockSearchSavedMedia).not.toHaveBeenCalled();
-  expect(search.current.places.map(place => place.id)).toEqual(['p2']);
+  expect(search.current.places.items.map(place => place.id)).toEqual(['p2']);
 });
 
 test('삭제한 항목은 결과에서 빼고, 검색을 지우면 처음 상태로 돌아간다', async () => {
@@ -158,16 +160,16 @@ test('삭제한 항목은 결과에서 빼고, 검색을 지우면 처음 상태
     await search.current.search('성수');
   });
   await ReactTestRenderer.act(async () => {
-    search.current.removePlaces(place => place.id === '7');
-    search.current.removeReels(new Set(['81']));
+    search.current.places.remove(place => place.id === '7');
+    search.current.posts.remove(new Set(['81']));
   });
-  expect(search.current.places.map(place => place.id)).toEqual(['8']);
-  expect(search.current.reels.map(item => item.id)).toEqual(['82']);
+  expect(search.current.places.items.map(place => place.id)).toEqual(['8']);
+  expect(search.current.posts.items.map(item => item.id)).toEqual(['82']);
 
   await ReactTestRenderer.act(async () => {
     search.current.clear();
   });
   expect(search.current.query).toBeNull();
-  expect(search.current.places).toEqual([]);
-  expect(search.current.reels).toEqual([]);
+  expect(search.current.places.items).toEqual([]);
+  expect(search.current.posts.items).toEqual([]);
 });

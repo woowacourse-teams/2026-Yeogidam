@@ -223,25 +223,25 @@ export function SavedBoxScreen({
   const filteredPlaces = useMemo(
     () =>
       filterPlacesByCategory(
-        isSearching ? librarySearch.places : places,
+        isSearching ? librarySearch.places.items : places,
         activeCategory,
       ),
-    [isSearching, librarySearch.places, places, activeCategory],
+    [isSearching, librarySearch.places.items, places, activeCategory],
   );
-  const visiblePostReels = isSearching ? librarySearch.reels : postReels;
+  const visiblePostReels = isSearching ? librarySearch.posts.items : postReels;
   // 그리드에 보여 줄 항목이 없으면 빈 그리드 대신 안내를 남은 화면 가운데에 둡니다.
   const emptyResult = getEmptyResult({
     view: libraryView,
     isSearching,
     category: activeCategory,
-    placeCount: isSearching ? librarySearch.places.length : places.length,
+    placeCount: isSearching ? librarySearch.places.items.length : places.length,
     visiblePlaceCount: filteredPlaces.length,
     isPlacesPending:
       isSearching &&
-      (librarySearch.isLoadingPlaces || Boolean(librarySearch.placeError)),
+      (librarySearch.places.isLoading || Boolean(librarySearch.places.error)),
     postCount: visiblePostReels.length,
     isPostsPending: isSearching
-      ? librarySearch.isLoadingReels || Boolean(librarySearch.reelError)
+      ? librarySearch.posts.isLoading || Boolean(librarySearch.posts.error)
       : isLoadingPosts || Boolean(postError),
   });
   const bottomActionOffset = getBottomNavigationBarOffset(bottomInset);
@@ -703,7 +703,7 @@ export function SavedBoxScreen({
               contentSize.height - (contentOffset.y + layoutMeasurement.height) < 240;
             if (libraryView === 'posts' && isNearBottom) {
               if (isSearching) {
-                if (librarySearch.loadMoreReels()) {
+                if (librarySearch.posts.loadMore()) {
                   analytics.gesture('load_more', { list: 'search_posts' });
                 }
               } else if (loadMoreSavedPosts()) {
@@ -741,12 +741,12 @@ export function SavedBoxScreen({
             placeStatus={
               isSearching
                 ? {
-                    isLoading: librarySearch.isLoadingPlaces,
+                    isLoading: librarySearch.places.isLoading,
                     loadingText: '검색하고 있어요.',
-                    error: librarySearch.placeError,
+                    error: librarySearch.places.error,
                     onRetry: () => {
                       analytics.button('retry_search_places');
-                      librarySearch.retryPlaces();
+                      librarySearch.places.retry();
                     },
                   }
                 : null
@@ -756,12 +756,12 @@ export function SavedBoxScreen({
             postStatus={
               isSearching
                 ? {
-                    isLoading: librarySearch.isLoadingReels,
+                    isLoading: librarySearch.posts.isLoading,
                     loadingText: '검색하고 있어요.',
-                    error: librarySearch.reelError,
+                    error: librarySearch.posts.error,
                     onRetry: () => {
                       analytics.button('retry_search_posts');
-                      librarySearch.retryReels();
+                      librarySearch.posts.retry();
                     },
                   }
                 : {

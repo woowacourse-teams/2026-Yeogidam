@@ -40,10 +40,7 @@ type UseSavedBoxEditOptions = {
   /** 지금 탭입니다. 탭을 바꾸면 편집을 끝내므로, 편집하는 것은 늘 지금 탭의 항목입니다. */
   libraryView: SavedLibraryView;
   /** 지운 항목을 검색 결과에서도 뺍니다. 검색 결과에서 고른 게시물의 주소도 여기서 찾습니다. */
-  librarySearch: Pick<
-    ReturnType<typeof useSavedLibrarySearch>,
-    'reels' | 'removePlaces' | 'removeReels'
-  >;
+  librarySearch: Pick<ReturnType<typeof useSavedLibrarySearch>, 'places' | 'posts'>;
   /** 편집을 시작하거나 끝낼 때 부릅니다. */
   onEditModeChange?: (isEditing: boolean) => void;
   /** 로그인이 만료돼 장소를 지우지 못하면 부릅니다. */
@@ -131,7 +128,7 @@ export function useSavedBoxEdit({
     if (isDeleting || selectedIds.size === 0) return;
     const count = selectedIds.size;
     // 검색 결과에서 고른 게시물은 보관함에서 아직 받지 않은 페이지에 있을 수 있어 둘 다 봅니다.
-    const loadedPosts = [...(getSavedPostsState().items ?? []), ...librarySearch.reels];
+    const loadedPosts = [...(getSavedPostsState().items ?? []), ...librarySearch.posts.items];
     setIsDeleting(true);
     setDeleteError(null);
     try {
@@ -141,7 +138,7 @@ export function useSavedBoxEdit({
         ),
       );
       trackActionFinished(posthog, 'saved_posts_delete', 'success', { count });
-      librarySearch.removeReels(selectedIds);
+      librarySearch.posts.remove(selectedIds);
       changeEditing(false);
     } catch (nextError) {
       trackActionFinished(posthog, 'saved_posts_delete', 'failure', {
@@ -182,7 +179,7 @@ export function useSavedBoxEdit({
         count: deleteCount,
       });
       const deletedIds = new Set(savedPlaceIds);
-      librarySearch.removePlaces(place =>
+      librarySearch.places.remove(place =>
         deletedIds.has(place.savedPlaceId ?? ''),
       );
       changeEditing(false);

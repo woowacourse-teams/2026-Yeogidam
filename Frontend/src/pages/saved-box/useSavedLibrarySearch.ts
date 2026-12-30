@@ -167,19 +167,22 @@ export function useSavedLibrarySearch({
 
   return {
     query,
-    places: placeResults,
-    isLoadingPlaces,
-    placeError,
-    reels,
-    reelCursor,
-    isLoadingReels,
-    reelError,
     search,
-    loadMoreReels,
-    retryPlaces,
-    retryReels,
     clear,
-    removePlaces,
-    removeReels,
+    places: {
+      items: placeResults,
+      isLoading: isLoadingPlaces,
+      error: placeError,
+      retry: retryPlaces,
+      remove: removePlaces,
+    },
+    posts: {
+      items: reels,
+      isLoading: isLoadingReels,
+      error: reelError,
+      retry: retryReels,
+      remove: removeReels,
+      loadMore: loadMoreReels,
+    },
   };
 }

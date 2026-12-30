@@ -49,7 +49,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 |---|---|---|
 | `RecentSharesSection`의 장소 수 | 그대로 둠 | 이미 훅 `useExtractedPlaceCounts`로 있고 그 영역에서 부른다(1번) |
 | `LinkDialogSection`의 입력 글자, 오류, 저장 중 | 그대로 둠 | 서버 호출은 받은 `onSaveLink`가 한다. 이 영역만 쓰는 상태 3개다 |
-| `useSavedLibrarySearch` | 자리는 그대로 두고 `useMemo`와 `useCallback`을 정리함 | 이미 훅이고 Screen에서 부른다. `clear`의 `useCallback`만 필요하다 |
+| `useSavedLibrarySearch` | 자리는 그대로 두고 `useMemo`와 `useCallback`, 돌려주는 값을 정리함 | 이미 훅이고 Screen에서 부른다. `clear`의 `useCallback`만 필요하다 |
 | 나머지 표시 컴포넌트 | 그대로 둠 | 보여지는 것에 대한 상태뿐이고 서버 호출이 없다. 안에 있는 계산은 이미 순수 함수이거나(`reduceBarScroll`, `getPostTitle`) 한 번만 쓰는 한 줄에서 세 줄이다. 릴스 상세(#827)에서도 이 정도는 그대로 뒀다 |
 
 ## 범위
@@ -153,3 +153,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-29 · 결과를 이미 안내한 공유를 기억하던 `announcedResultIdsRef`를 지움 · `watchedReelIdsRef`가 안내한 공유를 바로 빼서 같은 일을 한다. 같은 ID가 다시 진행 중이 되면 두 번째 결과를 읽게 되는 차이가 있지만, 백엔드 `createShare`가 저장할 때마다 새 공유를 만들어 그런 경우가 없다(`be-release` `d00f2dc1`에서 확인)
 - 2026-12-30 · `useShareStatusPolling`을 없애고 최근 공유 구독이 받은 결과로 공유 상태를 바꿈(포도 결정) · 같은 응답을 두 구독이 받고 있었고, 최근 공유 줄은 이 훅의 결과를 쓰지 않았다. 90초 제한과 3번 실패 제한은 3초 폴링만 멈췄고, 하단 탭 바와 보관함 store의 5초 요청은 그 뒤에도 계속됐다. 토큰 갱신이 401로 거절되면 `spring-session`의 `SIGNED_OUT`이 첫 화면으로 보낸다. 확인 간격이 3초에서 5초로 늘고, 90초를 넘겨 끝난 공유도 공유 결과를 지운다. 새 토큰으로 다시 보낸 요청까지 401이면 로그인 화면을 바로 열지 않는다
 - 2026-12-30 · `useSavedLibrarySearch`의 `useMemo` 1개와 `useCallback` 9개를 지우고 `clear`의 `useCallback`만 남김(포도 결정) · 보관함과 공통 컴포넌트에 `memo`로 감싼 것이 없고, 이 훅의 결과에 의존하는 effect는 `SavedBoxScreen`의 뒤로가기 effect 하나이며 `clear`만 쓴다. `clear`까지 풀면 검색 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. 이 훅의 결과에 의존해 효과가 없어진 `useCallback` 6개(`handleRefresh`, `submitSearch`, 삭제 함수와 삭제 확인 함수 각 2개)와, 의존성 배열을 줄이려고 두었던 ref 2개도 지웠다. `memo`와 `useCallback`을 넣는 조건은 `AGENTS.md`에서 아직 정하지 않았고, 여기서는 비교하는 곳이 있을 때만 썼다
+- 2026-12-30 · `useSavedLibrarySearch`가 돌려주는 값 15개를 `query`, `search`, `clear`, `places`, `posts` 5개로 묶고 `reelCursor`를 뺌(포도 결정) · 장소와 게시물이 결과, 불러오는 중, 오류, 다시 시도, 지운 항목 빼기를 똑같이 갖고 있어 같은 이름(`items`, `isLoading`, `error`, `retry`, `remove`)으로 맞췄다. `reelCursor`는 테스트만 읽었다. 상태는 나누거나 합치지 않았다
