@@ -768,6 +768,41 @@ class KakaoDomesticPlaceSearcherTest {
     }
 
     @Test
+    void 위치를_모르는_단서로_지점만_여럿_나오면_붙이지_않는다() {
+        // given
+        kakaoServer.respondToScatteredAddress("동성로", "전남 강진군 강진읍 동성로", "경북 경주시 동성로");
+        kakaoServer.respondWith("신라식당", documents(
+                document("100", "신라식당 강남점", "서울 강남구 역삼동 1", "서울 강남구 테헤란로 1"),
+                document("200", "신라식당 해운대점", "부산 해운대구 우동 1", "부산 해운대구 해운대로 1")));
+        PlaceSearchHint hint = hint("신라식당", null, Type.REGION, "동성로");
+
+        // when
+        List<Place> result = searcher().search(hint);
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void 여러_도시에_있는_길_이름은_함께_적힌_도시로_좁혀_그_밖의_가게를_붙이지_않는다() {
+        // given
+        kakaoServer.respondToAddress("대구", "129", "37.0");
+        kakaoServer.respondToAddress("대구 동성로", "129", "37.0");
+        kakaoServer.respondToScatteredAddress("동성로", "전남 강진군 강진읍 동성로", "경북 경주시 동성로");
+        kakaoServer.respondWith("신라식당", documents(
+                document("100", "신라식당", "서울 강남구 역삼동 1", "서울 강남구 테헤란로 1")));
+        PlaceSearchHint hint = new PlaceSearchHint("신라식당", List.of(), List.of(), List.of(
+                new LocationHint(Type.REGION, "대구", Basis.CAPTION),
+                new LocationHint(Type.REGION, "동성로", Basis.CAPTION)), null);
+
+        // when
+        List<Place> result = searcher().search(hint);
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
     void 여러_도시에_있는_동_이름이면_그_이름의_동_밖에_있는_가게는_붙이지_않는다() {
         // given
         kakaoServer.respondToScatteredAddress("신사동", "서울 강남구 신사동", "서울 은평구 신사동");

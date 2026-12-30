@@ -79,7 +79,7 @@ final class DomesticPlaceMatcher {
                 .or(() -> findFirst(inSameBuilding, ComparableName::isNearNameOf))
                 .or(() -> findFirst(inSameBuilding, ComparableName::sharesMostLettersWith))
                 .or(() -> findByShortNameIn(inSameBuilding))
-                .or(() -> findByName(inArea(candidates), hint.locationHints().isEmpty()));
+                .or(() -> findByName(inArea(candidates), !area.isKnown()));
     }
 
     /**

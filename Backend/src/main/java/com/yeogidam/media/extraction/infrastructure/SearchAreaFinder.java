@@ -46,7 +46,7 @@ public class SearchAreaFinder {
                         captionAddress.map(this::toCaptionRegion).stream(),
                         locations.stream()
                                 .filter(location -> location.type() == Type.REGION)
-                                .map(this::locateRegion))
+                                .map(location -> locateRegion(location, locations)))
                 .toList();
         List<Region> captionRegions = regions.stream()
                 .filter(region -> region.basis() == Basis.CAPTION)
@@ -178,7 +178,7 @@ public class SearchAreaFinder {
         return query.substring(0, lastSpace).strip();
     }
 
-    private Region locateRegion(LocationHint location) {
+    private Region locateRegion(LocationHint location, List<LocationHint> locations) {
         String value = location.value().strip();
         List<String> written = BuildingAddress.regionNames(value);
         List<KakaoAddress> found = client.findAddresses(value);
@@ -186,10 +186,29 @@ public class SearchAreaFinder {
             return locateLandmark(location, written);
         }
         Located located = toLocated(value, found);
-        // "동성로"는 강진, 경주, 대구에 모두 있다. 키워드로 찾아도 부산의 동성로가 먼저 나와 어느 도시인지 정할 수 없다.
-        if (located.isScattered()) {
-            return new Region(location.basis(), List.of(written), Optional.empty(), false);
+        if (!located.isScattered()) {
+            return toCertainRegion(location, written, located);
         }
+        // "동성로"는 강진, 경주, 대구에 모두 있다. 키워드로 찾아도 부산의 동성로가 먼저 나와, 함께 적힌 도시가 없으면 어디인지 정할 수 없다.
+        return locateInOtherRegions(value, locations)
+                .map(narrowed -> toCertainRegion(location, BuildingAddress.regionNames(narrowed.name()), narrowed))
+                .orElseGet(() -> new Region(location.basis(), List.of(written), Optional.empty(), false));
+    }
+
+    // 주소 검색은 앞의 30건만 주어 대구의 동성로가 빠지므로, 받은 결과를 거르지 않고 "대구 동성로"로 다시 찾는다.
+    private Optional<Located> locateInOtherRegions(String value, List<LocationHint> locations) {
+        return locations.stream()
+                .filter(location -> location.type() == Type.REGION && location.basis() == Basis.CAPTION)
+                .map(location -> location.value().strip())
+                .filter(region -> !region.equals(value))
+                .map(region -> client.findAddresses(region + " " + value))
+                .filter(found -> !found.isEmpty())
+                .map(found -> toLocated(value, found))
+                .filter(located -> !located.isScattered())
+                .findFirst();
+    }
+
+    private Region toCertainRegion(LocationHint location, List<String> written, Located located) {
         return new Region(
                 location.basis(),
                 List.of(written, BuildingAddress.regionNames(located.name())),
