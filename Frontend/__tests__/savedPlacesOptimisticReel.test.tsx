@@ -8,6 +8,7 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {showAlert} from '../src/lib/app-alert';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import type {HistoryReel} from '../src/entities/content/types';
+import {getSavedPlaces} from '../src/entities/info/api';
 import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
@@ -47,7 +48,10 @@ jest.mock('../src/entities/content/history-api', () => ({
 jest.mock('../src/lib/app-alert', () => ({showAlert: jest.fn()}));
 
 const LINK = 'https://www.instagram.com/reel/abc/';
-const places = [{id: '1', name: 'A', address: 'a', fullAddress: 'a'}];
+// 서버에 저장된 장소. id는 보관함에서의 ID, place.id는 장소 ID다.
+const savedPlaces = [
+  {id: 'saved-1', createdAt: '2026-11-08T00:00:00Z', place: {id: '1', name: 'A', latitude: 37.5, longitude: 127, categoryCode: 'CAFE'}},
+] as Awaited<ReturnType<typeof getSavedPlaces>>;
 
 const serverReel = (id: string): HistoryReel => ({
   id,
@@ -73,7 +77,7 @@ async function renderAndSave() {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
+      <SavedBoxScreen onOpenDetail={jest.fn()} />,
     );
   });
   // 사용자처럼 최근 공유 줄의 "+ 링크 추가"를 눌러 입력창을 연 뒤 저장합니다.
@@ -96,6 +100,7 @@ const rowReels = (renderer: ReactTestRenderer.ReactTestRenderer) =>
 beforeEach(() => {
   jest.useFakeTimers();
   resetSavedLibraryForTesting();
+  jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest.mocked(getHistoryReels).mockReset();
   jest.mocked(showAlert).mockReset();
   jest.mocked(getHistoryReelPlaceCount).mockReset();
@@ -192,7 +197,7 @@ describe('기기에 남은 실패 공유', () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
+        <SavedBoxScreen onOpenDetail={jest.fn()} />,
       );
     });
     await tick(60_000); // 최근 공유 목록을 가져온다
@@ -248,7 +253,6 @@ describe('최근 공유 링 누르기', () => {
           onOpenHistory={onOpenHistory}
           onOpenFailedReel={onOpenFailedReel}
           onOpenReel={onOpenReel}
-          places={places as never}
         />,
       );
     });

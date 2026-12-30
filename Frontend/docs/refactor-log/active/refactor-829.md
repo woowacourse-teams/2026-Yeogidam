@@ -39,7 +39,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 방금 저장한 공유를 최근 공유 앞에 끼우기 `recentRowReels`, 같은 공유 목록인지 보는 `isSameHistoryReels` | 순수 함수. `useShareProgress`가 부름 | 상태 없이 계산만 한다 |
 | `ReelProcessingStatus` 객체 만들기(6곳) | 순수 함수 | 같은 다섯 칸을 여섯 번 적었다 |
 | 오류 배너를 띄울지 | Screen에 둠 | 상태 하나다. 배너, 헤더 위치, 화면 조회 분석이 같이 쓴다 |
-| `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침, 스크롤 위치 복원, 뒤로가기 | Screen에 둠 | 배치 상태다 |
+| `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침, 뒤로가기 | Screen에 둠 | 배치 상태다 |
 | 삭제 확인창 | Screen에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 삭제 함수를 부른다(#827과 같음) |
 | `AUTH401_001`이 나면 로그인 화면으로 보내기, 시작 성능 기록 | Screen에 둠 | store에는 화면 이동이 없고, 성능은 화면에 그려진 때를 잰다 |
 
@@ -113,7 +113,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 보관함에 기준 2를 적용하며 찾았지만 지금은 고치지 않은 것이다.
 
-- `SavedBoxScreen`의 `places`: App이 넘기지 않고 테스트만 쓴다
+- `useSavedLibrarySearch`의 `places`와 `filterPlacesByKeyword`: 비회원이 기기 안에서 장소를 찾을 때만 쓰는데, 비회원의 장소는 늘 비어 있다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
 - 임시 공유 ID 검사: `shareProgress.ts`의 `isTemporaryShareId`와 `HistoryListSection.tsx`가 같은 접두어(`manual-`, `share-`)를 따로 검사한다
@@ -155,3 +155,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · `useSavedLibrarySearch`의 `useMemo` 1개와 `useCallback` 9개를 지우고 `clear`의 `useCallback`만 남김(포도 결정) · 보관함과 공통 컴포넌트에 `memo`로 감싼 것이 없고, 이 훅의 결과에 의존하는 effect는 `SavedBoxScreen`의 뒤로가기 effect 하나이며 `clear`만 쓴다. `clear`까지 풀면 검색 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. 이 훅의 결과에 의존해 효과가 없어진 `useCallback` 6개(`handleRefresh`, `submitSearch`, 삭제 함수와 삭제 확인 함수 각 2개)와, 의존성 배열을 줄이려고 두었던 ref 2개도 지웠다. `memo`와 `useCallback`을 넣는 조건은 `AGENTS.md`에서 아직 정하지 않았고, 여기서는 비교하는 곳이 있을 때만 썼다
 - 2026-12-30 · `useSavedLibrarySearch`가 돌려주는 값 15개를 `query`, `search`, `clear`, `places`, `posts` 5개로 묶고 `reelCursor`를 뺌(포도 결정) · 장소와 게시물이 결과, 불러오는 중, 오류, 다시 시도, 지운 항목 빼기를 똑같이 갖고 있어 같은 이름(`items`, `isLoading`, `error`, `retry`, `remove`)으로 맞췄다. `reelCursor`는 테스트만 읽었다. 상태는 나누거나 합치지 않았다
 - 2026-12-30 · `useSavedBoxEdit`의 `useCallback` 5개 가운데 `changeEditing`과 `toggleEditing`만 남김(포도 결정) · 검색 훅과 같은 기준이다. 뒤로가기 effect가 `toggleEditing`에, `toggleEditing`이 `changeEditing`에 의존한다. `toggleEditing`을 풀면 편집 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. `finishEditing`에 의존하던 `SavedBoxScreen`의 `handleChangeLibraryView`도 일반 함수로 바꿨다. 돌려주는 값 10개는 모두 Screen이 쓰고 겹치는 값이 없어 그대로 둔다
+- 2026-12-30 · `SavedBoxScreen`의 props를 13개에서 9개로 줄임(포도 결정) · `onRequireLogin`은 `onAuthenticationRequired`와 같은 `requestLogin`을 받아 하나로 합쳤다. `places`는 12-28에 기준 3에서 보기로 했는데 앞당겨 지웠다. 테스트는 `getSavedPlaces`의 가짜 응답으로 장소를 넣는다. 비회원에게 장소가 있는 경우는 앱에서 생기지 않아 그 테스트도 지웠다. `initialScrollOffset`과 `onScrollOffsetChange`는 상세에 다녀올 때 위치를 되돌리려고 #160에서 넣었는데, 지금은 상세가 위에 떠도 보관함이 사라지지 않는다. 12-28에 `App.tsx`에 더한 `refreshCount`도 함께 지웠다. 로그인 화면에 갔다가 로그인하지 않고 돌아오면 맨 위에서 시작한다

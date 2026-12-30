@@ -83,15 +83,14 @@ import {
   markStartupPostsDisplay,
 } from '../../lib/performance/startupTrace';
 
-const EMPTY_GUEST_PLACES: Place[] = [];
+const EMPTY_PLACES: Place[] = [];
 const EMPTY_POSTS: HistoryReel[] = [];
 
 type SavedBoxScreenProps = {
   isActive?: boolean;
   onNestedBackStateChange?: (canGoBack: boolean) => void;
   onOpenDetail: (place: Place, context?: SavedPlaceViewContext) => void;
-  initialScrollOffset?: number;
-  onScrollOffsetChange?: (offset: number) => void;
+  /** 로그인이 만료됐거나 로그인이 필요한 버튼을 눌렀을 때 로그인 화면을 엽니다. */
   onAuthenticationRequired?: () => void;
   onOpenGuide?: () => void;
   onEditModeChange?: (isEditing: boolean) => void;
@@ -101,27 +100,20 @@ type SavedBoxScreenProps = {
   onOpenFailedReel?: (reel: HistoryReel) => void;
   /** 게시물 카드를 눌렀을 때 해당 게시물의 상세 페이지를 엽니다. */
   onOpenReel?: (reel: HistoryReel) => void;
-  onRequireLogin?: () => void;
   // onOpenInbox?: () => void;
-  /** 미리보기·테스트에서 API 대신 고정 목록을 쓸 때 넘깁니다. 비회원은 넘기지 않아도 빈 목록을 씁니다. */
-  places?: Place[];
 };
 
 export function SavedBoxScreen({
   isActive: isScreenActive = true,
   onNestedBackStateChange,
   onOpenDetail,
-  initialScrollOffset = 0,
-  onScrollOffsetChange,
   onAuthenticationRequired,
   onOpenGuide,
   onEditModeChange,
   onOpenHistory,
   onOpenFailedReel,
   onOpenReel,
-  onRequireLogin,
   // onOpenInbox,
-  places: placesProp,
 }: SavedBoxScreenProps) {
   const isGuest = useIsGuest();
   const posthog = usePostHog();
@@ -134,12 +126,10 @@ export function SavedBoxScreen({
     [savedPlaces.items],
   );
   // 비회원은 서버 보관함이 없어 빈 목록에서 시작합니다.
-  const providedPlaces = placesProp ?? (isGuest ? EMPTY_GUEST_PLACES : undefined);
-  const hasProvidedPlaces = providedPlaces !== undefined;
-  const places = providedPlaces ?? storedPlaces;
+  const places = isGuest ? EMPTY_PLACES : storedPlaces;
   // 첫 요청을 보내기 전에도 불러오는 중으로 봅니다.
   const isLoading =
-    !hasProvidedPlaces &&
+    !isGuest &&
     savedPlaces.items === null &&
     (savedPlaces.isLoading || savedPlaces.error === null);
 
@@ -170,7 +160,7 @@ export function SavedBoxScreen({
   // 🤝 저장 장소를 받지 못한 오류. 오류 화면, 오류 배너, 헤더 고정 위치, 스크롤 위쪽 여백, 화면 조회 분석이 함께 씁니다.
   // 한 번도 받지 못했으면 배너와 상관없이 오류 화면을 보여 줍니다.
   const placesError =
-    !hasProvidedPlaces && (showsLoadError || savedPlaces.items === null)
+    !isGuest && (showsLoadError || savedPlaces.items === null)
       ? (savedPlaces.error as SavedPlacesApiError | null)
       : null;
 
@@ -178,7 +168,7 @@ export function SavedBoxScreen({
   // 검색어가 있으면 보관함 화면은 그대로 두고 그리드 내용만 검색 결과로 바꿉니다.
   const librarySearch = useSavedLibrarySearch({
     places,
-    isGuest: Boolean(isGuest),
+    isGuest,
     onAuthenticationRequired,
   });
   const { clear: clearLibrarySearch } = librarySearch;
@@ -204,8 +194,6 @@ export function SavedBoxScreen({
   });
 
   const scrollViewRef = useRef<ScrollView>(null);
-  const initialScrollOffsetRef = useRef(initialScrollOffset);
-  const hasRestoredInitialScrollRef = useRef(false);
   const hasCapturedViewRef = useRef(false);
   const hasRequestedPostsRef = useRef(false);
   const isRefreshingRef = useRef(false);
@@ -219,7 +207,7 @@ export function SavedBoxScreen({
   // 공유가 끝나 목록을 다시 읽거나 다시 읽기가 실패해도 최근 공유 줄과 링크 입력창이 사라지지 않게 합니다.
   // 비회원은 빈 보관함에서 로그인 안내를 봅니다.
   const showsLibrary =
-    hasSavedPlaces || (!isGuest && (hasProvidedPlaces || savedPlaces.items !== null));
+    hasSavedPlaces || (!isGuest && savedPlaces.items !== null);
   const filteredPlaces = useMemo(
     () =>
       filterPlacesByCategory(
@@ -281,30 +269,9 @@ export function SavedBoxScreen({
     }
   }, [isGuest, isLoading, places.length, placesError, posthog]);
 
-  useEffect(() => {
-    if (
-      hasRestoredInitialScrollRef.current ||
-      isLoading ||
-      !hasSavedPlaces ||
-      initialScrollOffsetRef.current <= 0
-    ) {
-      return;
-    }
-
-    const restoreScrollPosition = requestAnimationFrame(() => {
-      hasRestoredInitialScrollRef.current = true;
-      scrollViewRef.current?.scrollTo({
-        y: initialScrollOffsetRef.current,
-        animated: false,
-      });
-    });
-
-    return () => cancelAnimationFrame(restoreScrollPosition);
-  }, [hasSavedPlaces, isLoading]);
-
   /** 저장 장소를 다시 받습니다. 받았으면 true를 돌려줍니다. */
   const loadPlaces = useCallback(async () => {
-    if (hasProvidedPlaces) return true;
+    if (isGuest) return true;
     try {
       await refreshSavedPlaces();
       // 목록이 그려진 다음 프레임을 TTFD로 봅니다. 앱 시작 직후 첫 로드에서만 기록됩니다.
@@ -317,7 +284,7 @@ export function SavedBoxScreen({
       }
       return false;
     }
-  }, [hasProvidedPlaces, onAuthenticationRequired]);
+  }, [isGuest, onAuthenticationRequired]);
 
   /** 사용자가 저장 장소를 직접 다시 받습니다(당겨서 새로고침, 다시 시도). 실패하면 배너로 알립니다. */
   const reloadPlaces = useCallback(async () => {
@@ -351,12 +318,12 @@ export function SavedBoxScreen({
 
   // 저장 장소는 보관함이 보일 때마다 다시 받습니다. 받아 둔 장소를 그대로 보여 주고, 실패해도 배너를 띄우지 않습니다.
   useEffect(() => {
-    if (!isScreenActive || hasProvidedPlaces) return undefined;
+    if (!isScreenActive || isGuest) return undefined;
     loadPlaces().then(isLoaded => {
       if (isLoaded && isScreenActiveRef.current) setShowsLoadError(true);
     });
     return () => setShowsLoadError(false);
-  }, [hasProvidedPlaces, isScreenActive, loadPlaces]);
+  }, [isGuest, isScreenActive, loadPlaces]);
 
   // 게시물은 화면이 새로 만들어졌을 때(앱을 켤 때, 보관함 탭을 다시 누를 때) 한 번 받습니다. 다른 화면에서 돌아올 때는
   // 이어 받아 둔 게시물이 첫 페이지로 줄지 않게, 받지 못한 것이 있을 때만 받습니다.
@@ -677,7 +644,7 @@ export function SavedBoxScreen({
                 onPressReel={handleOpenRecentReel}
                 onPressViewAll={handleOpenHistory}
                 onSaveLink={saveLink}
-                onRequireLogin={onRequireLogin}
+                onRequireLogin={onAuthenticationRequired}
               />
             )
           }
@@ -695,7 +662,6 @@ export function SavedBoxScreen({
           onScroll={event => {
             const { contentOffset, contentSize, layoutMeasurement } =
               event.nativeEvent;
-            onScrollOffsetChange?.(contentOffset.y);
             const isNearBottom =
               contentSize.height - (contentOffset.y + layoutMeasurement.height) < 240;
             if (libraryView === 'posts' && isNearBottom) {

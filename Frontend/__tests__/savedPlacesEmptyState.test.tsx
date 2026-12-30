@@ -161,18 +161,6 @@ describe('비회원 보관함', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  test('장소가 있어도 최근 공유 줄은 그리지 않는다', async () => {
-    await setSession({status: 'guest'});
-    const places = [{id: '1', name: 'A', address: 'a', fullAddress: 'a'}];
-    const renderer = await renderScreen(
-      <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
-    );
-
-    expect(renderer.root.findAllByType(SavedPlacesViewToggle).length).toBeGreaterThan(0);
-    expect(renderer.root.findAllByType(RecentSharesSection)).toHaveLength(0);
-    await ReactTestRenderer.act(async () => renderer.unmount());
-  });
-
   test('빈 화면은 로그인 버튼과 그 아래 저장 방법 안내를 제공한다', async () => {
     const onLogin = jest.fn();
     const renderer = await renderScreen(
