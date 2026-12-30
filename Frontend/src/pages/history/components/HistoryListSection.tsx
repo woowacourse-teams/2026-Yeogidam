@@ -165,7 +165,6 @@ export function HistoryListSection({
           </View>
         ) : null}
       </ScrollView>
-      <View style={styles.homeIndicator} />
     </View>
   );
 }
@@ -207,14 +206,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   date: { marginBottom: 8 },
-  homeIndicator: {
-    position: 'absolute',
-    bottom: 8,
-    alignSelf: 'center',
-    width: 139,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.text.primary,
-    opacity: 0.2,
-  },
 });

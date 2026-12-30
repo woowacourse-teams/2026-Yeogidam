@@ -13,7 +13,7 @@ import {
 } from '../../../components/BottomNavigationBar';
 import type {HistoryReel} from '../../../entities/content/types';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {getFailureDetailScale, thumbnail} from '../historyReel';
+import {getFailureDetailScale} from '../historyReel';
 import {HistoryFailureActionsSection} from './HistoryFailureActionsSection';
 import {HistoryHeader} from './HistoryHeader';
 
@@ -83,7 +83,7 @@ export function HistoryFailureDetailSection({
       >
         <View style={[styles.failureHero, {marginTop: 44 * compactScale}]}>
           <Image
-            source={{ uri: reel.instagram_thumbnail_url ?? thumbnail }}
+            source={reel.instagram_thumbnail_url ? {uri: reel.instagram_thumbnail_url} : undefined}
             resizeMode="cover"
             style={[
               styles.detailThumbnail,
@@ -131,7 +131,6 @@ export function HistoryFailureDetailSection({
           onReported={onReported}
         />
       </View>
-      <View style={styles.homeIndicator} />
     </View>
   );
 }
@@ -161,14 +160,4 @@ const styles = StyleSheet.create({
   failureHero: { alignItems: 'center' },
   failureDescription: { textAlign: 'center' },
   disabledButton: { opacity: 0.45 },
-  homeIndicator: {
-    position: 'absolute',
-    bottom: 8,
-    alignSelf: 'center',
-    width: 139,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.text.primary,
-    opacity: 0.2,
-  },
 });

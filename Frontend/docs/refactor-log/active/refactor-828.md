@@ -11,7 +11,7 @@ base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metr
 머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
 log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
 
-# 히스토리 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 불러오기, 재시도, 스크롤 복원, 카드 노출 분석, 제보를 훅으로 옮긴다
+# 히스토리 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 불러오기, 재시도, 카드 노출 계산, 제보를 훅으로 옮기고 필요 없는 코드를 지운다
 
 기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의)을 따른다. 이슈 #828, 상위 #762. PR base는 `refactor/#756`.
 
@@ -36,15 +36,15 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 히스토리 응답 불러오기: `reels`, `cursor`, `loading`, `loadingMore`, `loadMoreFailed`, `error`, ref 5개(`historyViewedRef`, `loadingMoreRef`, `hasLoadedMoreRef`, `hasReelsRef`, `sharesSubscriptionRef`), `applyFirstPage`, `load`, `showErrorIfEmpty`, 폴링 구독 effect, 첫 불러오기 effect | Screen | 훅 `useHistoryReels` | 서버 호출이 있다. 상태와 effect가 세 개 넘게 엮여 있다 | Screen (2번). `reels`를 `HistoryListSection`이 그리고 실패 상세의 재시도와 제보가 바꾼다 |
 | 재시도: `retryHistoryReel`, `silentRetryIds`, `silentRetryTimersRef`, 타이머 정리 effect | Screen | 훅 `useHistoryRetry` | 서버 호출이 있다 | Screen (2번). 실패 상세가 부르고 `HistoryListSection`이 `silentRetryIds`를 그린다 |
 | 받은 공유를 합치는 계산: 폴링 첫 페이지 합치기, 더 보기 이어 붙이기, 재시도로 접수된 공유 끼우기 | `setReels` 안 | 순수 함수 | 상태 없이 계산만 한다 | `useHistoryReels` 안 |
-| 배치 상태: `selectedFailure`, `selectedReel`, `scrollOnReturn`, `initialFailureReel` 맞추기 effect, 뒤로가기 effect(`BackHandler`), `getItemPress` | Screen | 컴포넌트에 둠 | 기준 1의 "Screen에 남기는 것"(무엇이 열렸는지, 스크롤 위치, 뒤로가기, 화면 사이 잇기). 서버 호출이 없다 | Screen. 🤝 주석은 그대로 둔다 |
-| 스크롤 복원: `scrollViewRef`, `scrollOffsetRef`, `shouldRestoreScrollRef`, `detailWasOpenRef`, 상세가 닫힐 때 effect, 복원 effect | `HistoryListSection` | 훅 `useHistoryScrollRestore` | 상태와 effect가 세 개 넘게 엮여 있다(ref 4개, effect 2개) | `HistoryListSection` (1번) |
-| 카드 노출 분석: ref 6개(`viewportHeightRef`, `groupOffsetsRef`, `cardLayoutsRef`, `seenCardsRef`, `visibleTimersRef`, `cardStatesRef`), `evaluateVisibleCards`, effect 3개 | `HistoryListSection` | 훅 `useHistoryCardImpressions` | 상태와 effect가 세 개 넘게 엮여 있다 | `HistoryListSection` (1번). `scrollOffsetRef`는 스크롤 복원 훅에서 받는다 |
+| 배치 상태: `selectedReel`(`selectedFailure`와 `scrollOnReturn`은 12/31에 지움), `initialFailureReel` 맞추기 effect, 뒤로가기 effect(`BackHandler`), `getItemPress` | Screen | 컴포넌트에 둠 | 기준 1의 "Screen에 남기는 것"(무엇이 열렸는지, 스크롤 위치, 뒤로가기, 화면 사이 잇기). 서버 호출이 없다 | Screen. 🤝 주석은 그대로 둔다 |
+| 스크롤 복원: `scrollViewRef`, `scrollOffsetRef`, `shouldRestoreScrollRef`, `detailWasOpenRef`, 상세가 닫힐 때 effect, 복원 effect | `HistoryListSection` | 지움(12/31에 바꾼 판단) | 처음에는 ref 4개와 effect 2개가 엮여 있어 훅 `useHistoryScrollRestore`로 옮겼다. 상세 뒤에 히스토리가 남아 있어 되돌릴 필요가 없다 | 없음 |
+| 카드 노출 분석: ref 6개(`viewportHeightRef`, `groupOffsetsRef`, `cardLayoutsRef`, `seenCardsRef`, `visibleTimersRef`, `cardStatesRef`), `evaluateVisibleCards`, effect 3개 | `HistoryListSection` | 훅 `useHistoryCardVisibility`(12/31에 `useHistoryCardImpressions`에서 이름을 바꿈) | 상태와 effect가 세 개 넘게 엮여 있다 | `HistoryListSection` (1번). 스크롤 위치도 이 훅이 갖는다 |
 | 카드의 노출 상태 계산(`loading`, `success`, `failed`, `processing`) | `HistoryListSection` 렌더 중 | 순수 함수 | 상태 없이 계산만 한다 | 노출 분석 훅 안 |
 | 방금 보낸 공유: `pendingShare`, 구독 effect | `HistoryListSection` | 컴포넌트에 둠 | 상태 1개, effect 1개다. 구독하는 `subscribeSharedSaveState`는 앱 안 저장 상태라 서버 호출이 아니다. `HistoryListSection`만 쓴다 | `HistoryListSection` |
 | 저장 상태를 처리 중 공유로 바꾸는 계산, 화면에 그릴 공유(조용한 재시도와 방금 보낸 공유 반영), 날짜로 묶기 | `HistoryListSection` effect와 렌더 중 | 순수 함수 | 상태 없이 계산만 한다. 지금 시각은 인자로 받는다 | `HistoryListSection` 안 |
 | 제보: `reported`, 공유가 바뀌면 맞추는 effect, `reportHistoryReel` 호출과 실패 시 되돌리기 | `HistoryFailureActionsSection` | 훅 `useHistoryReport` | 서버 호출이 있다 | `HistoryFailureActionsSection` (1번) |
 | 재시도 중 표시: `retrying` | `HistoryFailureActionsSection` | 컴포넌트에 둠 | 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다 | `HistoryFailureActionsSection` |
-| 상세 조회: `useHistoryReelDetail` | `HistoryFailureDetailSection` | 그대로 | 이미 훅이고 그 Section에서 부른다(1번) | `HistoryFailureDetailSection` |
+| 상세 조회: `useHistoryReelDetail` | `HistoryFailureDetailSection` | 지움(12/31에 바꾼 판단) | 실패한 공유는 서버에 묻지 않고 받은 값을 그대로 돌려준다 | 없음 |
 | 실패 상세의 화면 높이(`containerHeight`), 상세 열림 분석 effect | `HistoryFailureDetailSection` | 컴포넌트에 둠 | 보여지는 상태와 effect 1개다 | |
 | 화면 높이에 맞춰 사진과 여백을 줄이는 비율(`compactScale`) 계산 | `HistoryFailureDetailSection` 렌더 중 | 순수 함수 | 상태 없이 계산만 한다(12/30에 바꾼 판단) | `HistoryFailureDetailSection` 안 |
 | 처리 중 배지 깜빡임 | `HistoryItem` | 컴포넌트에 둠 | 보여지는 상태다(기준 1 보완, #798) | |
@@ -58,13 +58,14 @@ store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`rece
 - [x] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
 - [x] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
 - [x] 5. 릴스 상세(#827)와 맞추기: `compactScale` 계산을 순수 함수로, `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props 제거(12/30에 추가)
-- [ ] 6. 실기기 확인 뒤 PR (`refactor/#756`으로)
+- [x] 6. 훅마다 하는 일과 props를 다시 보고 실행되지 않는 코드, 스크롤 복원, 가짜 홈 표시 막대 지우기(12/31에 추가)
+- [ ] 7. 실기기 확인 뒤 PR (`refactor/#756`으로)
 
 ## 옮길 때 지킬 것
 - `useScreenAnalytics('history')`는 Screen에서만 부른다. 렌더 수 테스트가 이 호출 수로 Screen 렌더를 센다.
 - 더 보기: 바닥에서 부르는 더 보기는 지금처럼 커서와 `loadingMoreRef`를 먼저 보고 `load_more`를 보낸다. "다시 불러오기"는 지금처럼 확인 없이 `load(cursor)`를 부른다.
 - 재시도: 접수 뒤 상세 닫기, 접수된 공유 끼우기, 조용히 다시 읽기가 지금처럼 한 흐름에서 이 순서로 돈다. 상세를 닫는 일(배치 상태)은 Screen이 콜백으로 넘긴다.
-- effect 순서: 폴링 구독이 첫 불러오기보다 먼저(`load`가 `sharesSubscriptionRef`를 읽음). `HistoryListSection`에서는 상세가 닫힐 때 effect가 노출 계산과 복원보다 먼저. 훅을 부르는 순서로 맞춘다.
+- effect 순서: 폴링 구독이 첫 불러오기보다 먼저(`load`가 `sharesSubscriptionRef`를 읽음). `HistoryListSection`의 스크롤 복원 effect 순서는 12/31에 스크롤 복원을 지워 볼 필요가 없어졌다.
 - 노출 상태 계산은 처리 중일 때만 제목을 확인하는 지금 순서를 지킨다. 제목 확인이 `normalizeReelTitle`을 불러 카드 렌더 수에 섞인다.
 
 ## 비교 기준
@@ -107,10 +108,11 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 렌더 수 테스트는 실패 상세 렌더를 `useScreenAnalytics` 호출 수 대신 인스타그램 아이콘을 그린 수로 셈 · 이제 두 컴포넌트가 `useScreenAnalytics`를 불러 호출 수가 섞인다. `HistoryFailureDetailSection`을 감싸면 그 파일이 없는 `fe-dev`를 기준으로 잴 때 테스트가 깨진다. 바꾸기 전과 값 11개가 모두 같다
 - 2026-12-30 · 히스토리 카드의 썸네일을 보관함 최근 공유 줄과 같은 `ShareStatusRing`으로 바꿈(포도 요청) · 기준 2와 별개로 화면이 바뀌는 변경이라 커밋을 따로 둔다. 처리 상태로 링 모양을 정하는 `toShareStatus`는 두 화면이 같이 써서 `ShareStatusRing.tsx`로 옮겼다. 장소 수 숫자는 완료된 공유마다 서버에 따로 물어야 해서 넣지 않았다
 - 2026-12-31 · 카드 링에 장소 수를 넣고(포도 결정) `useHistoryPlaceCounts`가 화면에 보인 완료 카드만 물음 · 히스토리 응답에 장소 수가 없어 카드마다 요청이 한 번 필요하다. 한 페이지가 50개인데 서버(nginx)는 IP마다 초당 10번, 순간 30번까지만 받고 넘으면 429를 준다. 카드 노출 분석이 이미 아는 "반 이상 0.5초 보인 카드"를 그대로 쓴다. 50ms 동안 모아 묻고 결과를 한 번에 넣어 다시 그리는 횟수를 줄인다. 못 읽으면 최근 공유 줄처럼 다시 묻지 않는다
-- 2026-12-31 · 앱에서 실행되지 않는 코드를 지움(포도 요청, 비회원 분기는 기준 3에서 보려던 것) · 실패 상세의 `useHistoryReelDetail`은 실패한 공유면 `getHistoryReelDetail`이 서버에 묻지 않고 받은 값을 그대로 돌려줘 결과가 같다. `guestReels`는 늘 빈 배열이라 `useIsGuest`로 바꾸고, `guestDetails`는 넘기는 곳이 없었다. 비회원이 되면 `HistoryScreen`이 새로 만들어지고 `historyFailureEntry`도 비워져 실패 상세를 열 수 없다. 실패 이유는 서버 DB가 다섯 가지만 저장해(`chk_shared_media_failure_reason`) 나머지 문구를 지웠다
+- 2026-12-31 · 앱에서 실행되지 않는 코드를 지움(포도 요청, 비회원 분기는 기준 3에서 보려던 것) · 실패 상세의 `useHistoryReelDetail`은 실패한 공유면 `getHistoryReelDetail`이 서버에 묻지 않고 받은 값을 그대로 돌려줘 결과가 같다. `guestReels`는 늘 빈 배열이라 `useIsGuest`로 바꾸고, `guestDetails`는 넘기는 곳이 없었다. 비회원이 되면 `HistoryScreen`이 새로 만들어지고, 히스토리로 가는 `openMainScreen`이 `historyFailureEntry`를 비운다. 그래서 비회원은 실패 상세를 열 수 없다. 실패 이유는 서버 DB가 다섯 가지만 저장해(`chk_shared_media_failure_reason`) 나머지 문구를 지웠다
 - 2026-12-31 · `selectedFailure`를 지우고 `selectedReel`이 있는지로 판단 · 두 값은 늘 같이 바뀌었다. Screen에 남은 것은 상태 1개와 effect 2개라 훅으로 빼지 않는다
 - 2026-12-31 · `useHistoryScrollRestore`와 `scrollOnReturn`을 지움 · 상세를 열면 히스토리가 사라지던 때(#202)에 넣은 코드다. #446부터 `SwipeBackStack`이 상세 뒤에 히스토리를 남겨 스크롤이 그대로다. iOS 시뮬레이터에서 버튼과 스와이프로 닫아 위치가 같은 것을 봤다. 안드로이드는 보지 않았다. 재시도 뒤 스크롤 위치를 0으로 적던 것도 없어져, 그 뒤 카드 노출은 실제 위치로 계산한다
 - 2026-12-31 · `useHistoryCardImpressions`를 `useHistoryCardVisibility`로 바꾸고 `onCardSeen`만 부르게 함 · 장소 수를 넣으면서 보인 카드 계산, 분석 이벤트, 장소 수 요청을 한 훅이 했다. 훅은 보인 카드만 알리고, 이벤트와 장소 수 요청은 `HistoryListSection`이 잇는다
+- 2026-12-31 · 히스토리와 실패 상세 아래에 그리던 회색 막대(`homeIndicator`)와 Figma 임시 이미지 주소를 지움 · 막대는 iOS 홈 표시를 흉내 낸 그림으로 이 두 화면에만 있었다. 이미지 주소는 404라 지금도 빈 자리로 보였고, 자리 크기는 그대로 둔다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 제보를 릴스 상세의 훅(#827)과 합칠지

@@ -4,9 +4,6 @@ import type {HistoryReel} from '../../entities/content/types';
 import {normalizeReelTitle} from '../../entities/content/title';
 import type {SharedSaveState} from '../../lib/reel-save-state';
 
-export const thumbnail =
-  'https://www.figma.com/api/mcp/asset/88501ab5-fdd5-49c7-bda1-e486a502a36c.png';
-
 // 앱이 직접 만든 임시 항목(보낸 직후의 manual-와 share- 항목)이 히스토리 응답에 끝내 안 잡히면
 // 스켈레톤이 영원히 남지 않도록 이 시간이 지나면 숨깁니다.
 const PENDING_SHARE_MAX_AGE_MS = 60_000;
