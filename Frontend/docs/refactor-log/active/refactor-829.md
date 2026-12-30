@@ -90,14 +90,14 @@ Screen의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/saved-box/SavedBo
 Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 ```
 
-지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
+지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄.
 
-끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 827줄. `useShareProgress.ts`는 빈 줄을 뺀 288줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
+끝난 뒤 값: useState 4개, useRef 4개, useEffect 1개, API import 0개, 빈 줄을 뺀 줄 수 540줄. `useShareProgress.ts`는 빈 줄을 뺀 288줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
 
 ## 확인 결과 (2026-12-28)
 
-- 자동: jest 파일 85개의 테스트 717개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
-- 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드(이 브랜치는 `2c9b5fbc`까지): 충돌이 없고, jest 파일 86개의 테스트 758개 통과, `npx tsc --noEmit` 오류 0개
+- 자동: jest 파일 85개의 테스트 718개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
+- 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드(2026-12-30, props와 훅을 정리한 뒤): 충돌이 없고, jest 파일 86개의 테스트 756개 통과, `npx tsc --noEmit` 오류 0개
 - 시뮬레이터: iPhone 17 Pro 개발 빌드에서, 저장 장소가 126곳인 계정으로 기준 커밋과 이 브랜치의 요청 수를 비교했다. 링크 저장과 삭제는 가짜 응답으로 확인해 서버에는 보내지 않았다
 
 | 동작 | `GET /api/v1/saved-places` | `GET /api/v1/saved-media` |
@@ -106,7 +106,8 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 | 내 정보에 갔다가 돌아옴 | 1번 → 1번 | 1번 → 0번 |
 | 새로 저장한 링크의 장소 추출이 끝남 | 5번 → 1번 | 1번 → 1번 |
 
-- 시뮬레이터에서 확인하지 않은 것: 공유 시트로 보낸 공유(jest로만 확인), 비회원 보관함, VoiceOver, Android
+- 2026-12-30에 props와 훅을 정리한 뒤 다시 확인한 것: 게시물 삭제가 실패한 뒤 하나를 더 고르고 재시도를 누르면 처음 확인한 게시물만 다시 지운다. 저장 장소를 받지 못한 배너와 삭제 오류 배너가 헤더 아래에 차례로 놓인다. 게시물 상세에 다녀오면 보던 자리 그대로이고, 보관함 탭을 다시 누르면 맨 위에서 시작한다. 최근 검색어로 검색된다
+- 시뮬레이터에서 확인하지 않은 것: 공유 시트로 보낸 공유(jest로만 확인), 비회원 보관함, VoiceOver, Android(뒤로가기는 jest로 확인)
 
 ## 기준 3 후보
 
@@ -114,6 +115,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 - `useSavedLibrarySearch`의 `places`와 `filterPlacesByKeyword`: 비회원이 기기 안에서 장소를 찾을 때만 쓰는데, 비회원의 장소는 늘 비어 있다
 - Android 뒤로가기: `HistoryScreen.tsx`와 `MapScreen.tsx`에도 `useNestedBack`과 같은 effect가 있다. 함께 쓰려면 분석에 남기는 화면 이름을 받게 하고 공통 폴더로 옮긴다
+- 삭제 확인창의 자리: 보관함은 훅 `useSavedBoxDelete`에, 릴스 상세(#827)는 Screen에 있다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
 - 임시 공유 ID 검사: `shareProgress.ts`의 `isTemporaryShareId`와 `HistoryListSection.tsx`가 같은 접두어(`manual-`, `share-`)를 따로 검사한다
@@ -157,6 +159,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · `useSavedBoxEdit`의 `useCallback` 5개 가운데 `changeEditing`과 `toggleEditing`만 남김(포도 결정) · 검색 훅과 같은 기준이다. 뒤로가기 effect가 `toggleEditing`에, `toggleEditing`이 `changeEditing`에 의존한다. `toggleEditing`을 풀면 편집 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. `finishEditing`에 의존하던 `SavedBoxScreen`의 `handleChangeLibraryView`도 일반 함수로 바꿨다. 돌려주는 값 10개는 모두 Screen이 쓰고 겹치는 값이 없어 그대로 둔다
 - 2026-12-30 · `SavedBoxScreen`의 props를 13개에서 9개로 줄임(포도 결정) · `onRequireLogin`은 `onAuthenticationRequired`와 같은 `requestLogin`을 받아 하나로 합쳤다. `places`는 12-28에 기준 3에서 보기로 했는데 앞당겨 지웠다. 테스트는 `getSavedPlaces`의 가짜 응답으로 장소를 넣는다. 비회원에게 장소가 있는 경우는 앱에서 생기지 않아 그 테스트도 지웠다. `initialScrollOffset`과 `onScrollOffsetChange`는 상세에 다녀올 때 위치를 되돌리려고 #160에서 넣었는데, 지금은 상세가 위에 떠도 보관함이 사라지지 않는다. 12-28에 `App.tsx`에 더한 `refreshCount`도 함께 지웠다. 로그인 화면에 갔다가 로그인하지 않고 돌아오면 맨 위에서 시작한다
 - 2026-12-30 · `useSavedBoxEdit`에서 삭제를 `useSavedBoxDelete`로 나누고 삭제 확인창도 옮김(포도 결정) · 고르기와 지우기 두 가지 일을 하면서 값 10개를 돌려주고 있었다. 이제 6개와 4개다. 장소와 게시물에 따로 있던 확인창과 삭제 함수는 하나로 합치고, 문구와 분석 이벤트 이름만 탭별로 둔다. 확인창은 #827처럼 Screen에 두기로 했던 것을 바꿨다
-- 2026-12-30 · 삭제 오류의 "재시도"가 확인을 받은 항목만 다시 지우게 함(포도 결정) · 별도 PR로 고치려던 버그(#758)다. 게시물 삭제가 실패하면 장소 삭제를 불러 아무 일도 일어나지 않았다. 지우지 못한 탭과 ID를 오류와 함께 기억한다. 전에는 실패한 뒤 장소를 더 고르고 재시도를 누르면 확인을 받지 않은 장소까지 지웠다
+- 2026-12-30 · 삭제 오류의 "재시도"가 확인을 받은 항목만 다시 지우게 함(포도 결정) · 별도 PR로 고치려던 버그(#758)다. 게시물 삭제가 실패하면 장소 삭제를 불러 아무 일도 일어나지 않았다. 지우지 못한 탭과 ID를 오류와 함께 기억한다. 전에는 실패한 뒤 장소를 더 고르고 재시도를 누르면 확인을 받지 않은 장소까지 지웠다. 재시도로 다 지우면 처음 지울 때처럼 편집을 끝내므로, 실패한 뒤 새로 고른 항목은 지우지 않고 선택만 풀린다
 - 2026-12-30 · 저장 장소와 게시물을 받는 코드를 훅 `useSavedBoxItems`로 뺌(포도 결정) · 12-28에는 오류 배너를 띄울지와 시작 성능 기록을 Screen에 두기로 했다. 둘 다 받는 코드가 부르는 것이라 함께 옮겼다. effect는 화면이 그려진 뒤에 실행되므로 성능을 재는 때는 그대로다. 돌려주는 `places`와 `posts`의 칸 이름을 `useSavedLibrarySearch`와 맞춰서, 검색 중인지에 따라 나누던 다시 시도와 다음 페이지 받기를 한 번만 적는다. 당겨서 새로고침 표시는 검색도 함께 다시 하므로 Screen에 둔다
 - 2026-12-30 · 뒤로가기 effect를 훅 `useNestedBack`으로 빼고 두 개로 나눔(포도 결정) · App에 알리기와 Android 버튼 구독이 effect 하나에 있어서, 닫는 함수가 바뀔 때마다 App에 다시 알렸다. 이제 닫을 것이 있는지가 바뀔 때만 알린다. 닫는 함수는 ref로 읽는다. 그래서 반복을 막으려고 남겨 두었던 `clear`, `changeEditing`, `toggleEditing`의 `useCallback`과, 비교하는 곳이 없던 `SavedBoxScreen`의 6개와 `saveRecentSearch`의 1개도 지웠다. Android 뒤로가기 테스트가 없어서 옮기기 전에 만들어 전후 모두 통과하는 것을 봤다. 히스토리와 지도는 이번에 고치지 않는다
+- 2026-12-30 · 오류 배너 2개를 표시 컴포넌트 `SavedBoxErrorBanners`로 뺌(포도 결정) · 다시 시도할 수 있는 오류인지에 따라 재시도를 보여 줄지 고르고, 헤더 높이만큼 내리는 여백도 여기서 준다. 보관함 모양이 아닐 때(불러오는 중, 오류 화면, 로그인 안내)는 고를 항목이 없어 삭제 오류가 생기지 않으므로 배너를 그리지 않는다

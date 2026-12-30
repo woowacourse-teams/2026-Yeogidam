@@ -50,7 +50,7 @@ import {
 } from './components/SavedPlacesViewToggle';
 import { SavedBoxList } from './components/SavedBoxList';
 import { EditActionBar } from './components/EditActionBar';
-import { ErrorBanner } from './components/ErrorBanner';
+import { SavedBoxErrorBanners } from './components/SavedBoxErrorBanners';
 import {
   SAVED_HEADER_HEIGHT,
   SavedBoxStickyLayout,
@@ -103,7 +103,7 @@ export function SavedBoxScreen({
   const analytics = useScreenAnalytics('saved');
   const { bottom: bottomInset } = useSafeAreaInsets();
 
-  // 🤝 보관함의 저장 장소와 게시물. 그리드, 검색, 카테고리 칩, 빈 결과 안내, 오류 배너가 함께 씁니다.
+  // 보관함의 저장 장소와 게시물. 그리드, 검색, 카테고리 칩, 빈 결과 안내, 오류 배너가 함께 씁니다.
   const { places, posts, refresh } = useSavedBoxItems({
     isGuest,
     isScreenActive,
@@ -372,37 +372,6 @@ export function SavedBoxScreen({
     />
   );
 
-  // 헤더 아래 오류 띠입니다. 보관함 모양이면 헤더가 내용 위에 떠 있으므로 첫 띠를 헤더 높이만큼 내립니다.
-  const banners = (
-    <>
-      {places.error && showsLibrary ? (
-        <ErrorBanner
-          message={places.error.message}
-          numberOfLines={1}
-          onRetry={
-            places.error.retryable
-              ? () => {
-                  analytics.button('retry_load_banner');
-                  places.retry();
-                }
-              : undefined
-          }
-          style={showsLibrary && styles.bannerBelowHeader}
-        />
-      ) : null}
-      {deleteError ? (
-        <ErrorBanner
-          message={deleteError.message}
-          numberOfLines={2}
-          onRetry={deleteError.retryable ? retryDelete : undefined}
-          style={
-            showsLibrary && !places.error && styles.bannerBelowHeader
-          }
-        />
-      ) : null}
-    </>
-  );
-
   // 아직 아무것도 담지 않은 보관함이면 빈 안내 아래에 저장 방법 안내를 함께 둡니다.
   const isLibraryEmpty =
     !isSearching &&
@@ -411,12 +380,22 @@ export function SavedBoxScreen({
     recentRowReels.length === 0 &&
     posts.error === null;
 
-  const renderListContent = () => (
+  return (
     <View style={styles.container}>
       {showsLibrary ? (
         <SavedBoxStickyLayout
           header={savedPlacesHeader}
-          banners={banners}
+          banners={
+            <SavedBoxErrorBanners
+              placesError={places.error}
+              onRetryPlaces={() => {
+                analytics.button('retry_load_banner');
+                places.retry();
+              }}
+              deleteError={deleteError}
+              onRetryDelete={retryDelete}
+            />
+          }
           hasBanner={Boolean(places.error || deleteError)}
           bar={libraryBar}
           aboveBar={
@@ -509,7 +488,6 @@ export function SavedBoxScreen({
       ) : (
         <>
           <View style={styles.header}>{savedPlacesHeader}</View>
-          {banners}
           {places.isLoading ? (
             <SavedPlacesSkeleton />
           ) : places.error ? (
@@ -556,11 +534,6 @@ export function SavedBoxScreen({
       ) : null}
     </View>
   );
-  return (
-    <View style={styles.container}>
-      {renderListContent()}
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -580,9 +553,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 20,
-  },
-  bannerBelowHeader: {
-    marginTop: SAVED_HEADER_HEIGHT,
   },
   libraryBar: {
     gap: 16,

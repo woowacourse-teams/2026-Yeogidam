@@ -230,6 +230,9 @@ test('게시물 삭제가 실패한 뒤 장소를 골라도, "재시도"는 확�
 
   expect(deleteSavedMedia).toHaveBeenCalledTimes(2);
   expect(deleteSavedPlaces).not.toHaveBeenCalled();
+  // 다 지우면 처음 지울 때처럼 편집을 끝낸다. 새로 고른 장소는 지우지 않고 선택만 풀린다.
+  expect(screen.root.findAllByType(EditActionBar)).toHaveLength(0);
+  expect(screen.root.findByType(PlaceGrid).props.selectedPlaceIds.size).toBe(0);
 });
 
 test.each([

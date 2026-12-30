@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  Pressable,
-  type StyleProp,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
@@ -16,7 +10,6 @@ type ErrorBannerProps = {
   numberOfLines: number;
   /** 넘기면 오른쪽에 "재시도"를 보여 주고, 누르면 불립니다. */
   onRetry?: () => void;
-  style?: StyleProp<ViewStyle>;
 };
 
 /** 목록 위에 붙는 한 줄짜리 오류 안내입니다. */
@@ -24,10 +17,9 @@ export function ErrorBanner({
   message,
   numberOfLines,
   onRetry,
-  style,
 }: ErrorBannerProps) {
   return (
-    <View style={[styles.banner, style]}>
+    <View style={styles.banner}>
       <Text
         numberOfLines={numberOfLines}
         variant="body2"
