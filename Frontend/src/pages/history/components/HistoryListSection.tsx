@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Text} from '@design-system/Text';
@@ -14,7 +14,6 @@ import {subscribeSharedSaveState} from '../../../lib/reel-save-state';
 import {getDisplayReels, groupReelsByDate, toPendingShare} from '../historyReel';
 import {useHistoryCardImpressions} from '../useHistoryCardImpressions';
 import {useHistoryPlaceCounts} from '../useHistoryPlaceCounts';
-import {useHistoryScrollRestore, type HistoryScrollOnReturn} from '../useHistoryScrollRestore';
 import {HistoryEmptyState} from './HistoryEmptyState';
 import {HistoryHeader} from './HistoryHeader';
 import {HistoryItem} from './HistoryItem';
@@ -23,8 +22,6 @@ type HistoryListSectionProps = {
   isActive: boolean;
   /** 실패 상세가 목록 위에 열려 있으면 카드 노출을 세지 않는다. */
   detailOpen: boolean;
-  /** 상세가 닫힐 때 원래 자리로 되돌릴지('restore'), 저장한 위치를 버릴지('reset'). */
-  scrollOnReturn: HistoryScrollOnReturn;
   reels: HistoryReel[];
   /** 서버가 재시도를 받지 않아 잠시 처리 중으로 보여 줄 공유. */
   silentRetryIds: ReadonlySet<string>;
@@ -44,12 +41,11 @@ type HistoryListSectionProps = {
 
 /**
  * 히스토리 목록 영역. 방금 보낸 공유를 맨 앞에 끼우고 날짜로 묶어 그린다.
- * 스크롤 복원, 카드 노출 분석, 장소 수 조회는 훅이 맡는다. 데이터를 불러오는 일과 분석 이벤트는 Screen이 콜백으로 맡는다.
+ * 카드 노출 분석과 장소 수 조회는 훅이 맡는다. 데이터를 불러오는 일과 분석 이벤트는 Screen이 콜백으로 맡는다.
  */
 export function HistoryListSection({
   isActive,
   detailOpen,
-  scrollOnReturn,
   reels,
   silentRetryIds,
   loading,
@@ -80,13 +76,7 @@ export function HistoryListSection({
     });
   }, [isGuest]);
 
-  // 노출 계산이 scrollOffsetRef를 읽으므로, 상세가 닫힐 때 이 값을 정하는 스크롤 복원 훅을 먼저 부른다.
-  const {scrollViewRef, scrollOffsetRef} = useHistoryScrollRestore({
-    detailOpen,
-    scrollOnReturn,
-    loading,
-    reelCount: reels.length,
-  });
+  const scrollOffsetRef = useRef(0);
   const {placeCounts, requestPlaceCount} = useHistoryPlaceCounts();
   const {evaluateVisibleCards, setViewportHeight, setGroupOffset, setCardLayout} =
     useHistoryCardImpressions({
@@ -106,7 +96,6 @@ export function HistoryListSection({
         onPressBack={onPressBack}
       />
       <ScrollView
-        ref={scrollViewRef}
         onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}
         contentContainerStyle={[
           styles.content,

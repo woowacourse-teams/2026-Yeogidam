@@ -33,7 +33,7 @@ type UseHistoryCardImpressionsOptions = {
   isActive: boolean;
   /** 실패 상세가 목록 위에 열려 있으면 세지 않는다. */
   detailOpen: boolean;
-  /** 지금 스크롤 위치. `useHistoryScrollRestore`가 준다. */
+  /** 지금 스크롤 위치. */
   scrollOffsetRef: RefObject<number>;
   /** 완료된 카드를 처음 본 것으로 셀 때 한 번 부른다. */
   onCompletedCardSeen: (reelId: string) => void;

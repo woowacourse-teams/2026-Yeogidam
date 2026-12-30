@@ -1,4 +1,4 @@
-// 히스토리의 훅이 맡는 동작을 화면에서 확인한다: 스크롤 복원, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보.
+// 히스토리의 훅이 맡는 동작을 화면에서 확인한다: 스크롤 유지, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보.
 // 분석 이벤트는 가짜 PostHog 객체가 받은 이름과 속성으로 본다.
 import React from 'react';
 import {Alert, Image, ScrollView} from 'react-native';
@@ -410,49 +410,15 @@ describe('카드 링의 장소 수', () => {
   });
 });
 
-describe('실패 상세에서 돌아올 때의 스크롤', () => {
-  const scrollToSpy = (renderer: Renderer) => {
-    const spy = jest.fn();
-    scrollView(renderer).instance.scrollTo = spy;
-    return spy;
-  };
-
-  test('뒤로 가면 상세를 열기 전 위치로 되돌린다', async () => {
-    respondFirstPage([reel('7', 'FAILED')]);
-    const renderer = await render();
-    const spy = scrollToSpy(renderer);
-    await scrollTo(renderer, 640);
-    await pressCard(renderer, '7');
-    await tick(100);
-    expect(spy).not.toHaveBeenCalled();
-
-    await goBackToList(renderer);
-    await tick(100);
-    expect(spy.mock.calls).toEqual([[{y: 640, animated: false}]]);
-
-    // 한 번 되돌린 뒤에는 새 공유가 와도 다시 옮기지 않는다.
-    respondFirstPage([reel('8'), reel('7', 'FAILED')]);
-    await tick(3000);
-    await tick(100);
-    expect(cardIds(renderer)).toEqual(['8', '7']);
-    expect(spy).toHaveBeenCalledTimes(1);
-  });
-
-  test('재시도가 접수돼 돌아오면 되돌리지 않는다', async () => {
-    respondFirstPage([reel('7', 'FAILED')]);
-    jest
-      .mocked(retryHistoryReelExtraction)
-      .mockResolvedValue({reelId: '8', status: 'PROCESSING', reused: false});
-    const renderer = await render();
-    const spy = scrollToSpy(renderer);
-    await scrollTo(renderer, 640);
-    await pressCard(renderer, '7');
-    await pressAndConfirm(renderer, '다시 시도하기');
-    await tick(3000);
-    await tick(100);
-    expect(hasText(renderer, '장소 분석에 실패했어요ㅠ')).toBe(false);
-    expect(spy).not.toHaveBeenCalled();
-  });
+test('실패 상세를 열고 닫아도 히스토리를 새로 그리지 않아 스크롤 위치가 남는다', async () => {
+  respondFirstPage([reel('7', 'FAILED')]);
+  const renderer = await render();
+  const list = scrollView(renderer).instance;
+  await scrollTo(renderer, 640);
+  await pressCard(renderer, '7');
+  expect(scrollView(renderer).instance).toBe(list);
+  await goBackToList(renderer);
+  expect(scrollView(renderer).instance).toBe(list);
 });
 
 describe('카드 노출 분석', () => {

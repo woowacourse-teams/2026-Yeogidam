@@ -9,7 +9,6 @@ import {HistoryFailureDetailSection} from './components/HistoryFailureDetailSect
 import {HistoryListSection} from './components/HistoryListSection';
 import {useHistoryReels} from './useHistoryReels';
 import {useHistoryRetry} from './useHistoryRetry';
-import type {HistoryScrollOnReturn} from './useHistoryScrollRestore';
 
 type HistoryScreenProps = {
   isActive?: boolean;
@@ -34,8 +33,6 @@ export function HistoryScreen({
   const analytics = useScreenAnalytics('history');
   // 🤝 열린 실패 상세의 공유. 없으면 상세가 닫혀 있습니다. 목록 영역의 카드 누름이 정하고, 실패 상세, 안드로이드 뒤로 버튼, 밀어서 닫기, 카드 노출 계산이 함께 씁니다.
   const [selectedReel, setSelectedReel] = useState<HistoryReel | null>(initialFailureReel ?? null);
-  // 🤝 상세를 닫고 목록으로 돌아올 때의 스크롤 위치. 상세 뒤로가기·재시도가 정하고 목록 영역이 읽습니다.
-  const [scrollOnReturn, setScrollOnReturn] = useState<HistoryScrollOnReturn>('restore');
   useEffect(() => {
     if (initialFailureReel) setSelectedReel(initialFailureReel);
   }, [initialFailureReel]);
@@ -46,7 +43,6 @@ export function HistoryScreen({
     if (initialFailureReel) {
       onBack();
     }
-    setScrollOnReturn('restore');
     setSelectedReel(null);
   }, [initialFailureReel, onBack]);
 
@@ -95,8 +91,6 @@ export function HistoryScreen({
 
   const {silentRetryIds, retry} = useHistoryRetry({
     onCloseDetail: () => {
-      // 새 항목이 맨 위에 생기므로 실패 항목의 스크롤 위치로 되돌리지 않는다.
-      setScrollOnReturn('reset');
       setSelectedReel(null);
       onInitialFailureExit?.();
     },
@@ -138,7 +132,6 @@ export function HistoryScreen({
     <HistoryListSection
       isActive={isActive}
       detailOpen={detailOpen}
-      scrollOnReturn={scrollOnReturn}
       reels={reels}
       silentRetryIds={silentRetryIds}
       loading={loading}
