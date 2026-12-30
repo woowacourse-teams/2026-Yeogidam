@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   getRecentSearches,
   setRecentSearches as persistRecentSearches,
-} from '../../lib/searchHistoryStorage';
+} from '../../../lib/searchHistoryStorage';
 
 const MAX_RECENT_SEARCHES = 10;
 

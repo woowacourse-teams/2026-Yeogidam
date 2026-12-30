@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { getHistoryReelPlaceCount } from '../../entities/content/history-api';
-import type { HistoryReel } from '../../entities/content/types';
-import { announce } from '../../lib/accessibility';
-import type { SharedSaveState } from '../../lib/reel-save-state';
+import { getHistoryReelPlaceCount } from '../../../entities/content/history-api';
+import type { HistoryReel } from '../../../entities/content/types';
+import { announce } from '../../../lib/accessibility';
+import type { SharedSaveState } from '../../../lib/reel-save-state';
 import {
   getShareCompletedMessage,
   SHARE_FAILED_MESSAGE,
   SHARE_PROCESSING_MESSAGE,
-} from './shareStatusMessages';
+} from '../shareStatusMessages';
 
 // 공유 시트에서 앱으로 돌아온 직후 VoiceOver가 화면을 다 읽을 때까지 기다리는 시간입니다.
 const SHARE_PROCESSING_ANNOUNCE_DELAY_MS = 1000;

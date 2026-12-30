@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { BackHandler, Platform } from 'react-native';
 
-import { useScreenAnalytics } from '../../analytics/uiEvents';
+import { useScreenAnalytics } from '../../../analytics/uiEvents';
 
 type UseNestedBackOptions = {
   /** 화면 안에서 닫을 것이 있는지입니다. */

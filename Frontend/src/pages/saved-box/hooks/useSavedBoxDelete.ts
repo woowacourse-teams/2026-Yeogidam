@@ -4,16 +4,16 @@ import { usePostHog } from 'posthog-react-native';
 import {
   trackActionFinished,
   useScreenAnalytics,
-} from '../../analytics/uiEvents';
+} from '../../../analytics/uiEvents';
 import {
   deleteSavedPlacesInStore,
   deleteSavedPostsInStore,
   getSavedPlacesState,
   getSavedPostsState,
-} from '../../entities/info/savedLibraryStore';
-import type { SavedPlacesApiError } from '../../entities/info/types';
-import { showAlert } from '../../lib/app-alert';
-import type { SavedLibraryView } from './components/SavedPlacesViewToggle';
+} from '../../../entities/info/savedLibraryStore';
+import type { SavedPlacesApiError } from '../../../entities/info/types';
+import { showAlert } from '../../../lib/app-alert';
+import type { SavedLibraryView } from '../components/SavedPlacesViewToggle';
 import type { useSavedLibrarySearch } from './useSavedLibrarySearch';
 
 // 탭별 삭제 확인 창의 문구입니다.

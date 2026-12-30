@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { HistoryReel } from '../../entities/content/types';
+import type { HistoryReel } from '../../../entities/content/types';
 import {
   getSavedPlacesState,
   getSavedPostsState,
@@ -10,14 +10,14 @@ import {
   retrySavedPosts,
   useSavedPlaces,
   useSavedPosts,
-} from '../../entities/info/savedLibraryStore';
-import type { SavedPlacesApiError } from '../../entities/info/types';
-import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
-import type { Place } from '../../entities/place/types';
+} from '../../../entities/info/savedLibraryStore';
+import type { SavedPlacesApiError } from '../../../entities/info/types';
+import { toSavedPlaceDisplayPlace } from '../../../entities/place/api';
+import type { Place } from '../../../entities/place/types';
 import {
   markStartupFullDisplay,
   markStartupPostsDisplay,
-} from '../../lib/performance/startupTrace';
+} from '../../../lib/performance/startupTrace';
 
 const EMPTY_PLACES: Place[] = [];
 const EMPTY_POSTS: HistoryReel[] = [];

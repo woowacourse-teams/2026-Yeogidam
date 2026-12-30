@@ -55,7 +55,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 ## 범위
 - 바꿀 것
   - `src/entities/info/savedLibraryStore.ts`, `src/entities/info/savedLibraryCache.ts`, `src/entities/content/recent-shares-poller.ts`
-  - `src/pages/saved-box/SavedBoxScreen.tsx`, 같은 폴더에 훅과 순수 함수 파일 추가(#827의 `pages/reel-detail/`과 같은 자리)
+  - `src/pages/saved-box/SavedBoxScreen.tsx`, 같은 폴더에 순수 함수 파일, `hooks/`에 훅 파일 추가
 - 바꾸지 않을 것
   - 분석 이벤트 이름, 그리고 #829 "고려 사항"과 결정 기록에 적은 것을 뺀 나머지 동작
   - 장소 상세와 지도의 북마크(`usePlaceBookmark`), 릴스 상세의 장소 저장(`saveMediaPlace`)이 store를 거치지 않는 것 → 각 화면에 기준 2를 적용할 때
@@ -116,6 +116,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - `useSavedLibrarySearch`의 `places`와 `filterPlacesByKeyword`: 비회원이 기기 안에서 장소를 찾을 때만 쓰는데, 비회원의 장소는 늘 비어 있다
 - Android 뒤로가기: `HistoryScreen.tsx`와 `MapScreen.tsx`에도 `useNestedBack`과 같은 effect가 있다. 함께 쓰려면 분석에 남기는 화면 이름을 받게 하고 공통 폴더로 옮긴다
 - `App.tsx`가 히스토리를 탭으로 다루는 것: #573에서 하단 탭에서 빠지고 보관함의 "전체보기"로 들어가게 됐는데 `MainScreen`과 `MAIN_TAB_KEYS`에는 남아 있다. 탭에서 빼고 약관(`myPageOverlay`)처럼 보관함 위에 여는 화면으로 바꾼다. 다시 열 때 보던 위치를 지킬지, 페이드로 열지는 그때 정한다. 값을 읽는 곳이 없는 `historyReturnScreenRef`도 함께 지운다. `SavedBoxScreen`의 `onOpenHistory`는 남는다
+- 화면 훅의 자리: 보관함은 `pages/saved-box/hooks/`에, 릴스 상세(#827)와 장소 상세는 Screen 옆에 둔다. 두부도 좋다고 하면 `AGENTS.md`에 적고 다른 화면도 맞춘다
 - 삭제 확인창의 자리: 보관함은 훅 `useSavedBoxDelete`에, 릴스 상세(#827)는 Screen에 있다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
@@ -165,3 +166,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · 뒤로가기 effect를 훅 `useNestedBack`으로 빼고 두 개로 나눔(포도 결정) · App에 알리기와 Android 버튼 구독이 effect 하나에 있어서, 닫는 함수가 바뀔 때마다 App에 다시 알렸다. 이제 닫을 것이 있는지가 바뀔 때만 알린다. 닫는 함수는 ref로 읽는다. 그래서 반복을 막으려고 남겨 두었던 `clear`, `changeEditing`, `toggleEditing`의 `useCallback`과, 비교하는 곳이 없던 `SavedBoxScreen`의 6개와 `saveRecentSearch`의 1개도 지웠다. Android 뒤로가기 테스트가 없어서 옮기기 전에 만들어 전후 모두 통과하는 것을 봤다. 히스토리와 지도는 이번에 고치지 않는다
 - 2026-12-30 · 오류 배너 2개를 표시 컴포넌트 `SavedBoxErrorBanners`로 뺌(포도 결정) · 다시 시도할 수 있는 오류인지에 따라 재시도를 보여 줄지 고르고, 헤더 높이만큼 내리는 여백도 여기서 준다. 보관함 모양이 아닐 때(불러오는 중, 오류 화면, 로그인 안내)는 고를 항목이 없어 삭제 오류가 생기지 않으므로 배너를 그리지 않는다
 2026-12-30 · `SavedBoxScreen`의 props 9개를 모두 필수로 바꾸고, `onOpenReel`이나 `onOpenFailedReel`이 없으면 히스토리를 열던 코드를 지움(포도 결정) · `App.tsx`가 9개를 모두 넘겨 앱에서는 실행되지 않는 코드였다. 하나를 빠뜨리면 타입 검사가 알려 준다. 테스트는 `test-utils/savedBoxScreenProps.ts`의 기본값을 쓰고, 렌더 수 테스트를 기준 커밋에서 돌릴 때 이 파일도 복사하도록 `refactor-metrics.mjs`에 더했다
+2026-12-30 · 보관함 훅 8개를 `pages/saved-box/hooks/`로 옮김(포도 결정) · 폴더에 파일 12개가 나란히 있었고 8개가 훅이라 Screen과 순수 함수가 눈에 띄지 않았다. 순수 함수는 3개뿐이라 그대로 둔다

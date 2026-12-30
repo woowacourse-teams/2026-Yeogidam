@@ -59,13 +59,13 @@ import { LIBRARY_GUTTER } from './components/libraryTheme';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
 import { getEmptyResult } from './emptyResult';
-import { useNestedBack } from './useNestedBack';
-import { useRecentSearches } from './useRecentSearches';
-import { useSavedBoxDelete } from './useSavedBoxDelete';
-import { useSavedBoxEdit } from './useSavedBoxEdit';
-import { useSavedBoxItems } from './useSavedBoxItems';
-import { useSavedLibrarySearch } from './useSavedLibrarySearch';
-import { useShareProgress } from './useShareProgress';
+import { useNestedBack } from './hooks/useNestedBack';
+import { useRecentSearches } from './hooks/useRecentSearches';
+import { useSavedBoxDelete } from './hooks/useSavedBoxDelete';
+import { useSavedBoxEdit } from './hooks/useSavedBoxEdit';
+import { useSavedBoxItems } from './hooks/useSavedBoxItems';
+import { useSavedLibrarySearch } from './hooks/useSavedLibrarySearch';
+import { useShareProgress } from './hooks/useShareProgress';
 
 const SEARCHING_TEXT = '검색하고 있어요.';
 

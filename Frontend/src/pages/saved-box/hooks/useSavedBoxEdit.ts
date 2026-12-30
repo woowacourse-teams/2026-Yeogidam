@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useScreenAnalytics } from '../../analytics/uiEvents';
-import { announce } from '../../lib/accessibility';
-import type { SavedLibraryView } from './components/SavedPlacesViewToggle';
+import { useScreenAnalytics } from '../../../analytics/uiEvents';
+import { announce } from '../../../lib/accessibility';
+import type { SavedLibraryView } from '../components/SavedPlacesViewToggle';
 
 // 편집 동작마다 탭별로 보내는 분석 이벤트 이름과 스크린 리더 안내입니다.
 const EDIT_EVENTS = {

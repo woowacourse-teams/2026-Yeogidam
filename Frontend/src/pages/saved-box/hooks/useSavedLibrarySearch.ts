@@ -1,10 +1,10 @@
 import {useRef, useState} from 'react';
 
-import {searchSavedMedia} from '../../entities/content/saved-media-api';
-import type {HistoryCursor, HistoryReel} from '../../entities/content/types';
-import {searchSavedPlaces} from '../../entities/info/api';
-import {toSavedPlaceDisplayPlace} from '../../entities/place/api';
-import type {Place} from '../../entities/place/types';
+import {searchSavedMedia} from '../../../entities/content/saved-media-api';
+import type {HistoryCursor, HistoryReel} from '../../../entities/content/types';
+import {searchSavedPlaces} from '../../../entities/info/api';
+import {toSavedPlaceDisplayPlace} from '../../../entities/place/api';
+import type {Place} from '../../../entities/place/types';
 
 const SEARCH_ERROR_MESSAGE = '검색하지 못했어요.';
 

@@ -2,39 +2,39 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePostHog } from 'posthog-react-native';
 import { v4 as uuidv4 } from 'uuid';
 
-import { trackActionFinished } from '../../analytics/uiEvents';
+import { trackActionFinished } from '../../../analytics/uiEvents';
 import {
   getReelProcessingStatus,
   normalizeInstagramContentUrl,
   saveContent,
-} from '../../entities/content/api';
-import { normalizeReelError } from '../../entities/content/errors';
+} from '../../../entities/content/api';
+import { normalizeReelError } from '../../../entities/content/errors';
 import {
   getRecentSharesSnapshot,
   subscribeRecentShares,
-} from '../../entities/content/recent-shares-poller';
+} from '../../../entities/content/recent-shares-poller';
 import type {
   HistoryReel,
   ReelProcessingStatus,
-} from '../../entities/content/types';
+} from '../../../entities/content/types';
 import {
   refreshSavedPlaces,
   refreshSavedPosts,
-} from '../../entities/info/savedLibraryStore';
+} from '../../../entities/info/savedLibraryStore';
 import {
   getSharedSaveState,
   setSharedSaveState,
   subscribeSharedSaveState,
-} from '../../lib/reel-save-state';
-import { clearShareResult } from '../../lib/share-intent';
-import type { SaveLinkResult } from './components/LinkDialogSection';
+} from '../../../lib/reel-save-state';
+import { clearShareResult } from '../../../lib/share-intent';
+import type { SaveLinkResult } from '../components/LinkDialogSection';
 import {
   createProcessingReel,
   getRecentRowReels,
   isSameHistoryReels,
   isTemporaryShareId,
   toProcessingReel,
-} from './shareProgress';
+} from '../shareProgress';
 import { useShareAnnouncements } from './useShareAnnouncements';
 
 // 공용 폴러는 구독자 중 가장 짧은 주기를 따릅니다. 최근 공유 행은 하단 탭 바와
