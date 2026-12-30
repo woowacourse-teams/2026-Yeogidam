@@ -3,7 +3,7 @@ branch: refactor/#827
 base: e1b183ec
 started: 2026-12-21
 owner: goodsmell
-log:
+log: written
 ---
 
 <!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
@@ -16,7 +16,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의, #806)을 따른다. 이슈 #827, 상위 #763. 기준 1 기록(#786, #817)에서 "기준 2에서 본다"고 넘긴 항목이 출발점이다.
 
 ## 문제
-- `ReelDetailScreen`에 시트 끌기 제스처와 캡션 펼치기가 한데 엮여 있다. 상태 2개(`isCaptionOpen`, `isSheetExpanded`), effect 2개(캡션 진행도 애니메이션, `sheetTop` 리스너), `useRef` 12개, `panResponder`, `snapSheet`, `toggleCaption`이 서로를 읽는다. Screen 355줄 중 절반 가까이가 이 묶음이라 영역 배치를 읽기 어렵다.
+- `ReelDetailScreen`에 시트 끌기 제스처와 캡션 펼치기가 한데 엮여 있다. 상태 2개(`isCaptionOpen`, `isSheetExpanded`), effect 2개(캡션 진행도 애니메이션, `sheetTop` 리스너), `useRef` 14개, `panResponder`, `snapSheet`, `toggleCaption`이 서로를 읽는다. Screen 355줄 중 절반 가까이가 이 묶음이라 영역 배치를 읽기 어렵다.
 - `ReelPlacesSection`(302줄, 300줄 신호)과 `ReelReportSection`이 API를 직접 부른다. 기준 2는 서버 호출이 있으면 훅으로 뺀다.
 - 제보한 게시물의 id를 `App.tsx`의 `reportedReelIdsRef`가 기억한다. 그래서 `onReported`가 Screen, `ReelPlacesSection`, `ReelReportSection`을 거쳐 내려간다. 기준 2는 화면을 넘어 쓰는 데이터를 store에 둔다.
 
@@ -94,7 +94,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 11. 분석 이벤트의 화면 이름을 보는 테스트를 먼저 만들고 렌더 수 테스트가 Screen 렌더를 세는 방법을 바꾼 뒤, 세 Section이 분석 함수를 직접 얻게 하기
 - [x] 12. 캡션이나 시트를 펼치면 접힌 캡션이 사라지는지 보는 테스트를 먼저 만든 뒤, `ReelCollapsedCaption`과 `ReelCaptionOverlay`가 게시물을 받아 글을 만들고 화면 크기와 안전 영역을 직접 읽게 하기
 - [x] 13. 이전 버튼과 원본 버튼의 위치를 보는 테스트를 먼저 만든 뒤, `ReelPostImage`와 `ReelTopBar`도 화면 크기와 안전 영역을 직접 읽게 하기
-- [ ] 14. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
+- [x] 14. 실기기 확인(시트 끌기와 탭, 캡션 펼치고 접기, 아래로 당겨 닫기, VoiceOver로 캡션을 펼치고 접을 때 읽는 곳, 북마크, 제보하고 나갔다가 다시 열기, 릴스보다 짧은 사진의 위치) 뒤 PR (`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `e1b183ec` (`refactor/#756`, store PR #808 머지 직후)
@@ -103,11 +103,12 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 | 항목 | 값 | 기기·방법 |
 |---|---|---|
+| 북마크를 네 번 눌렀을 때의 응답 시간 | 478~1588ms | iPhone 15, 2026-12-30, 앱 로그. 고친 코드로만 쟀다 |
 
 ## 핵심 지표
 <!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
 ```refactor-metrics
-Screen의 useRef | useRef\( | src/pages/reel-detail/ReelDetailScreen.tsx
+Screen의 useRef | useRef[(<] | src/pages/reel-detail/ReelDetailScreen.tsx
 Screen의 useEffect | useEffect\( | src/pages/reel-detail/ReelDetailScreen.tsx
 Section의 API import | entities/[a-z]+/[a-z-]*api. | src/pages/reel-detail/components
 Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
@@ -122,7 +123,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 화면 크기와 안전 영역 props | \n  \w+: number; | src/pages/reel-detail/components
 ```
 
-지금 값(기준 커밋): Screen의 useRef 12개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. props는 `ReelPlacesSection` 11 → 5, `ReelCaptionOverlay` 12 → 5, `ReelCollapsedCaption` 9 → 6, `ReelPostImage` 4 → 1, `ReelTopBar` 3 → 2. 화면 크기, 안전 영역, 접힌 시트의 위치(`collapsedTop`)를 받는 props는 컴포넌트 5개에 11개 → 0개(기준 커밋에서 `number`로 받는 props가 모두 이 값이었다. 애니메이션 값 `sheetTop`은 `ReelCaptionSection`과 `ReelCollapsedCaption`이 그대로 받는다). 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 150, `ReelPlacesSection` 302 → 196, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 86줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
+지금 값(기준 커밋): Screen의 useRef 14개, Screen의 useEffect 2개, Section의 API import 4개(장소 영역 3, 제보 영역 1), 릴스 상세의 `onReported` 12곳. 결과: 모두 0. props는 `ReelPlacesSection` 11 → 5, `ReelCaptionOverlay` 12 → 5, `ReelCollapsedCaption` 9 → 6, `ReelPostImage` 4 → 1, `ReelTopBar` 3 → 2. 화면 크기, 안전 영역, 접힌 시트의 위치(`collapsedTop`)를 받는 props는 컴포넌트 5개에 11개 → 0개(기준 커밋에서 `number`로 받는 props가 모두 이 값이었다. 애니메이션 값 `sheetTop`은 `ReelCaptionSection`과 `ReelCollapsedCaption`이 그대로 받는다). 빈 줄을 뺀 줄 수는 `ReelDetailScreen` 355 → 150, `ReelPlacesSection` 302 → 196, `ReelReportSection` 124 → 86. 렌더 수는 변화 없음. 앱 코드 전체 LOC는 86줄 늘었다(훅 파일 3개, `ReelCaptionSection`, `reportedReelStore`, `getPostImageFrame`의 import, 타입, 반환값, 그리고 두 번째 `PanResponder`). `App.tsx`는 렌더 수 테스트가 없다. 보관함과 히스토리에 넘기는 `onOpenReel`은 `useCallback`에서 `setReelDetail`로 바뀌었고, 둘 다 렌더마다 새로 만들어지지 않는다.
 
 ## 결정 기록
 - 2026-12-28 · 이슈 #827을 만들고 브랜치를 `refactor/#827`로, 기준 커밋을 `e1b183ec`로 둠 · 그 사이 #808이 머지돼 최신 `refactor/#756`에서 시작했다. 기본값(fe-dev와 갈라진 지점)은 기준 1 작업까지 섞인다
@@ -158,3 +159,8 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-28 · `ReelPostImage`와 `ReelTopBar`는 이번에 바꾸지 않음 · 이번에 정한 범위는 두 캡션이다. 이 둘도 화면 크기나 안전 영역을 Screen에서 props로 받는다. 직접 읽게 하면 props가 4개에서 1개, 3개에서 2개가 되고, 임시로 바꿔 보니 그린 결과가 같았다. 포도에게 알렸다(같은 날 두 컴포넌트도 바꿨다)
 - 2026-12-28 · `ReelPostImage`의 props를 4개에서 1개로, `ReelTopBar`의 props를 3개에서 2개로 줄임(포도 결정) · `windowWidth`와 `insets.top`은 Screen이 쓰지 않고 넘기려고만 읽었다. 두 캡션과 같은 이유로 직접 읽게 했다. 이전 버튼과 원본 버튼이 아래쪽 안전 영역을 써도 테스트가 모두 통과해서, 위치를 보는 테스트를 바꾸기 전 코드에서 먼저 통과시켰다
 - 2026-12-28 · 훅 `useReelSheet`의 인자 5개는 그대로 둠(포도 결정) · `analytics`와 `expandedTop`은 Screen도 직접 쓰는 값이다. 훅이 직접 읽게 하면 인자는 2개가 되지만 Screen과 훅이 같은 값을 두 번 읽는다
+- 2026-12-29 · PR #834를 `refactor/#756`으로 올림(포도 결정) · 실기기 확인은 PR을 올린 뒤에 했다
+- 2026-12-30 · 14단계의 확인을 iPhone 15와 iOS 시뮬레이터로 나눠 함 · 포도가 iPhone 15에서 시트 끌기, 아래로 당겨 닫기, VoiceOver, 북마크, 제보하고 나갔다가 다시 열기를 봤다. 눌러서 펼치고 접기와 릴스보다 짧은 사진의 위치는 시뮬레이터에서 봤다. Android는 확인하지 않았다
+- 2026-12-30 · 북마크가 느리게 느껴지는 문제를 이슈 #836으로 나눔(포도 결정) · 응답을 받은 뒤에 아이콘을 바꾸는 방식은 이 작업 전에도 같았다. 이번 범위는 코드의 자리를 옮기는 것이다
+- 2026-12-30 · Screen의 `useRef` 개수를 12개에서 14개로 고침 · 세는 식이 `useRef\(`라 `useRef<RNText>(`처럼 타입이 붙은 2개를 빠뜨렸다. 식을 `useRef[(<]`로 바꿨다. 결과가 0개인 것은 같다
+- 2026-12-30 · 기록 문서 `docs/refactor-log/2026-12-30-pr834-reel-detail-criterion2.md`를 씀(포도 결정)
