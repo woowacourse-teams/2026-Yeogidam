@@ -450,23 +450,22 @@ Gemini의 반환 순서대로 검색하고 중복 제거 후에도 처음 발견
 ### 테스트로 규칙 확인하기
 
 - [MediaExtractionPipelineIntegrationTest](../src/test/java/com/yeogidam/media/extraction/service/MediaExtractionPipelineIntegrationTest.java): 부분 매칭 성공, 결과 재사용, 캡션 단서로 카카오에서 못 찾을 때의 첨부 분석, 지정 작성자 예외, 캡션과 첨부 모두 빈 결과일 때 지도 미호출, 실패 기록, 저장 롤백.
-- [KakaoDomesticPlaceSearcherTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/KakaoDomesticPlaceSearcherTest.java): 원문 우선 후 보정명 재검색, 같은 이름 중복 방지, 지역 우선순위, 주소 반경 검색, 카테고리와 무관한 첫 유효 결과 선택과 오류 응답 처리.
-- [GoldenSetEvaluationTest](../src/test/java/com/yeogidam/media/extraction/eval/GoldenSetEvaluationTest.java): 검증 상태별 채점, 정상 빈 결과와 실패의 구분, 정답 별칭과 완료된 원시 실행의 보존.
-- [GeminiPlaceSearchHintExtractorTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/GeminiPlaceSearchHintExtractorTest.java): 캡션 요청 스키마, 원문과 보정명 보존, 응답 검증, 예비 key 전환과 건너뛰는 시간.
+- [KakaoDomesticPlaceSearcherTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/KakaoDomesticPlaceSearcherTest.java): 원문 우선 검색과 다음 이름 재검색, 같은 이름 중복 방지, 지역 우선순위, 주소 반경 검색, 이름이 다른 가게 거부와 오류 응답 처리.
+- [DomesticPlaceMatcherTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/DomesticPlaceMatcherTest.java): 이름, 지점, 지역, 건물 주소로 같은 가게인지 가리는 기준.
+- [SearchAreaTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/SearchAreaTest.java): 거리와 주소의 지역 이름으로 위치 안의 장소인지 가리는 기준.
+- [BuildingAddressTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/BuildingAddressTest.java): 표기가 다른 건물 주소의 비교.
+- [DomesticGoldenSetScoringTest](../src/test/java/com/yeogidam/media/extraction/eval/DomesticGoldenSetScoringTest.java): 국내 골든셋의 이름과 장소 채점, 지점만 다른 이름과 실행 실패의 구분.
+- [GeminiPlaceSearchHintExtractorTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/GeminiPlaceSearchHintExtractorTest.java): 캡션 요청 스키마, 원문과 검색용 이름 보존, 응답 검증, 예비 key 전환과 건너뛰는 시간.
 - [InstagramMediaSourceReaderTest](../src/test/java/com/yeogidam/media/instagram/infrastructure/InstagramMediaSourceReaderTest.java): 캐러셀 순서와 누락 처리, 릴스 썸네일 이후 원본 조회.
 - [InstagramMediaDownloaderTest](../src/test/java/com/yeogidam/media/instagram/infrastructure/InstagramMediaDownloaderTest.java): 원본 유형 검증과 임시 파일 정리.
 - [GeminiFileClientTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/GeminiFileClientTest.java): 파일 업로드, 처리 대기, 시간 초과 시 정리.
 - [GeminiMediaExtractionTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/GeminiMediaExtractionTest.java): 업로드 순서, 중단된 응답 거절, 실패 시 정리.
-- [GeminiMediaExtractionLiveTest](../src/test/java/com/yeogidam/media/extraction/infrastructure/GeminiMediaExtractionLiveTest.java): 실제 외부 API를 사용하는 검증. `YEOGIDAM_GEMINI_SMOKE=true`일 때만 실행하며 API 비용이 발생한다.
 
-일반 테스트는 입력과 응답을 통제해서 코드의 분기를 검증한다. 실제 게시물의 접근 가능성이나 Gemini의 의미 해석 정확도는 실제 API 테스트와 별도로 확인해야 한다.
+일반 테스트는 입력과 응답을 통제해서 코드의 분기를 검증한다. 실제 게시물의 접근 가능성이나 Gemini의 의미 해석 정확도는 [골든셋 평가](../eval/README.md)로 따로 확인한다.
 
 ### 실제 골든셋 평가 결과
 
-2026-10-18 03:40 KST 완료 평가에서 원문 우선 검색을 실제 Gemini 분석과 함께 검증했다.
-C001~C004는 첫 실행에서 보존하고, 키 교체 후 C005~C040을 재실행한 두 구간의 결합 결과다.
-검증 완료 28건의 정답 46곳 중 43곳(93.5%)을 찾았고 오탐 4곳, 게시물 완전 일치 23/28이다.
-전체 40건의 수집 실패 0건, 처리 실패 0건이다.
-미확정 10건과 원본 미확보 2건은 정답률 집계에서 제외한다. C024/C026은 같은 장소 카드의 재게시물이다.
-검색 순서 외에 모델 변동과 캡션 성공에 따른 첨부 진입 변화도 있으므로 전후 차이를 단일 원인으로 설명하지 않는다.
-[채점표](../eval/results/summary.md)와 [원시 결과](../eval/results/both.json)에서 사례별 예측과 실행 근거를 확인할 수 있다.
+2026-12-29에 국내 골든셋 40건을 `gemini-3.5-flash-lite`로 돌려 38건이 최종 통과했다.
+나머지 2건(G5-03, G6-05)은 Gemini 서버 과부하(503)로 답을 받지 못했고, 다시 돌려 모두 통과했다.
+예비 key와 Google Places는 쓰지 않았다. 게시물마다 한 번씩 돌린 결과라 다음 실행에서 달라질 수 있다.
+[채점표](../eval/results/domestic-summary.md)와 [원시 결과](../eval/results/domestic.json)는 첫 실행의 기록이다. 고른 기준과 채점 방법은 [골든셋 평가](../eval/README.md)에 있다.

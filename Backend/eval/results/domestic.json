@@ -1,0 +1,1951 @@
+{
+  "schemaVersion" : 1,
+  "runner" : "java-operational-domestic",
+  "recordedAt" : "2026-12-29T07:56:24.331405Z",
+  "model" : "gemini-3.5-flash-lite",
+  "rows" : [ {
+    "caseId" : "G1-01",
+    "url" : "https://www.instagram.com/p/Df8o_3pE2-2/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 9.177,
+    "hints" : [ {
+      "nameInCaption" : "강화통통생고기 논현점",
+      "searchNames" : [ "강화통통생고기" ],
+      "searchQueries" : [ "강화통통생고기 논현점 서울 강남구 도산대로30길 12 1층", "강화통통생고기 논현점", "강화통통생고기 논현동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 강남구 도산대로30길 12 1층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "논현동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "✔강화통통생고기 논현점"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:1990209305" ],
+    "predictedPlaceNames" : [ "강화통통생고기 논현점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G1-02",
+    "url" : "https://www.instagram.com/p/DgKVZB2D1_O/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 7.169,
+    "hints" : [ {
+      "nameInCaption" : "책보냥",
+      "searchNames" : [ ],
+      "searchQueries" : [ "책보냥 성북구 성북로10가길 21", "책보냥 성북동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "성북구 성북로10가길 21",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "성북동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "🐈‍⬛ 책보냥"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:268110403" ],
+    "predictedPlaceNames" : [ "책보냥" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G1-03",
+    "url" : "https://www.instagram.com/p/Dd6SltDpVEY/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 5.229,
+    "hints" : [ {
+      "nameInCaption" : "브리비트 성수",
+      "searchNames" : [ "브리비트" ],
+      "searchQueries" : [ "브리비트 성수 서울 성동구 상원6길 5-1", "브리비트 성수" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 성동구 상원6길 5-1",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "성수동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍브리비트 성수"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:49642900" ],
+    "predictedPlaceNames" : [ "브리비트 성수" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G1-04",
+    "url" : "https://www.instagram.com/p/Dfjj6tjIHoF/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 8.89,
+    "hints" : [ {
+      "nameInCaption" : "놀러와포차",
+      "searchNames" : [ ],
+      "searchQueries" : [ "놀러와포차 서울 중구 다산로39길 11-11", "놀러와포차 신당동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 중구 다산로39길 11-11",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "신당동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 업체명 : 놀러와포차"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:21324865" ],
+    "predictedPlaceNames" : [ "포차놀러와" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G1-05",
+    "url" : "https://www.instagram.com/p/DhAkZxogOKQ/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 11.125,
+    "hints" : [ {
+      "nameInCaption" : "누이닭&할매펍",
+      "searchNames" : [ "누이닭&할미펍" ],
+      "searchQueries" : [ "누이닭&할매펍 인천 남동구 인주대로604번길 83 1층 101호 코너 누이닭&할미펍", "누이닭&할매펍 구월동", "누이닭&할매펍 인천" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "인천 남동구 인주대로604번길 83 1층 101호 코너 누이닭&할미펍",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "구월동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍누이닭&할매펍"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:556035500" ],
+    "predictedPlaceNames" : [ "누이닭&할미펍" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G2-01",
+    "url" : "https://www.instagram.com/p/DgFe49xSd6x/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 11.955,
+    "hints" : [ {
+      "nameInCaption" : "안동 공유서재 공간의 완성",
+      "searchNames" : [ "공간의 완성" ],
+      "searchQueries" : [ "안동 공유서재 공간의 완성", "공간의 완성 안동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "안동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 안동 공유서재 공간의 완성"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:1936120601" ],
+    "predictedPlaceNames" : [ "공간의완성" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G2-02",
+    "url" : "https://www.instagram.com/p/DeGLlqIJl1S/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 10.11,
+    "hints" : [ {
+      "nameInCaption" : "고돈상회",
+      "searchNames" : [ ],
+      "searchQueries" : [ "고돈상회 장성" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "장성",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "그냥 장성의 고돈상회임"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:687691058" ],
+    "predictedPlaceNames" : [ "고돈상회" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G2-03",
+    "url" : "https://www.instagram.com/p/DgeTLExMlrB/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 8.95,
+    "hints" : [ {
+      "nameInCaption" : "태태반점",
+      "searchNames" : [ ],
+      "searchQueries" : [ "태태반점 대구 수성구 황금동", "태태반점 대구 황금동", "태태반점" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "대구 수성구 황금동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "어린이세상역 근처에 위치한 태태반점에 다녀왔습니다."
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:535053681" ],
+    "predictedPlaceNames" : [ "태태 반점 수성직영점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G2-04",
+    "url" : "https://www.instagram.com/p/Dd5Hie0icKV/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 6.298,
+    "hints" : [ {
+      "nameInCaption" : "송계송림숲해변",
+      "searchNames" : [ ],
+      "searchQueries" : [ "송계송림숲해변", "송계송림숲해변 무안", "송계송림숲해변 전남" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "무안",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍송계송림숲해변"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:1086378455" ],
+    "predictedPlaceNames" : [ "송계 송림숲 해변" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G2-05",
+    "url" : "https://www.instagram.com/p/Del_0PzzmvS/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 5.996,
+    "hints" : [ {
+      "nameInCaption" : "우동키노야 금천구청점",
+      "searchNames" : [ "우동키노야" ],
+      "searchQueries" : [ "우동키노야 금천구청점", "우동키노야 금천구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "금천구",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "-우동키노야 금천구청점"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:945213754" ],
+    "predictedPlaceNames" : [ "우동키노야 금천구청역점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G3-01",
+    "url" : "https://www.instagram.com/p/Dd96_agzk4P/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 7.363,
+    "hints" : [ {
+      "nameInCaption" : "뚱땅찌개&갈비찜 광산점",
+      "searchNames" : [ "뚱땅찌개&갈비찜" ],
+      "searchQueries" : [ "뚱땅찌개&갈비찜 광산점 전남 광주 광산구 임방울대로826번길 15 1층", "뚱땅찌개&갈비찜 광산점 광주 첨단" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "전남 광주 광산구 임방울대로826번길 15 1층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "광주 첨단",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 뚱땅찌개&갈비찜 광산점"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "뚱땅찌개&갈비찜 전남대 본점",
+      "searchNames" : [ "뚱땅찌개&갈비찜" ],
+      "searchQueries" : [ "뚱땅찌개&갈비찜 전남대 본점 전남광주 북구 서양로 31 1층", "뚱땅찌개&갈비찜 전남대 본점 광주 북구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "전남광주 북구 서양로 31 1층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "광주 북구",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 뚱땅찌개&갈비찜 전남대 본점"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:117792495", "K:1434986865" ],
+    "predictedPlaceNames" : [ "뚱땅찌개&갈비찜 광산점", "뚱땅찌개&갈비찜 본점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G3-02",
+    "url" : "https://www.instagram.com/p/DcnZ9uIyG-e/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 7.393,
+    "hints" : [ {
+      "nameInCaption" : "오죽이네",
+      "searchNames" : [ ],
+      "searchQueries" : [ "오죽이네 서울 종로구 돈화문로11가길 25", "오죽이네 종로" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 돈화문로11가길 25",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "종로",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍오죽이네"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "수정식당",
+      "searchNames" : [ ],
+      "searchQueries" : [ "수정식당 서울 종로구 삼일대로20길 15", "수정식당 종로" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 삼일대로20길 15",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "종로",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍수정식당"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "엄용백 돼지국밥 종각점",
+      "searchNames" : [ "엄용백 돼지국밥" ],
+      "searchQueries" : [ "엄용백 돼지국밥 종각점 서울 종로구 인사동3길 20", "엄용백 돼지국밥 종각점 종로" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 인사동3길 20",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "종로",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍엄용백 돼지국밥 종각점"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "효제루",
+      "searchNames" : [ ],
+      "searchQueries" : [ "효제루 서울 종로구 대학로 18 1층", "효제루 종로" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 대학로 18 1층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "종로",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍효제루"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:16734831", "K:2109438998", "K:416934208", "K:1714070297" ],
+    "predictedPlaceNames" : [ "오죽이네", "수정식당", "엄용백돼지국밥 종각점", "효제루" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G3-03",
+    "url" : "https://www.instagram.com/p/Dgv0dnDgFvs/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 7.166,
+    "hints" : [ {
+      "nameInCaption" : "니케분식",
+      "searchNames" : [ ],
+      "searchQueries" : [ "니케분식 경기 파주시 파주읍 우계로 361-1", "니케분식 파주 문산" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "경기 파주시 파주읍 우계로 361-1",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "파주 문산",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "① 니케분식"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "곤수커피",
+      "searchNames" : [ ],
+      "searchQueries" : [ "곤수커피 경기 파주시 파주읍 샛봉우재길 270-6 2층", "곤수커피 파주 문산" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "경기 파주시 파주읍 샛봉우재길 270-6 2층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "파주 문산",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "② 곤수커피"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "엘르가든 베이커리",
+      "searchNames" : [ ],
+      "searchQueries" : [ "엘르가든 베이커리 경기 파주시 문산읍 우계로 472 상가 102호", "엘르가든 베이커리 파주 문산" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "경기 파주시 문산읍 우계로 472 상가 102호",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "파주 문산",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "③ 엘르가든 베이커리"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "은하장",
+      "searchNames" : [ ],
+      "searchQueries" : [ "은하장 경기 파주시 문산읍 문향로 78 뮤직갤러리", "은하장 파주 문산" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "경기 파주시 문산읍 문향로 78 뮤직갤러리",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "파주 문산",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "④ 은하장"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:176729179", "K:2033013956", "K:29956387", "K:11171200" ],
+    "predictedPlaceNames" : [ "니케분식", "곤수커피", "엘르가든 베이커리", "은하장" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G3-04",
+    "url" : "https://www.instagram.com/p/DflhrmynwOE/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 9.156,
+    "hints" : [ {
+      "nameInCaption" : "키친갈매기",
+      "searchNames" : [ ],
+      "searchQueries" : [ "키친갈매기 서울 마포구 포은로 73 2층", "키친갈매기 망원동" ],
+      "accountHints" : [ "@galmegi_kitchen" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 마포구 포은로 73 2층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "망원동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 키친갈매기"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "치쿠린 서울",
+      "searchNames" : [ "치쿠린" ],
+      "searchQueries" : [ "치쿠린 서울 서울 마포구 동교로 155 2층", "치쿠린 서울 홍대" ],
+      "accountHints" : [ "@chikurin_seoul" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 마포구 동교로 155 2층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "홍대",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 치쿠린 서울"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "남산요이",
+      "searchNames" : [ ],
+      "searchQueries" : [ "남산요이 서울 용산구 한강대로46길 19 2층", "남산요이 용산" ],
+      "accountHints" : [ "@namsan_yoi.kyum" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 용산구 한강대로46길 19 2층",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "용산",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 남산요이"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:1373294203", "K:1515961030", "K:2070616831" ],
+    "predictedPlaceNames" : [ "키친갈매기", "치쿠린 서울", "남산요이" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G3-05",
+    "url" : "https://www.instagram.com/p/DgJWgBUzsfx/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 10.384,
+    "hints" : [ {
+      "nameInCaption" : "커피원",
+      "searchNames" : [ ],
+      "searchQueries" : [ "커피원 서울 종로구 새문안로3길 12 지하1층 20호", "커피원 광화문" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 새문안로3길 12 지하1층 20호",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "광화문",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍장소: 커피원"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "스코프 2호점",
+      "searchNames" : [ "스코프" ],
+      "searchQueries" : [ "스코프 2호점 서울 종로구 자하문로7길 54", "스코프 2호점 서촌" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 자하문로7길 54",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "서촌",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍장소: 스코프 2호점"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "효자베이커리",
+      "searchNames" : [ ],
+      "searchQueries" : [ "효자베이커리 서울 종로구 필운대로 54", "효자베이커리 서촌" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 필운대로 54",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "서촌",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍장소: 효자베이커리"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "라파리나 서촌본점",
+      "searchNames" : [ "라파리나" ],
+      "searchQueries" : [ "라파리나 서촌본점 서울 종로구 자하문로 44 라파리나", "라파리나 서촌본점 서촌" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 자하문로 44 라파리나",
+        "basis" : "CAPTION"
+      }, {
+        "type" : "REGION",
+        "value" : "서촌",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍장소: 라파리나 서촌본점"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:145128148", "K:795337625", "K:9625635", "K:320328582" ],
+    "predictedPlaceNames" : [ "커피원", "스코프 서촌2호점", "효자베이커리", "라파리나" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G4-01",
+    "url" : "https://www.instagram.com/p/DgTi3O4TiDe/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 6.191,
+    "hints" : [ {
+      "nameInCaption" : "페이퍼레리아",
+      "searchNames" : [ ],
+      "searchQueries" : [ "페이퍼레리아 합정", "페이퍼레리아 마포구 합정" ],
+      "accountHints" : [ "@papereria.official" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "합정",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "▫️페이퍼레리아 (@papereria.official)"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "진부책방스튜디오",
+      "searchNames" : [ ],
+      "searchQueries" : [ "진부책방스튜디오 합정", "진부책방스튜디오 마포구 합정" ],
+      "accountHints" : [ "@jinbubooks" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "합정",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "▫️진부책방스튜디오 (@jinbubooks)"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "폴리 합정",
+      "searchNames" : [ "폴리" ],
+      "searchQueries" : [ "폴리 합정", "폴리 합정 마포구" ],
+      "accountHints" : [ "@poly_cafe" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "합정",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "▫️폴리 합정 (@poly_cafe)"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "땡스북스",
+      "searchNames" : [ ],
+      "searchQueries" : [ "땡스북스 합정", "땡스북스 마포구 합정" ],
+      "accountHints" : [ "@thanksbooks" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "합정",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "▫️땡스북스 (@thanksbooks)"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "롤드페인트",
+      "searchNames" : [ ],
+      "searchQueries" : [ "롤드페인트 합정", "롤드페인트 마포구 합정" ],
+      "accountHints" : [ "@rolled_paint" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "합정",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "▫️롤드페인트 (@rolled_paint)"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:1580765721", "K:249011741", "K:319039847", "K:13312633", "K:725960166" ],
+    "predictedPlaceNames" : [ "페이퍼레리아", "진부책방스튜디오", "폴리 합정", "땡스북스", "롤드페인트" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G4-02",
+    "url" : "https://www.instagram.com/p/DfW-xOrpd7C/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 6.109,
+    "hints" : [ {
+      "nameInCaption" : "미로미로 홍대점",
+      "searchNames" : [ ],
+      "searchQueries" : [ "미로미로 홍대점 홍대", "미로미로 홍대점" ],
+      "accountHints" : [ "@miromiro_official" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "홍대",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 미로미로 홍대점 @miromiro_official"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "뉴뉴하우스 홍대점",
+      "searchNames" : [ ],
+      "searchQueries" : [ "뉴뉴하우스 홍대점 홍대", "뉴뉴하우스 홍대점" ],
+      "accountHints" : [ "@nyunyu.official" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "홍대",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍 뉴뉴하우스 홍대점 @nyunyu.official"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:158250796", "K:1731940500" ],
+    "predictedPlaceNames" : [ "미로미로 홍대점", "뉴뉴하우스 홍대점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G4-03",
+    "url" : "https://www.instagram.com/p/DeQG0BbTIxT/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 7.666,
+    "hints" : [ {
+      "nameInCaption" : "자매식당",
+      "searchNames" : [ ],
+      "searchQueries" : [ "자매식당 남대문" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "남대문",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "📍자매식당"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "몬티스트랩커피",
+      "searchNames" : [ ],
+      "searchQueries" : [ "몬티스트랩커피 남대문" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "남대문",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "건너편 #몬티스트랩커피 도 추천 꾹"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:20750017", "K:1199407501" ],
+    "predictedPlaceNames" : [ "자매식당", "몬티스트 랩 커피" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G4-04",
+    "url" : "https://www.instagram.com/p/DgeWGILgabB/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 11.052,
+    "hints" : [ {
+      "nameInCaption" : "뮤지엄 산",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "사유원",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "리움미술관",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "방주교회",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "DDP",
+      "searchNames" : [ "동대문디자인플라자" ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "아모레퍼시픽 본사",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "F1963",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "뮤지엄 산과 사유원부터 리움미술관, 방주교회, DDP, 아모레퍼시픽 본사, F1963까지 저마다 다른 건축의 매력을 만날 수 있습니다."
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:21674777", "K:1901668504", "K:10427225", "K:27004813", "K:25022134", "K:16528854", "K:1440701601" ],
+    "predictedPlaceNames" : [ "뮤지엄산", "사유원", "리움미술관", "방주교회", "동대문디자인플라자", "아모레퍼시픽", "F1963" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G4-05",
+    "url" : "https://www.instagram.com/p/De_v5L2k2xc/",
+    "stage" : "ok",
+    "path" : "캡션",
+    "seconds" : 7.523,
+    "hints" : [ {
+      "nameInCaption" : "라이팅룸",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "① 라이팅룸"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "계절책방 낮과밤",
+      "searchNames" : [ "계절책방" ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "② 계절책방 낮과밤"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "필담",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "③ 필담"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "여가시간",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "④ 여가시간"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "커피집이공",
+      "searchNames" : [ ],
+      "searchQueries" : [ ],
+      "accountHints" : [ ],
+      "locationHints" : [ ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "CAPTION",
+        "text" : "⑤ 커피집이공"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:286919534", "K:1726513411", "K:1055053824", "K:1844212116", "K:1554012701" ],
+    "predictedPlaceNames" : [ "라이팅룸", "계절책방낮과밤", "필담 망원", "여가시간", "커피집 이공" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G5-01",
+    "url" : "https://www.instagram.com/p/DgXFa_SgoBF/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 22.612,
+    "hints" : [ {
+      "nameInCaption" : "가인미가",
+      "searchNames" : [ "가인미가 마곡점" ],
+      "searchQueries" : [ "가인미가 마곡", "가인미가 마곡점" ],
+      "accountHints" : [ "@gainmiga_magok" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "마곡",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "가인미가"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:1133061445" ],
+    "predictedPlaceNames" : [ "가인미가 마곡점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G5-02",
+    "url" : "https://www.instagram.com/p/DcS-3odAxxj/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 25.596,
+    "hints" : [ {
+      "nameInCaption" : "민낙지",
+      "searchNames" : [ ],
+      "searchQueries" : [ "민낙지 안산", "민낙지 스타플라자" ],
+      "accountHints" : [ "@min_nak_jiji" ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "안산",
+        "basis" : "VIDEO"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "민낙지"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:276107165" ],
+    "predictedPlaceNames" : [ "민낙지 성포점" ],
+    "geminiVerdict" : "BRANCH_ONLY",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G5-03",
+    "url" : "https://www.instagram.com/p/DgFb4wdtBjD/",
+    "stage" : "처리 실패: 장소 정보를 처리하지 못했어요 <- 503 Service Unavailable: \"{<EOL>  \"error\": {<EOL>    \"code\": 503,<EOL>    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",<EOL>    \"status\": \"UNAVAILABLE\"<EOL>  }<EOL>}<EOL>\"",
+    "path" : "캡션→첨부",
+    "seconds" : 18.678,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "FAIL",
+    "finalPassed" : false
+  }, {
+    "caseId" : "G5-04",
+    "url" : "https://www.instagram.com/p/Dgbv46kBwFM/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 24.164,
+    "hints" : [ {
+      "nameInCaption" : "숲속한방랜드",
+      "searchNames" : [ ],
+      "searchQueries" : [ "숲속한방랜드", "숲속한방랜드 서울" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "서울",
+        "basis" : "VIDEO"
+      }, {
+        "type" : "ADDRESS",
+        "value" : "봉원사길 75-7",
+        "basis" : "VIDEO"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "서울 근교 개쩌는 숲속한방랜드"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:7963443" ],
+    "predictedPlaceNames" : [ "숲속한방랜드 본점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G5-05",
+    "url" : "https://www.instagram.com/p/De3l3k9RPrJ/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 23.477,
+    "hints" : [ {
+      "nameInCaption" : "서울간짬뽕",
+      "searchNames" : [ "서울간짬뽕 수원영통" ],
+      "searchQueries" : [ "서울간짬뽕 수원 영통", "서울간짬뽕 수원시 영통구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "수원 영통",
+        "basis" : "VIDEO"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "서울간짬뽕"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:333609499" ],
+    "predictedPlaceNames" : [ "서울간짬뽕" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G6-01",
+    "url" : "https://www.instagram.com/p/Dge31hAhfJ0/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 24.076,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G6-02",
+    "url" : "https://www.instagram.com/p/Dd-5qAMxoqi/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 22.837,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G6-03",
+    "url" : "https://www.instagram.com/p/DhE8DgZyueE/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 32.989,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G6-04",
+    "url" : "https://www.instagram.com/p/DhB5P-rRIGK/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 25.858,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G6-05",
+    "url" : "https://www.instagram.com/p/DgzEz0gSKsz/",
+    "stage" : "처리 실패: 장소 정보를 처리하지 못했어요 <- 503 Service Unavailable: \"{<EOL>  \"error\": {<EOL>    \"code\": 503,<EOL>    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",<EOL>    \"status\": \"UNAVAILABLE\"<EOL>  }<EOL>}<EOL>\"",
+    "path" : "캡션→첨부",
+    "seconds" : 30.597,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "FAIL",
+    "finalPassed" : false
+  }, {
+    "caseId" : "G7-01",
+    "url" : "https://www.instagram.com/p/Dg6dkIog4MZ/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 19.045,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G7-02",
+    "url" : "https://www.instagram.com/p/DgxGbjRJDXJ/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 18.001,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G7-03",
+    "url" : "https://www.instagram.com/p/DdvzIcQpBPo/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 22.421,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G7-04",
+    "url" : "https://www.instagram.com/p/DfR1OKpsnhH/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 31.402,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G7-05",
+    "url" : "https://www.instagram.com/p/DgPmAPdP3jP/",
+    "stage" : "추출 0건",
+    "path" : "캡션→첨부",
+    "seconds" : 24.343,
+    "hints" : [ ],
+    "predictedPlaceIds" : [ ],
+    "predictedPlaceNames" : [ ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G8-01",
+    "url" : "https://www.instagram.com/p/DfrPRQUMy4M/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 22.864,
+    "hints" : [ {
+      "nameInCaption" : "삼청동수제비",
+      "searchNames" : [ ],
+      "searchQueries" : [ "삼청동수제비 삼청동", "삼청동수제비 종로구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "삼청동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "삼청동 수제비"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "PKM 가든 레스토랑",
+      "searchNames" : [ "PKM 갤러리" ],
+      "searchQueries" : [ "PKM 가든 레스토랑 삼청동", "PKM 가든 레스토랑 종로구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "삼청동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "PKM 가든 레스토랑"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "슬로우파크",
+      "searchNames" : [ ],
+      "searchQueries" : [ "슬로우파크 삼청동", "슬로우파크 종로구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "REGION",
+        "value" : "삼청동",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "슬로우파크"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:13559837", "K:1871429394", "K:27278291" ],
+    "predictedPlaceNames" : [ "삼청동수제비", "PKM가든레스토랑", "슬로우파크" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G8-02",
+    "url" : "https://www.instagram.com/p/DYjz0kpibTf/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 39.675,
+    "hints" : [ {
+      "nameInCaption" : "꾸드뱅",
+      "searchNames" : [ ],
+      "searchQueries" : [ "꾸드뱅 대전 유성구 지족동로 146 1,2층", "꾸드뱅 대전" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "대전 유성구 지족동로 146 1,2층",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "대전",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "꾸드뱅 대전 유성구 지족동로 146 1,2층"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "리저트베이크샵",
+      "searchNames" : [ ],
+      "searchQueries" : [ "리저트베이크샵 대전 유성구 노은서로 112번길 84 1층 101호", "리저트베이크샵 대전" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "대전 유성구 노은서로 112번길 84 1층 101호",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "대전",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "리저트베이크샵 대전 유성구 노은서로 112번길 84 1층 101호"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "하레하레",
+      "searchNames" : [ ],
+      "searchQueries" : [ "하레하레 대전 서구 둔산로 155 크로바아파트 제상가동 1층", "하레하레 대전" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "대전 서구 둔산로 155 크로바아파트 제상가동 1층",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "대전",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "하레하레 대전 서구 둔산로 155 크로바아파트 제상가동 1층"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "아도레",
+      "searchNames" : [ "아도레 크로와상" ],
+      "searchQueries" : [ "아도레 대전 유성구 노은로 150 드래곤랜드 110호", "아도레 대전" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "대전 유성구 노은로 150 드래곤랜드 110호",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "대전",
+        "basis" : "CAPTION"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "아도레 대전 유성구 노은로 150 드래곤랜드 110호"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:27558110", "K:441209131", "K:10093756", "K:502229065" ],
+    "predictedPlaceNames" : [ "꾸드뱅", "리저트베이크샵", "하레하레 둔산점", "아도레크로와상" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G8-03",
+    "url" : "https://www.instagram.com/p/DfOZhDpicgP/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 52.781,
+    "hints" : [ {
+      "nameInCaption" : "낫어사우나",
+      "searchNames" : [ ],
+      "searchQueries" : [ "낫어사우나 서울특별시 용산구 한남대로21길 20", "낫어사우나 한남동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울특별시 용산구 한남대로21길 20",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "한남동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "낫어사우나"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "스테레오포닉 사운드",
+      "searchNames" : [ ],
+      "searchQueries" : [ "스테레오포닉 사운드 서울 중구 동호로 218", "스테레오포닉 사운드 중구" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 중구 동호로 218",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "중구",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "스테레오포닉 사운드"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "포스톤즈 삼청",
+      "searchNames" : [ "포스톤즈" ],
+      "searchQueries" : [ "포스톤즈 삼청 서울 종로구 삼청로 103-4", "포스톤즈 삼청 삼청동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 종로구 삼청로 103-4",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "삼청동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "포스톤즈 삼청"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "구미 베가하우스",
+      "searchNames" : [ "베가하우스" ],
+      "searchQueries" : [ "구미 베가하우스 경북 구미시 문장로 14", "구미 베가하우스 구미" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "경북 구미시 문장로 14",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "구미",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "구미 베가하우스"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "하이퍼슨",
+      "searchNames" : [ ],
+      "searchQueries" : [ "하이퍼슨 경기 화성시 만세구 꽃내음2길 3-6", "하이퍼슨 화성" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "경기 화성시 만세구 꽃내음2길 3-6",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "화성",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "하이퍼슨"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "공원스크립트 가로수길",
+      "searchNames" : [ "공원스크립트" ],
+      "searchQueries" : [ "공원스크립트 가로수길 서울 강남구 가로수길 49-1", "공원스크립트 가로수길 가로수길" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서울 강남구 가로수길 49-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "가로수길",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "공원스크립트 가로수길"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:901821285", "K:1638703342", "K:1847969794", "K:556225209", "K:483881676", "K:960257252" ],
+    "predictedPlaceNames" : [ "낫어사우나", "스테레오포닉사운드", "포스톤즈 커피로스터스 삼청점", "베가하우스", "하이퍼슨", "공원스크립트 가로수길점" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G8-04",
+    "url" : "https://www.instagram.com/p/De3Al9Dkl1b/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 64.115,
+    "hints" : [ {
+      "nameInCaption" : "코모커피",
+      "searchNames" : [ ],
+      "searchQueries" : [ "코모커피 제주시 건주로4길 6-1", "코모커피 도련일동" ],
+      "accountHints" : [ "@como.coffee.jeju" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "제주시 건주로4길 6-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "도련일동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "코모커피"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "리부아르",
+      "searchNames" : [ ],
+      "searchQueries" : [ "리부아르 제주시 애월읍 애월해안로 686", "리부아르 애월읍" ],
+      "accountHints" : [ "@liboire_cafe" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "제주시 애월읍 애월해안로 686",
+        "basis" : "VIDEO"
+      }, {
+        "type" : "REGION",
+        "value" : "애월읍",
+        "basis" : "VIDEO"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "VIDEO",
+        "text" : "리부아르"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "택하다 커피",
+      "searchNames" : [ ],
+      "searchQueries" : [ "택하다 커피 서귀포시 표선면 원님로652번길 118", "택하다 커피 표선면" ],
+      "accountHints" : [ "@baristag_coffee_jeju" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서귀포시 표선면 원님로652번길 118",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "표선면",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "택하다 커피"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "야커피",
+      "searchNames" : [ ],
+      "searchQueries" : [ "야커피 제주시 중앙로7길 25", "야커피 일도일동" ],
+      "accountHints" : [ "@ihope_y.a.h" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "제주시 중앙로7길 25",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "일도일동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "야커피"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "오버더윈도우",
+      "searchNames" : [ ],
+      "searchQueries" : [ "오버더윈도우 서귀포시 태평로 379-1", "오버더윈도우 서귀동" ],
+      "accountHints" : [ "@cafe_overthewindow" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서귀포시 태평로 379-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "서귀동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "오버더윈도우"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "줄라이앤어거스트",
+      "searchNames" : [ ],
+      "searchQueries" : [ "줄라이앤어거스트 제주시 한경면 낙원로 93", "줄라이앤어거스트 한경면" ],
+      "accountHints" : [ "@7uly_au8ust" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "제주시 한경면 낙원로 93",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "한경면",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "줄라이앤어거스트"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "덴드리",
+      "searchNames" : [ ],
+      "searchQueries" : [ "덴드리 서귀포시 성산읍 삼달로 28-1", "덴드리 성산읍" ],
+      "accountHints" : [ "@cafe.dendri" ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "서귀포시 성산읍 삼달로 28-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "성산읍",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "덴드리"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:622193243", "K:2128096811", "K:802632260", "K:11788743", "K:1191527008", "K:1061236803", "K:160318816" ],
+    "predictedPlaceNames" : [ "코모커피", "리부아르", "택하다, 커피", "야커피", "오버더윈도우", "줄라이앤어거스트", "덴드리" ],
+    "geminiVerdict" : "PASS",
+    "finalPassed" : true
+  }, {
+    "caseId" : "G8-05",
+    "url" : "https://www.instagram.com/p/DWfUlcalb4r/",
+    "stage" : "ok",
+    "path" : "캡션→첨부",
+    "seconds" : 71.073,
+    "hints" : [ {
+      "nameInCaption" : "부뚜막산채돌솥밥",
+      "searchNames" : [ ],
+      "searchQueries" : [ "부뚜막산채돌솥밥 울산 남구 무거동 564-6", "부뚜막산채돌솥밥 울산 무거동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 남구 무거동 564-6",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 무거동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#부뚜막산채돌솥밥 @울산 남구 무거동 564-6"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "어이와순두부",
+      "searchNames" : [ ],
+      "searchQueries" : [ "어이와순두부 울산 남구 선암동 565-12", "어이와순두부 울산 선암동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 남구 선암동 565-12",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 선암동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#어이와순두부 @울산 남구 선암동 565-12"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "다올밥상",
+      "searchNames" : [ ],
+      "searchQueries" : [ "다올밥상 울산 남구 삼산동 204-1", "다올밥상 울산 삼산동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 남구 삼산동 204-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 삼산동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#다올밥상 @울산 남구 삼산동 204-1"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "새울산식당",
+      "searchNames" : [ ],
+      "searchQueries" : [ "새울산식당 울산 북구 호계동 289-7", "새울산식당 울산 호계동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 북구 호계동 289-7",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 호계동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#새울산식당 @울산 북구 호계동 289-7"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "보리밥집 보리로404",
+      "searchNames" : [ "보리로404" ],
+      "searchQueries" : [ "보리밥집 보리로404 울주군 상북면 등억알프스리 470-1", "보리밥집 보리로404 울주군 등억알프스리" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울주군 상북면 등억알프스리 470-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울주군 등억알프스리",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#보리밥집 보리로404 @울주군 상북면 등억알프스리 470-1"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "보성기사식당",
+      "searchNames" : [ ],
+      "searchQueries" : [ "보성기사식당 울주군 온양읍 운화리 132-1", "보성기사식당 울주군 온양읍" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울주군 온양읍 운화리 132-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울주군 온양읍",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#보성기사식당 @울주군 온양읍 운화리 132-1"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "숙이가밥하는날",
+      "searchNames" : [ ],
+      "searchQueries" : [ "숙이가밥하는날 울산 북구 달천동 892-61", "숙이가밥하는날 울산 달천동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 북구 달천동 892-61",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 달천동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#숙이가밥하는날 @울산 북구 달천동 892-61"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "예가네숯불갈비",
+      "searchNames" : [ ],
+      "searchQueries" : [ "예가네숯불갈비 울산 중구 복산동 195-1", "예가네숯불갈비 울산 복산동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 중구 복산동 195-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 복산동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#예가네숯불갈비 @울산 중구 복산동 195-1"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "종가돼지국밥집",
+      "searchNames" : [ "종가돼지국밥" ],
+      "searchQueries" : [ "종가돼지국밥집 울산 남구 신정동 628-19", "종가돼지국밥집 울산 신정동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 남구 신정동 628-19",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 신정동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#종가돼지국밥집 @울산 남구 신정동 628-19"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "차양미락",
+      "searchNames" : [ ],
+      "searchQueries" : [ "차양미락 울산 북구 호계동 984-1", "차양미락 울산 호계동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 북구 호계동 984-1",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 호계동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#차양미락 @울산 북구 호계동 984-1"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "콩이파리",
+      "searchNames" : [ ],
+      "searchQueries" : [ "콩이파리 울산 중구 동동 304", "콩이파리 울산 동동" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 중구 동동 304",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울산 동동",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#콩이파리 @울산 중구 동동 304"
+      } ],
+      "domestic" : true
+    }, {
+      "nameInCaption" : "효정밥상",
+      "searchNames" : [ ],
+      "searchQueries" : [ "효정밥상 울산 울주군 청량읍 상남리 588", "효정밥상 울주군 청량읍" ],
+      "accountHints" : [ ],
+      "locationHints" : [ {
+        "type" : "ADDRESS",
+        "value" : "울산 울주군 청량읍 상남리 588",
+        "basis" : "IMAGE"
+      }, {
+        "type" : "REGION",
+        "value" : "울주군 청량읍",
+        "basis" : "IMAGE"
+      } ],
+      "countryCode" : "KR",
+      "evidences" : [ {
+        "source" : "IMAGE",
+        "text" : "#효정밥상 @울산 울주군 청량읍 상남리 588"
+      } ],
+      "domestic" : true
+    } ],
+    "predictedPlaceIds" : [ "K:2046725723", "K:532534462", "K:1723184865", "K:383917508", "K:1701472280", "K:16005964", "K:1634200958", "K:21319450", "K:16868722", "K:1160454564", "K:558855817", "K:15288780" ],
+    "predictedPlaceNames" : [ "부뚜막산채돌솥밥", "어여와순두부", "품다올밥상", "새울산식당 북구점", "보리밥집 보리로404", "보성기사식당", "숙이가밥하는날", "예가네황토숯불갈비", "종가돼지국밥", "차양미락", "콩이파리", "효정밥상" ],
+    "geminiVerdict" : "FAIL",
+    "finalPassed" : true
+  } ]
+}

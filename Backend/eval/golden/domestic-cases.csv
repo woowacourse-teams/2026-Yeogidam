@@ -1,0 +1,41 @@
+case_id,type_no,type_name,source,shortcode,url,gemini_expected,final_expected,caption_names,map_names,expected_place_ids,accepted_place_ids,ignored_names,place_in_comment,verified_on
+G1-01,1,"한 곳, 이름과 주소 있음",PROD,Df8o_3pE2-2,https://www.instagram.com/p/Df8o_3pE2-2/,HINTS,PLACES,강화통통생고기 논현점,강화통통생고기 논현점,K:1990209305,,,,2026-12-21
+G1-02,1,"한 곳, 이름과 주소 있음",PROD,DgKVZB2D1_O,https://www.instagram.com/p/DgKVZB2D1_O/,HINTS,PLACES,책보냥,책보냥,K:268110403,,,,2026-12-21
+G1-03,1,"한 곳, 이름과 주소 있음",PROD,Dd6SltDpVEY,https://www.instagram.com/p/Dd6SltDpVEY/,HINTS,PLACES,브리비트 성수,브리비트 성수,K:49642900,,,,2026-12-21
+G1-04,1,"한 곳, 이름과 주소 있음",PROD,Dfjj6tjIHoF,https://www.instagram.com/p/Dfjj6tjIHoF/,HINTS,PLACES,놀러와포차,포차놀러와,K:21324865,,,,2026-12-21
+G1-05,1,"한 곳, 이름과 주소 있음",PROD,DhAkZxogOKQ,https://www.instagram.com/p/DhAkZxogOKQ/,HINTS,PLACES,누이닭&할매펍,누이닭&할미펍,K:556035500,,,,2026-12-21
+G2-01,2,"한 곳, 이름만 있음",PROD,DgFe49xSd6x,https://www.instagram.com/p/DgFe49xSd6x/,HINTS,PLACES,공간의 완성,공간의완성,K:1936120601,,,,2026-12-21
+G2-02,2,"한 곳, 이름만 있음",PROD,DeGLlqIJl1S,https://www.instagram.com/p/DeGLlqIJl1S/,HINTS,PLACES,고돈상회,고돈상회,K:687691058,,,,2026-12-21
+G2-03,2,"한 곳, 이름만 있음",PROD,DgeTLExMlrB,https://www.instagram.com/p/DgeTLExMlrB/,HINTS,PLACES,태태반점,태태 반점 수성직영점,K:535053681,,,,2026-12-29
+G2-04,2,"한 곳, 이름만 있음",PROD,Dd5Hie0icKV,https://www.instagram.com/p/Dd5Hie0icKV/,HINTS,PLACES,송계송림숲해변,송계 송림숲 해변,K:1086378455,,,,2026-12-23
+G2-05,2,"한 곳, 이름만 있음",PROD,Del_0PzzmvS,https://www.instagram.com/p/Del_0PzzmvS/,HINTS,PLACES,우동키노야 금천구청점,우동키노야 금천구청역점,K:945213754,,,,2026-12-23
+G3-01,3,"여러 곳, 이름과 주소 있음",PROD,Dd96_agzk4P,https://www.instagram.com/p/Dd96_agzk4P/,HINTS,PLACES,뚱땅찌개&갈비찜 광산점;뚱땅찌개&갈비찜 전남대 본점,뚱땅찌개&갈비찜 광산점;뚱땅찌개&갈비찜 본점,K:117792495;K:1434986865,,,,2026-12-21
+G3-02,3,"여러 곳, 이름과 주소 있음",PROD,DcnZ9uIyG-e,https://www.instagram.com/p/DcnZ9uIyG-e/,HINTS,PLACES,오죽이네;수정식당;엄용백 돼지국밥 종각점;효제루,오죽이네;수정식당;엄용백돼지국밥 종각점;효제루,K:16734831;K:2109438998;K:416934208;K:1714070297,,,,2026-12-23
+G3-03,3,"여러 곳, 이름과 주소 있음",PROD,Dgv0dnDgFvs,https://www.instagram.com/p/Dgv0dnDgFvs/,HINTS,PLACES,니케분식;곤수커피;엘르가든 베이커리;은하장,니케분식;곤수커피;엘르가든 베이커리;은하장,K:176729179;K:2033013956;K:29956387;K:11171200,,,,2026-12-23
+G3-04,3,"여러 곳, 이름과 주소 있음",PROD,DflhrmynwOE,https://www.instagram.com/p/DflhrmynwOE/,HINTS,PLACES,키친갈매기;치쿠린 서울;남산요이,키친갈매기;치쿠린 서울;남산요이,K:1373294203;K:1515961030;K:2070616831,,,,2026-12-23
+G3-05,3,"여러 곳, 이름과 주소 있음",PROD,DgJWgBUzsfx,https://www.instagram.com/p/DgJWgBUzsfx/,HINTS,PLACES,커피원;스코프 2호점;효자베이커리;라파리나 서촌본점,커피원;스코프 서촌2호점;효자베이커리;라파리나,K:145128148;K:795337625;K:9625635;K:320328582,,,,2026-12-23
+G4-01,4,"여러 곳, 이름만 있음",PROD,DgTi3O4TiDe,https://www.instagram.com/p/DgTi3O4TiDe/,HINTS,PLACES,페이퍼레리아;진부책방스튜디오;폴리 합정;땡스북스;롤드페인트,페이퍼레리아;진부책방스튜디오;폴리 합정;땡스북스;롤드페인트,K:1580765721;K:249011741;K:319039847;K:13312633;K:725960166,,,,2026-12-21
+G4-02,4,"여러 곳, 이름만 있음",PROD,DfW-xOrpd7C,https://www.instagram.com/p/DfW-xOrpd7C/,HINTS,PLACES,미로미로 홍대점;뉴뉴하우스 홍대점,미로미로 홍대점;뉴뉴하우스 홍대점,K:158250796;K:1731940500,,,,2026-12-23
+G4-03,4,"여러 곳, 이름만 있음",PROD,DeQG0BbTIxT,https://www.instagram.com/p/DeQG0BbTIxT/,HINTS,PLACES,자매식당;몬티스트랩커피,자매식당;몬티스트 랩 커피,K:20750017;K:1199407501,,,,2026-12-23
+G4-04,4,"여러 곳, 이름만 있음",PROD,DgeWGILgabB,https://www.instagram.com/p/DgeWGILgabB/,HINTS,PLACES,뮤지엄 산;사유원;리움미술관;방주교회;DDP;아모레퍼시픽 본사;F1963,뮤지엄산;사유원;리움미술관;방주교회;동대문디자인플라자;아모레퍼시픽;F1963,K:21674777;K:1901668504;K:10427225;K:27004813;K:25022134;K:16528854;K:1440701601,,,,2026-12-23
+G4-05,4,"여러 곳, 이름만 있음",PROD,De_v5L2k2xc,https://www.instagram.com/p/De_v5L2k2xc/,HINTS,PLACES,라이팅룸;계절책방 낮과밤;필담;여가시간;커피집이공,라이팅룸;계절책방낮과밤;필담 망원;여가시간;커피집 이공,K:286919534;K:1726513411;K:1055053824;K:1844212116;K:1554012701,,,,2026-12-23
+G5-01,5,"한 곳, 캡션에 이름 없음",PROD,DgXFa_SgoBF,https://www.instagram.com/p/DgXFa_SgoBF/,HINTS,PLACES,가인미가 마곡점,가인미가 마곡점,K:1133061445,,,,2026-12-21
+G5-02,5,"한 곳, 캡션에 이름 없음",PROD,DcS-3odAxxj,https://www.instagram.com/p/DcS-3odAxxj/,HINTS,PLACES,민낙지 안산성포본점,민낙지 성포점,K:276107165,,,,2026-12-21
+G5-03,5,"한 곳, 캡션에 이름 없음",PROD,DgFb4wdtBjD,https://www.instagram.com/p/DgFb4wdtBjD/,HINTS,PLACES,어촌마을,어촌마을,K:1118621688,,,,2026-12-29
+G5-04,5,"한 곳, 캡션에 이름 없음",PROD,Dgbv46kBwFM,https://www.instagram.com/p/Dgbv46kBwFM/,HINTS,PLACES,숲속 한방랜드,숲속한방랜드 본점,K:7963443,,,,2026-12-23
+G5-05,5,"한 곳, 캡션에 이름 없음",PROD,De3l3k9RPrJ,https://www.instagram.com/p/De3l3k9RPrJ/,HINTS,PLACES,서울간짬뽕,서울간짬뽕,K:333609499,,,,2026-12-28
+G6-01,6,"이름을 댓글, DM, 프로필로만 안내",PROD,Dge31hAhfJ0,https://www.instagram.com/p/Dge31hAhfJ0/,NO_HINT,NO_PLACE,,,,,,백송사우나 (K:10398581),2026-12-21
+G6-02,6,"이름을 댓글, DM, 프로필로만 안내",PROD,Dd-5qAMxoqi,https://www.instagram.com/p/Dd-5qAMxoqi/,NO_HINT,NO_PLACE,,,,,,브뤼트피자 사상점 (K:2074030647),2026-12-21
+G6-03,6,"이름을 댓글, DM, 프로필로만 안내",PROD,DhE8DgZyueE,https://www.instagram.com/p/DhE8DgZyueE/,NO_HINT,NO_PLACE,,,,,,노무토모 (K:128807300),2026-12-21
+G6-04,6,"이름을 댓글, DM, 프로필로만 안내",PROD,DhB5P-rRIGK,https://www.instagram.com/p/DhB5P-rRIGK/,NO_HINT,NO_PLACE,,,,,,,2026-12-21
+G6-05,6,"이름을 댓글, DM, 프로필로만 안내",PROD,DgzEz0gSKsz,https://www.instagram.com/p/DgzEz0gSKsz/,NO_HINT,NO_PLACE,,,,,,,2026-12-21
+G7-01,7,장소 소개가 아님,PROD,Dg6dkIog4MZ,https://www.instagram.com/p/Dg6dkIog4MZ/,NO_HINT,NO_PLACE,,,,,,,2026-12-21
+G7-02,7,장소 소개가 아님,PROD,DgxGbjRJDXJ,https://www.instagram.com/p/DgxGbjRJDXJ/,NO_HINT,NO_PLACE,,,,,,,2026-12-21
+G7-03,7,장소 소개가 아님,PROD,DdvzIcQpBPo,https://www.instagram.com/p/DdvzIcQpBPo/,NO_HINT,NO_PLACE,,,,,,,2026-12-21
+G7-04,7,장소 소개가 아님,PROD,DfR1OKpsnhH,https://www.instagram.com/p/DfR1OKpsnhH/,NO_HINT,NO_PLACE,,,,,,,2026-12-23
+G7-05,7,장소 소개가 아님,PROD,DgPmAPdP3jP,https://www.instagram.com/p/DgPmAPdP3jP/,NO_HINT,NO_PLACE,,,,,,,2026-12-23
+G8-01,8,"여러 곳, 캡션에 이름 없음",PROD,DfrPRQUMy4M,https://www.instagram.com/p/DfrPRQUMy4M/,HINTS,PLACES,삼청동 수제비;PKM가든 레스토랑;슬로우파크,삼청동수제비;PKM가든레스토랑;슬로우파크,K:13559837;K:1871429394;K:27278291,,PKM 갤러리;PKM갤러리,,2026-12-28
+G8-02,8,"여러 곳, 캡션에 이름 없음",PROD,DYjz0kpibTf,https://www.instagram.com/p/DYjz0kpibTf/,HINTS,PLACES,꾸드뱅;리저트베이크샵;하레하레;아도레,꾸드뱅;리저트베이크샵;하레하레 둔산점;아도레크로와상,K:27558110;K:441209131;K:10093756;K:502229065,,,,2026-12-28
+G8-03,8,"여러 곳, 캡션에 이름 없음",PROD,DfOZhDpicgP,https://www.instagram.com/p/DfOZhDpicgP/,HINTS,PLACES,낫어사우나;스테레오포닉 사운드;포스톤즈 삼청;구미 베가하우스;하이퍼슨;공원스크립트 가로수길,낫어사우나;스테레오포닉사운드;포스톤즈 커피로스터스 삼청점;베가하우스;하이퍼슨;공원스크립트 가로수길점,K:901821285;K:1638703342;K:1847969794;K:556225209;K:483881676;K:960257252,,,,2026-12-28
+G8-04,8,"여러 곳, 캡션에 이름 없음",PROD,De3Al9Dkl1b,https://www.instagram.com/p/De3Al9Dkl1b/,HINTS,PLACES,코모커피;택하다 커피;야커피;오버더윈도우;줄라이앤어거스트;덴드리;리부아르,"코모커피;택하다, 커피;야커피;오버더윈도우;줄라이앤어거스트;덴드리;리부아르",K:622193243;K:802632260;K:11788743;K:1191527008;K:1061236803;K:160318816;K:2128096811,,,,2026-12-23
+G8-05,8,"여러 곳, 캡션에 이름 없음",PROD,DWfUlcalb4r,https://www.instagram.com/p/DWfUlcalb4r/,HINTS,PLACES,부뚜막 산채돌솥밥;어여와순두부;다올밥상;새울산식당;보리밥집 보리로404;보성기사식당;숙이가 밥 하는 날;예가네숯불갈비;종가돼지국밥집;차양미락;콩이파리;효정밥상,부뚜막산채돌솥밥;어여와순두부;품다올밥상;새울산식당 북구점;보리밥집 보리로404;보성기사식당;숙이가밥하는날;예가네황토숯불갈비;종가돼지국밥;차양미락;콩이파리;효정밥상,K:2046725723;K:532534462;K:1723184865;K:383917508;K:1701472280;K:16005964;K:1634200958;K:21319450;K:16868722;K:1160454564;K:558855817;K:15288780,,,,2026-12-28
