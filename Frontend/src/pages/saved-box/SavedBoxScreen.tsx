@@ -371,17 +371,14 @@ export function SavedBoxScreen({
     }
   }, [isGuest, isScreenActive]);
 
-  const handleChangeLibraryView = useCallback(
-    (next: SavedLibraryView) => {
-      if (next === libraryView) {
-        return;
-      }
-      analytics.selection('library_view', next);
-      if (isEditing) finishEditing();
-      setLibraryView(next);
-    },
-    [analytics, finishEditing, isEditing, libraryView],
-  );
+  const handleChangeLibraryView = (next: SavedLibraryView) => {
+    if (next === libraryView) {
+      return;
+    }
+    analytics.selection('library_view', next);
+    if (isEditing) finishEditing();
+    setLibraryView(next);
+  };
 
   const confirmDeleteSelectedPosts = () => {
     if (isDeleting || selectedIds.size === 0) return;

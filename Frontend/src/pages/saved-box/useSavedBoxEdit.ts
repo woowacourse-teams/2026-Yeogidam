@@ -81,6 +81,7 @@ export function useSavedBoxEdit({
     announce(EDIT_EVENTS[libraryView].announceStart);
   }, [isEditing, libraryView]);
 
+  // changeEditing과 toggleEditing은 SavedBoxScreen의 뒤로가기 effect가 의존해, 렌더마다 새로 만들면 편집 중에 effect가 계속 다시 실행됩니다.
   /** 편집을 시작하거나 끝냅니다. 어느 쪽이든 고른 항목을 비웁니다. */
   const changeEditing = useCallback(
     (next: boolean) => {
@@ -100,29 +101,26 @@ export function useSavedBoxEdit({
   }, [analytics, changeEditing, isEditing, libraryView]);
 
   /** 장소나 게시물을 길게 눌렀을 때 부릅니다. */
-  const startEditingByLongPress = useCallback(() => {
+  const startEditingByLongPress = () => {
     analytics.button(EDIT_EVENTS[libraryView].longPress);
     changeEditing(true);
-  }, [analytics, changeEditing, libraryView]);
+  };
 
   /** 버튼을 누르지 않고 편집을 끝냅니다(탭을 바꿀 때). */
-  const finishEditing = useCallback(() => changeEditing(false), [changeEditing]);
+  const finishEditing = () => changeEditing(false);
 
-  const toggleSelection = useCallback(
-    (id: string) => {
-      analytics.button(EDIT_EVENTS[libraryView].toggle);
-      setSelectedIds(current => {
-        const next = new Set(current);
-        if (next.has(id)) {
-          next.delete(id);
-        } else {
-          next.add(id);
-        }
-        return next;
-      });
-    },
-    [analytics, libraryView],
-  );
+  const toggleSelection = (id: string) => {
+    analytics.button(EDIT_EVENTS[libraryView].toggle);
+    setSelectedIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
 
   const deleteSelectedPosts = async () => {
     if (isDeleting || selectedIds.size === 0) return;

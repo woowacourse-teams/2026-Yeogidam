@@ -587,7 +587,10 @@ test('당겨서 새로고침은 장소와 게시물을 모두 받고, 다 받으
   expect(isRefreshing()).toBe(false);
 });
 
-test('검색 중에 뒤로가기 상태를 받은 App이 다시 그려져도, 같은 상태를 되풀이해서 알리지 않는다', async () => {
+test.each([
+  ['검색', (screen: Screen) => screen.root.findByType(SavedPlacesHeader).props.onSubmitSearch('장소', 'keyboard')],
+  ['편집', (screen: Screen) => screen.root.findByType(SavedPlacesViewToggle).props.onPressEdit()],
+])('%s 중에 뒤로가기 상태를 받은 App이 다시 그려져도, 같은 상태를 되풀이해서 알리지 않는다', async (_name, start) => {
   const report = jest.fn();
   // App처럼 받은 값을 상태에 넣어, 알릴 때마다 보관함도 다시 그린다.
   function Host() {
@@ -606,10 +609,10 @@ test('검색 중에 뒤로가기 상태를 받은 App이 다시 그려져도, �
   report.mockClear();
   jest.mocked(searchSavedPlaces).mockResolvedValue([savedPlace('a')]);
 
-  await act(async () => screen.root.findByType(SavedPlacesHeader).props.onSubmitSearch('장소', 'keyboard'));
+  await act(async () => start(screen));
   await flush();
 
-  // 검색 전 effect를 정리하면서 false, 검색이 시작되면서 true를 한 번씩 알린다.
+  // 시작하기 전 effect를 정리하면서 false, 시작하면서 true를 한 번씩 알린다.
   expect(report.mock.calls).toEqual([[false], [true]]);
   await act(async () => screen.unmount());
 });

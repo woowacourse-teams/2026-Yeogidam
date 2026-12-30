@@ -60,7 +60,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 분석 이벤트 이름, 그리고 #829 "고려 사항"과 결정 기록에 적은 것을 뺀 나머지 동작
   - 장소 상세와 지도의 북마크(`usePlaceBookmark`), 릴스 상세의 장소 저장(`saveMediaPlace`)이 store를 거치지 않는 것 → 각 화면에 기준 2를 적용할 때
   - `React.memo`와 `useCallback`을 새로 넣기 → 넣는 조건이 아직 "정하지 않은 것"이다
-  - 게시물 삭제가 실패했을 때 재시도가 장소 삭제를 부르는 버그 → 별도 PR(#758)
+  - 게시물 삭제가 실패했을 때 재시도가 장소 삭제를 부르는 버그 → 별도 PR(#758). `deleteSelectedPlaces`와 `deleteSelectedPosts`를 하나로 합치면 함께 고쳐진다
   - Library를 Saved-box로 바꾸는 이름 정리 → 기준 3
 
 ## 계획
@@ -93,11 +93,11 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄. API import 가운데 `entities/place/api`는 서버를 부르지 않는 변환 함수 `toSavedPlaceDisplayPlace`라 남는다.
 
-끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 830줄. `useShareProgress.ts`는 빈 줄을 뺀 288줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
+끝난 뒤 값: useState 5개, useRef 8개, useEffect 7개, API import 1개, 빈 줄을 뺀 줄 수 827줄. `useShareProgress.ts`는 빈 줄을 뺀 288줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
 
 ## 확인 결과 (2026-12-28)
 
-- 자동: jest 파일 85개의 테스트 716개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
+- 자동: jest 파일 85개의 테스트 717개 통과, `npx tsc --noEmit` 오류 0개, eslint 오류 0개
 - 릴스 상세 `refactor/#827`(`dfc535a2`)과 합친 코드(이 브랜치는 `2c9b5fbc`까지): 충돌이 없고, jest 파일 86개의 테스트 758개 통과, `npx tsc --noEmit` 오류 0개
 - 시뮬레이터: iPhone 17 Pro 개발 빌드에서, 저장 장소가 126곳인 계정으로 기준 커밋과 이 브랜치의 요청 수를 비교했다. 링크 저장과 삭제는 가짜 응답으로 확인해 서버에는 보내지 않았다
 
@@ -154,3 +154,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · `useShareStatusPolling`을 없애고 최근 공유 구독이 받은 결과로 공유 상태를 바꿈(포도 결정) · 같은 응답을 두 구독이 받고 있었고, 최근 공유 줄은 이 훅의 결과를 쓰지 않았다. 90초 제한과 3번 실패 제한은 3초 폴링만 멈췄고, 하단 탭 바와 보관함 store의 5초 요청은 그 뒤에도 계속됐다. 토큰 갱신이 401로 거절되면 `spring-session`의 `SIGNED_OUT`이 첫 화면으로 보낸다. 확인 간격이 3초에서 5초로 늘고, 90초를 넘겨 끝난 공유도 공유 결과를 지운다. 새 토큰으로 다시 보낸 요청까지 401이면 로그인 화면을 바로 열지 않는다
 - 2026-12-30 · `useSavedLibrarySearch`의 `useMemo` 1개와 `useCallback` 9개를 지우고 `clear`의 `useCallback`만 남김(포도 결정) · 보관함과 공통 컴포넌트에 `memo`로 감싼 것이 없고, 이 훅의 결과에 의존하는 effect는 `SavedBoxScreen`의 뒤로가기 effect 하나이며 `clear`만 쓴다. `clear`까지 풀면 검색 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. 이 훅의 결과에 의존해 효과가 없어진 `useCallback` 6개(`handleRefresh`, `submitSearch`, 삭제 함수와 삭제 확인 함수 각 2개)와, 의존성 배열을 줄이려고 두었던 ref 2개도 지웠다. `memo`와 `useCallback`을 넣는 조건은 `AGENTS.md`에서 아직 정하지 않았고, 여기서는 비교하는 곳이 있을 때만 썼다
 - 2026-12-30 · `useSavedLibrarySearch`가 돌려주는 값 15개를 `query`, `search`, `clear`, `places`, `posts` 5개로 묶고 `reelCursor`를 뺌(포도 결정) · 장소와 게시물이 결과, 불러오는 중, 오류, 다시 시도, 지운 항목 빼기를 똑같이 갖고 있어 같은 이름(`items`, `isLoading`, `error`, `retry`, `remove`)으로 맞췄다. `reelCursor`는 테스트만 읽었다. 상태는 나누거나 합치지 않았다
+- 2026-12-30 · `useSavedBoxEdit`의 `useCallback` 5개 가운데 `changeEditing`과 `toggleEditing`만 남김(포도 결정) · 검색 훅과 같은 기준이다. 뒤로가기 effect가 `toggleEditing`에, `toggleEditing`이 `changeEditing`에 의존한다. `toggleEditing`을 풀면 편집 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. `finishEditing`에 의존하던 `SavedBoxScreen`의 `handleChangeLibraryView`도 일반 함수로 바꿨다. 돌려주는 값 10개는 모두 Screen이 쓰고 겹치는 값이 없어 그대로 둔다
