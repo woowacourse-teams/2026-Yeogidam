@@ -25,7 +25,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 바꾸지 않을 것
   - 동작, 분석 이벤트, 렌더 수. `memo`와 `useCallback`을 새로 넣지 않는다(넣는 조건은 아직 정하지 않음)
   - `recent-shares-poller`(폴러) 자체와 그것을 쓰는 다른 화면 4곳
-  - 이름과 폴더 정리, 비회원 분기 정리 → 기준 3
+  - 이름과 폴더 정리 → 기준 3. 비회원 분기는 12/31에 이 작업에서 지웠다
   - `HistoryScreen` export 이름과 경로, 렌더 수 테스트가 재는 장면과 값(기준 커밋 코드에 덮어써 돌리므로 새 훅 파일을 import하지 않는다)
 
 ## 판단 (상태, effect, 로직마다)
@@ -107,14 +107,18 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 렌더 수 테스트는 실패 상세 렌더를 `useScreenAnalytics` 호출 수 대신 인스타그램 아이콘을 그린 수로 셈 · 이제 두 컴포넌트가 `useScreenAnalytics`를 불러 호출 수가 섞인다. `HistoryFailureDetailSection`을 감싸면 그 파일이 없는 `fe-dev`를 기준으로 잴 때 테스트가 깨진다. 바꾸기 전과 값 11개가 모두 같다
 - 2026-12-30 · 히스토리 카드의 썸네일을 보관함 최근 공유 줄과 같은 `ShareStatusRing`으로 바꿈(포도 요청) · 기준 2와 별개로 화면이 바뀌는 변경이라 커밋을 따로 둔다. 처리 상태로 링 모양을 정하는 `toShareStatus`는 두 화면이 같이 써서 `ShareStatusRing.tsx`로 옮겼다. 장소 수 숫자는 완료된 공유마다 서버에 따로 물어야 해서 넣지 않았다
 - 2026-12-31 · 카드 링에 장소 수를 넣고(포도 결정) `useHistoryPlaceCounts`가 화면에 보인 완료 카드만 물음 · 히스토리 응답에 장소 수가 없어 카드마다 요청이 한 번 필요하다. 한 페이지가 50개인데 서버(nginx)는 IP마다 초당 10번, 순간 30번까지만 받고 넘으면 429를 준다. 카드 노출 분석이 이미 아는 "반 이상 0.5초 보인 카드"를 그대로 쓴다. 50ms 동안 모아 묻고 결과를 한 번에 넣어 다시 그리는 횟수를 줄인다. 못 읽으면 최근 공유 줄처럼 다시 묻지 않는다
+- 2026-12-31 · 앱에서 실행되지 않는 코드를 지움(포도 요청, 비회원 분기는 기준 3에서 보려던 것) · 실패 상세의 `useHistoryReelDetail`은 실패한 공유면 `getHistoryReelDetail`이 서버에 묻지 않고 받은 값을 그대로 돌려줘 결과가 같다. `guestReels`는 늘 빈 배열이라 `useIsGuest`로 바꾸고, `guestDetails`는 넘기는 곳이 없었다. 비회원이 되면 `HistoryScreen`이 새로 만들어지고 `historyFailureEntry`도 비워져 실패 상세를 열 수 없다. 실패 이유는 서버 DB가 다섯 가지만 저장해(`chk_shared_media_failure_reason`) 나머지 문구를 지웠다
+- 2026-12-31 · `selectedFailure`를 지우고 `selectedReel`이 있는지로 판단 · 두 값은 늘 같이 바뀌었다. Screen에 남은 것은 상태 1개와 effect 2개라 훅으로 빼지 않는다
+- 2026-12-31 · `useHistoryScrollRestore`와 `scrollOnReturn`을 지움 · 상세를 열면 히스토리가 사라지던 때(#202)에 넣은 코드다. #446부터 `SwipeBackStack`이 상세 뒤에 히스토리를 남겨 스크롤이 그대로다. iOS 시뮬레이터에서 버튼과 스와이프로 닫아 위치가 같은 것을 봤다. 안드로이드는 보지 않았다. 재시도 뒤 스크롤 위치를 0으로 적던 것도 없어져, 그 뒤 카드 노출은 실제 위치로 계산한다
+- 2026-12-31 · `useHistoryCardImpressions`를 `useHistoryCardVisibility`로 바꾸고 `onCardSeen`만 부르게 함 · 장소 수를 넣으면서 보인 카드 계산, 분석 이벤트, 장소 수 요청을 한 훅이 했다. 훅은 보인 카드만 알리고, 이벤트와 장소 수 요청은 `HistoryListSection`이 잇는다
 
 ## 기준 3에서 볼 것
-- 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지
+- 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 제보를 릴스 상세의 훅(#827)과 합칠지
 - Screen의 뒤로가기 effect를 보관함의 `useNestedBack`(#829)과 합칠지
 - 훅 파일을 `hooks/` 폴더에 모을지. 이번에는 Screen 옆에 뒀다
 - 장소 수 조회를 보관함 최근 공유 줄의 `useExtractedPlaceCounts`(#829)와 합칠지. 히스토리 응답에 장소 수가 들어오면 두 훅 모두 필요 없다(백엔드와 정할 일)
 - 실패 상세를 `HistoryScreen` 밖으로 빼고 성공한 릴스처럼 `App.tsx`가 열게 하기(12/31 포도 결정으로 기준 3에서 함)
   - 지금 `HistoryScreen`은 히스토리와 실패 상세, 화면 두 개를 그려서 `SwipeBackStack`으로 감싼다. 바깥의 `App.tsx`도 `SwipeBackStack`을 써서 두 개가 겹치고, `onNestedBackStateChange`로 바깥쪽 스와이프를 끈다
-  - 빼면 `HistoryScreen`에서 `SwipeBackStack`, 뒤로가기 effect, `selectedFailure`, `onNestedBackStateChange`가 없어진다. 위의 `useNestedBack`과 합치는 일도 필요 없어진다
-  - 재시도로 접수된 공유와 제보 결과를 히스토리에 반영하는 길, 돌아올 때의 스크롤 위치를 새로 정해야 한다
+  - 빼면 `HistoryScreen`에서 `SwipeBackStack`, 뒤로가기 effect, `selectedReel`, `onNestedBackStateChange`가 없어진다. 위의 `useNestedBack`과 합치는 일도 필요 없어진다
+  - 재시도로 접수된 공유와 제보 결과를 히스토리에 반영하는 길을 새로 정해야 한다
   - 보관함에서 실패한 공유를 바로 열었을 때, 미는 동안 밑에 보관함이 아니라 히스토리가 보이는지 화면에서 확인한다(코드만 보고 짐작한 것)

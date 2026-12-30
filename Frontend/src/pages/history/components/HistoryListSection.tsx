@@ -1,9 +1,11 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {usePostHog} from 'posthog-react-native';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
+import {trackHistoryContentViewed} from '../../../analytics/placeExtractionEvents';
 import {
   BOTTOM_NAVIGATION_BAR_HEIGHT,
   getBottomNavigationBarOffset,
@@ -12,7 +14,7 @@ import type {HistoryReel} from '../../../entities/content/types';
 import {useIsGuest} from '../../../lib/auth/session';
 import {subscribeSharedSaveState} from '../../../lib/reel-save-state';
 import {getDisplayReels, groupReelsByDate, toPendingShare} from '../historyReel';
-import {useHistoryCardImpressions} from '../useHistoryCardImpressions';
+import {useHistoryCardVisibility} from '../useHistoryCardVisibility';
 import {useHistoryPlaceCounts} from '../useHistoryPlaceCounts';
 import {HistoryEmptyState} from './HistoryEmptyState';
 import {HistoryHeader} from './HistoryHeader';
@@ -41,7 +43,7 @@ type HistoryListSectionProps = {
 
 /**
  * 히스토리 목록 영역. 방금 보낸 공유를 맨 앞에 끼우고 날짜로 묶어 그린다.
- * 카드 노출 분석과 장소 수 조회는 훅이 맡는다. 데이터를 불러오는 일과 분석 이벤트는 Screen이 콜백으로 맡는다.
+ * 카드가 보였는지 계산하는 일과 장소 수 조회는 훅이 맡는다. 데이터를 불러오는 일과 분석 이벤트는 Screen이 콜백으로 맡는다.
  */
 export function HistoryListSection({
   isActive,
@@ -60,6 +62,7 @@ export function HistoryListSection({
   onRetryLoadMore,
   onPressLogin,
 }: HistoryListSectionProps) {
+  const posthog = usePostHog();
   const isGuest = useIsGuest();
   const {bottom: bottomInset} = useSafeAreaInsets();
   // 하단 네비게이션이 목록 위에 겹쳐 있으므로 마지막 카드가 가려지지 않게 그만큼 띄운다.
@@ -76,15 +79,16 @@ export function HistoryListSection({
     });
   }, [isGuest]);
 
-  const scrollOffsetRef = useRef(0);
   const {placeCounts, requestPlaceCount} = useHistoryPlaceCounts();
-  const {evaluateVisibleCards, setViewportHeight, setGroupOffset, setCardLayout} =
-    useHistoryCardImpressions({
+  const {setScrollOffset, setViewportHeight, setGroupOffset, setCardLayout} =
+    useHistoryCardVisibility({
       reels,
       isActive,
       detailOpen,
-      scrollOffsetRef,
-      onCompletedCardSeen: requestPlaceCount,
+      onCardSeen: (reelId, state) => {
+        trackHistoryContentViewed(posthog, reelId, state);
+        if (state === 'success') requestPlaceCount(reelId);
+      },
     });
 
   const displayReels = getDisplayReels(reels, silentRetryIds, pendingShare);
@@ -103,8 +107,7 @@ export function HistoryListSection({
           !loading && displayReels.length === 0 && styles.emptyContent,
         ]}
         onScroll={({nativeEvent}) => {
-          scrollOffsetRef.current = nativeEvent.contentOffset.y;
-          evaluateVisibleCards();
+          setScrollOffset(nativeEvent.contentOffset.y);
           const reachedBottom =
             nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >=
             nativeEvent.contentSize.height - 80;

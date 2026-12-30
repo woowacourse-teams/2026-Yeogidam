@@ -1,15 +1,11 @@
-import {useCallback, useEffect, useRef, type RefObject} from 'react';
-import {usePostHog} from 'posthog-react-native';
+import {useCallback, useEffect, useRef} from 'react';
 
-import {
-  trackHistoryContentViewed,
-  type HistoryVisibleState,
-} from '../../analytics/placeExtractionEvents';
+import type {HistoryVisibleState} from '../../analytics/placeExtractionEvents';
 import type {HistoryReel} from '../../entities/content/types';
 import {getHistoryVisibleState} from './historyReel';
 
 /** 카드가 반 이상 이 시간 동안 보여야 본 것으로 센다. */
-const IMPRESSION_DELAY_MS = 500;
+const SEEN_DELAY_MS = 500;
 
 /** `group`은 카드가 든 날짜 묶음, `y`는 그 묶음 안에서의 위치. */
 type CardLayout = {group: string; y: number; height: number};
@@ -28,29 +24,26 @@ function isHalfVisible(
   return overlap >= cardHeight / 2;
 }
 
-type UseHistoryCardImpressionsOptions = {
+type UseHistoryCardVisibilityOptions = {
   reels: HistoryReel[];
   isActive: boolean;
   /** 실패 상세가 목록 위에 열려 있으면 세지 않는다. */
   detailOpen: boolean;
-  /** 지금 스크롤 위치. */
-  scrollOffsetRef: RefObject<number>;
-  /** 완료된 카드를 처음 본 것으로 셀 때 한 번 부른다. */
-  onCompletedCardSeen: (reelId: string) => void;
+  /** 카드를 본 것으로 셀 때 공유와 처리 상태마다 한 번씩 부른다. */
+  onCardSeen: (reelId: string, state: HistoryVisibleState) => void;
 };
 
 /**
- * 화면에 보인 카드를 공유와 처리 상태마다 한 번씩 분석 이벤트로 남긴다.
- * 부르는 쪽은 화면, 날짜 묶음, 카드의 위치를 알려 주고, 스크롤할 때 `evaluateVisibleCards`를 부른다.
+ * 카드가 화면에 보였는지 계산해 알려 준다.
+ * 부르는 쪽은 스크롤 위치와 화면, 날짜 묶음, 카드의 위치를 알려 준다.
  */
-export function useHistoryCardImpressions({
+export function useHistoryCardVisibility({
   reels,
   isActive,
   detailOpen,
-  scrollOffsetRef,
-  onCompletedCardSeen,
-}: UseHistoryCardImpressionsOptions) {
-  const posthog = usePostHog();
+  onCardSeen,
+}: UseHistoryCardVisibilityOptions) {
+  const scrollOffsetRef = useRef(0);
   const viewportHeightRef = useRef(0);
   const groupOffsetsRef = useRef(new Map<string, number>());
   const cardLayoutsRef = useRef(new Map<string, CardLayout>());
@@ -59,8 +52,8 @@ export function useHistoryCardImpressions({
   const cardStatesRef = useRef(new Map<string, HistoryVisibleState>());
   cardStatesRef.current = new Map(reels.map(reel => [reel.id, getHistoryVisibleState(reel)]));
 
-  const onCompletedCardSeenRef = useRef(onCompletedCardSeen);
-  onCompletedCardSeenRef.current = onCompletedCardSeen;
+  const onCardSeenRef = useRef(onCardSeen);
+  onCardSeenRef.current = onCardSeen;
 
   const evaluateVisibleCards = useCallback(() => {
     if (!isActive || detailOpen) return;
@@ -96,10 +89,9 @@ export function useHistoryCardImpressions({
             );
             if (stillVisible && !seenCardsRef.current.has(key)) {
               seenCardsRef.current.add(key);
-              trackHistoryContentViewed(posthog, contentId, state);
-              if (state === 'success') onCompletedCardSeenRef.current(contentId);
+              onCardSeenRef.current(contentId, state);
             }
-          }, IMPRESSION_DELAY_MS);
+          }, SEEN_DELAY_MS);
           visibleTimersRef.current.set(key, timer);
         }
       } else {
@@ -108,7 +100,7 @@ export function useHistoryCardImpressions({
         visibleTimersRef.current.delete(key);
       }
     }
-  }, [detailOpen, isActive, posthog, scrollOffsetRef]);
+  }, [detailOpen, isActive]);
 
   useEffect(() => {
     evaluateVisibleCards();
@@ -127,7 +119,10 @@ export function useHistoryCardImpressions({
   }, [detailOpen, isActive]);
 
   return {
-    evaluateVisibleCards,
+    setScrollOffset: (y: number) => {
+      scrollOffsetRef.current = y;
+      evaluateVisibleCards();
+    },
     setViewportHeight: (height: number) => {
       viewportHeightRef.current = height;
       evaluateVisibleCards();
