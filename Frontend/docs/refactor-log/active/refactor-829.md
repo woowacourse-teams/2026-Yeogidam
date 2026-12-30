@@ -3,7 +3,7 @@ branch: refactor/#829
 base: 2cfa6334
 started: 2026-12-28
 owner: goodsmell
-log:
+log: written
 ---
 
 <!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
@@ -80,6 +80,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 동작 | 기준 `2cfa6334` | `useMemo` 지우기 전 `4b056d85` | 끝난 뒤 `e35d47af` |
 |---|---|---|---|
 | 스크롤 11.6초 동안 JS가 50ms 넘게 멈춘 횟수 (3번 실행) | 2번, 2번, 2번 | 0번, 0번, 0번 | 0번, 0번, 0번 |
+| 스크롤 중 JS가 놓친 프레임 (3번 실행) | 7개, 7개, 7개 | 0개, 1개, 1개 | 1개, 1개, 1개 |
 | 스크롤 중 가장 길게 멈춘 시간 | 72ms | 28ms | 35ms |
 | 스크롤 중 JS FPS | 59.6 | 60.1 | 60.1 |
 | 편집 선택 1번 | 78.4ms | 77.6ms | 79.3ms |
@@ -176,13 +177,13 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · 저장 장소와 게시물을 받는 코드를 훅 `useSavedBoxItems`로 뺌(포도 결정) · 12-28에는 오류 배너를 띄울지와 시작 성능 기록을 Screen에 두기로 했다. 둘 다 받는 코드가 부르는 것이라 함께 옮겼다. effect는 화면이 그려진 뒤에 실행되므로 성능을 재는 때는 그대로다. 돌려주는 `places`와 `posts`의 칸 이름을 `useSavedLibrarySearch`와 맞춰서, 검색 중인지에 따라 나누던 다시 시도와 다음 페이지 받기를 한 번만 적는다. 당겨서 새로고침 표시는 검색도 함께 다시 하므로 Screen에 둔다
 - 2026-12-30 · 뒤로가기 effect를 훅 `useNestedBack`으로 빼고 두 개로 나눔(포도 결정) · App에 알리기와 Android 버튼 구독이 effect 하나에 있어서, 닫는 함수가 바뀔 때마다 App에 다시 알렸다. 이제 닫을 것이 있는지가 바뀔 때만 알린다. 닫는 함수는 ref로 읽는다. 그래서 반복을 막으려고 남겨 두었던 `clear`, `changeEditing`, `toggleEditing`의 `useCallback`과, 비교하는 곳이 없던 `SavedBoxScreen`의 6개와 `saveRecentSearch`의 1개도 지웠다. Android 뒤로가기 테스트가 없어서 옮기기 전에 만들어 전후 모두 통과하는 것을 봤다. 히스토리와 지도는 이번에 고치지 않는다
 - 2026-12-30 · 오류 배너 2개를 표시 컴포넌트 `SavedBoxErrorBanners`로 뺌(포도 결정) · 다시 시도할 수 있는 오류인지에 따라 재시도를 보여 줄지 고르고, 헤더 높이만큼 내리는 여백도 여기서 준다. 보관함 모양이 아닐 때(불러오는 중, 오류 화면, 로그인 안내)는 고를 항목이 없어 삭제 오류가 생기지 않으므로 배너를 그리지 않는다
-2026-12-30 · `SavedBoxScreen`의 props 9개를 모두 필수로 바꾸고, `onOpenReel`이나 `onOpenFailedReel`이 없으면 히스토리를 열던 코드를 지움(포도 결정) · `App.tsx`가 9개를 모두 넘겨 앱에서는 실행되지 않는 코드였다. 하나를 빠뜨리면 타입 검사가 알려 준다. 테스트는 `test-utils/savedBoxScreenProps.ts`의 기본값을 쓰고, 렌더 수 테스트를 기준 커밋에서 돌릴 때 이 파일도 복사하도록 `refactor-metrics.mjs`에 더했다
-2026-12-30 · 보관함 훅 8개를 `pages/saved-box/hooks/`로 옮김(포도 결정) · 폴더에 파일 12개가 나란히 있었고 8개가 훅이라 Screen과 순수 함수가 눈에 띄지 않았다. 순수 함수는 3개뿐이라 그대로 둔다
-2026-12-30 · 비회원이 기기 안에서 장소를 찾던 `filterPlacesByKeyword`와 `useSavedLibrarySearch`의 `places`를 지움(포도 결정) · 기준 3에서 보기로 했는데 앞당겼다. 비회원의 장소는 늘 비어 있고, 비회원이 검색해도 로그인 안내가 그대로 나온다
-2026-12-30 · 보관함 컴포넌트에서 쓰이지 않는 `submitLabel`, `isEditing !== undefined` 검사, `EditActionBar` 안의 `key`를 지우고, 앱에서 늘 넘기는 콜백을 필수로 바꿈(포도 결정) · `PlaceGrid`의 선택 props는 온보딩(`PlacePreviewDemo`)이 생략하고 쓰므로 그대로 둔다
-2026-12-30 · `RecentSharesSection`의 `useCallback` 2개와 `filteredPlaces`, `recentRowReels`, `storedPlaces`의 `useMemo`를 지움(포도 결정) · 값이 같은지 비교하는 `memo` 컴포넌트나 effect가 없어 렌더를 줄이지 않는다. 계산 시간은 재지 않았다
-2026-12-30 · store의 `COMPLETED_REFRESH_DELAYS_MS`와 정해진 간격으로 되풀이하는 코드를 지움(포도 결정) · 값이 `[0]` 하나라 한 번만 실행됐다. 다시 받는 횟수와 시점은 그대로다
-2026-12-30 · 완료된 공유의 장소 수를 읽는 `useExtractedPlaceCounts`를 `hooks/`로, `getPlaceholderGradient`를 이 함수만 쓰는 `ShareStatusRing.tsx`로 옮김 · 보관함 훅을 한 폴더에 모으고, 공통 컴포넌트가 보관함 폴더를 불러오지 않게 한다
-2026-12-30 · `useNestedBack`은 기준 2의 훅 조건(서버 호출, 두 곳 이상, 상태와 effect 네 개 이상)에 맞지 않지만 그대로 둠 · 히스토리와 지도에 같은 effect가 있어 기준 3에서 함께 쓸 예정이다
-2026-12-30 · 게시물은 받았는데 저장 장소를 받는 중이거나 받지 못했을 때, 장소 탭에 "아직 저장한 장소가 없어요"가 나오던 오류를 고침(포도 결정) · 받는 중이면 "장소를 불러오고 있어요."를 보여 주고, 받지 못했으면 헤더 아래 배너로만 알린다. 한 번 받아서 비어 있는 것을 확인했으면 다시 받지 못해도 빈 안내를 그대로 둔다
-2026-12-30 · 실기기 성능을 재기로 바꿈(포도 요청) · 처음에는 구조 정리가 목표라 재지 않기로 했다. `useMemo` 3개를 지운 앞뒤로 편집 선택이 77.6ms와 79.3ms라 되돌리지 않는다
+- 2026-12-30 · `SavedBoxScreen`의 props 9개를 모두 필수로 바꾸고, `onOpenReel`이나 `onOpenFailedReel`이 없으면 히스토리를 열던 코드를 지움(포도 결정) · `App.tsx`가 9개를 모두 넘겨 앱에서는 실행되지 않는 코드였다. 하나를 빠뜨리면 타입 검사가 알려 준다. 테스트는 `test-utils/savedBoxScreenProps.ts`의 기본값을 쓰고, 렌더 수 테스트를 기준 커밋에서 돌릴 때 이 파일도 복사하도록 `refactor-metrics.mjs`에 더했다
+- 2026-12-30 · 보관함 훅 8개를 `pages/saved-box/hooks/`로 옮김(포도 결정) · 폴더에 파일 12개가 나란히 있었고 8개가 훅이라 Screen과 순수 함수가 눈에 띄지 않았다. 순수 함수는 3개뿐이라 그대로 둔다
+- 2026-12-30 · 비회원이 기기 안에서 장소를 찾던 `filterPlacesByKeyword`와 `useSavedLibrarySearch`의 `places`를 지움(포도 결정) · 기준 3에서 보기로 했는데 앞당겼다. 비회원의 장소는 늘 비어 있고, 비회원이 검색해도 로그인 안내가 그대로 나온다
+- 2026-12-30 · 보관함 컴포넌트에서 쓰이지 않는 `submitLabel`, `isEditing !== undefined` 검사, `EditActionBar` 안의 `key`를 지우고, 앱에서 늘 넘기는 콜백을 필수로 바꿈(포도 결정) · `PlaceGrid`의 선택 props는 온보딩(`PlacePreviewDemo`)이 생략하고 쓰므로 그대로 둔다
+- 2026-12-30 · `RecentSharesSection`의 `useCallback` 2개와 `filteredPlaces`, `recentRowReels`, `storedPlaces`의 `useMemo`를 지움(포도 결정) · 값이 같은지 비교하는 `memo` 컴포넌트나 effect가 없어 렌더를 줄이지 않는다. 계산 시간은 재지 않았다
+- 2026-12-30 · store의 `COMPLETED_REFRESH_DELAYS_MS`와 정해진 간격으로 되풀이하는 코드를 지움(포도 결정) · 값이 `[0]` 하나라 한 번만 실행됐다. 다시 받는 횟수와 시점은 그대로다
+- 2026-12-30 · 완료된 공유의 장소 수를 읽는 `useExtractedPlaceCounts`를 `hooks/`로, `getPlaceholderGradient`를 이 함수만 쓰는 `ShareStatusRing.tsx`로 옮김 · 보관함 훅을 한 폴더에 모으고, 공통 컴포넌트가 보관함 폴더를 불러오지 않게 한다
+- 2026-12-30 · `useNestedBack`은 기준 2의 훅 조건(서버 호출, 두 곳 이상, 상태와 effect 네 개 이상)에 맞지 않지만 그대로 둠 · 히스토리와 지도에 같은 effect가 있어 기준 3에서 함께 쓸 예정이다
+- 2026-12-30 · 게시물은 받았는데 저장 장소를 받는 중이거나 받지 못했을 때, 장소 탭에 "아직 저장한 장소가 없어요"가 나오던 오류를 고침(포도 결정) · 받는 중이면 "장소를 불러오고 있어요."를 보여 주고, 받지 못했으면 헤더 아래 배너로만 알린다. 한 번 받아서 비어 있는 것을 확인했으면 다시 받지 못해도 빈 안내를 그대로 둔다
+- 2026-12-30 · 실기기 성능을 재기로 바꿈(포도 요청) · 처음에는 구조 정리가 목표라 재지 않기로 했다. `useMemo` 3개를 지운 앞뒤로 편집 선택이 77.6ms와 79.3ms라 되돌리지 않는다
