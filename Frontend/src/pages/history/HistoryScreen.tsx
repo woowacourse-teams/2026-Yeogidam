@@ -36,20 +36,6 @@ export function HistoryScreen({
   onOpenReel,
 }: HistoryScreenProps) {
   const analytics = useScreenAnalytics('history');
-  const {
-    reels,
-    loading,
-    error,
-    loadingMore,
-    loadMoreFailed,
-    hasMore,
-    reload,
-    loadMore,
-    retryLoadMore,
-    refresh,
-    addAcceptedReel,
-    markReported,
-  } = useHistoryReels({isActive, guestReels});
   // 🤝 실패 상세가 열렸는지(배치 상태). 목록 영역은 열린 동안 카드 노출을 세지 않고, 실패 상세·안드로이드 뒤로 버튼·밀어서 닫기가 함께 씁니다.
   const [selectedFailure, setSelectedFailure] = useState(!!initialFailureReel);
   // 🤝 열린 실패 상세의 공유. 목록 영역의 카드 누름이 정하고, 실패 상세가 그리며, 제보하면 제보함으로 바뀝니다.
@@ -61,18 +47,6 @@ export function HistoryScreen({
     setSelectedReel(initialFailureReel);
     setSelectedFailure(true);
   }, [initialFailureReel]);
-
-  const {silentRetryIds, retry} = useHistoryRetry({
-    onCloseDetail: () => {
-      // 새 항목이 맨 위에 생기므로 실패 항목의 스크롤 위치로 되돌리지 않는다.
-      setScrollOnReturn('reset');
-      setSelectedFailure(false);
-      setSelectedReel(null);
-      onInitialFailureExit?.();
-    },
-    addAcceptedReel,
-    refresh,
-  });
 
   const handleDetailBack = useCallback(() => {
     if (initialFailureReel) {
@@ -110,6 +84,33 @@ export function HistoryScreen({
     onNestedBackStateChange,
     selectedFailure,
   ]);
+
+  const {
+    reels,
+    loading,
+    error,
+    loadingMore,
+    loadMoreFailed,
+    hasMore,
+    reload,
+    loadMore,
+    retryLoadMore,
+    refresh,
+    addAcceptedReel,
+    markReported,
+  } = useHistoryReels({isActive, guestReels});
+
+  const {silentRetryIds, retry} = useHistoryRetry({
+    onCloseDetail: () => {
+      // 새 항목이 맨 위에 생기므로 실패 항목의 스크롤 위치로 되돌리지 않는다.
+      setScrollOnReturn('reset');
+      setSelectedFailure(false);
+      setSelectedReel(null);
+      onInitialFailureExit?.();
+    },
+    addAcceptedReel,
+    refresh,
+  });
 
   const selectedGuestDetail = guestReels === undefined
     ? undefined

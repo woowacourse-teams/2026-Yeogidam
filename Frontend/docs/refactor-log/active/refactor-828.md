@@ -91,7 +91,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-21 · 렌더 수 테스트에 "처리 중 카드 하나가 완료로 바뀌는 폴링" 장면은 이번에 넣지 않음 · #762 기록은 기준 2에서 폴링을 손볼 때 넣자고 했지만, 그 장면은 바뀐 카드만 다시 그리게(`memo`) 고칠 때 의미가 있고 `memo` 조건은 아직 정하지 않음
 - 2026-12-28 · 이슈 #828을 만들고(포도 결정) 브랜치와 계획 파일을 `refactor/#828`에 맞춤. 기준 커밋은 `2cfa6334` · 12/21 계획의 기준(`8173f94d`) 뒤로 #808과 #832가 머지됐다. 두 PR은 `src/pages/history/`를 바꾸지 않았다
 - 2026-12-30 · 옮길 동작을 보는 테스트 17개(`historyScreenBehavior.test.tsx`)를 고치기 전 코드에서 먼저 통과시킴 · 그 전에는 스크롤 복원, 카드 노출 분석, 제보 결과, `load_more` 이벤트를 보는 테스트가 없었다. 분석 이벤트는 가짜 PostHog 객체가 받은 이름과 속성으로 본다
-- 2026-12-30 · 바닥에서 부르는 `loadMore`는 요청을 보냈는지를 돌려주고, "다시 불러오기"는 `retryLoadMore`로 따로 둠 · `load_more`는 요청을 보냈을 때만 남겨야 하고, 목록 영역의 분석 이벤트는 Screen에서 보내기로 했다(2026-12-11 포도 결정). 다음 페이지를 못 받은 뒤 폴링으로 커서가 없어지면 "다시 불러오기"는 처음부터 받아야 해서 같은 확인을 넣지 않는다
+- 2026-12-30 · 바닥에서 부르는 `loadMore`는 요청을 보냈는지를 돌려주고, "다시 불러오기"는 `retryLoadMore`로 따로 둠 · `load_more`는 요청을 보냈을 때만 남겨야 하고, `HistoryListSection`의 분석 이벤트는 Screen에서 보내기로 했다(2026-12-11 포도 결정). 다음 페이지를 못 받은 뒤 폴링으로 커서가 없어지면 "다시 불러오기"는 처음부터 받아야 해서 같은 확인을 넣지 않는다
 - 2026-12-30 · 재시도 뒤 실패 상세를 닫는 일은 Screen이 `onCloseDetail`로 넘김 · 접수와 `MEDIA400_016` 두 곳에 같은 네 줄(`setScrollOnReturn`, `setSelectedFailure`, `setSelectedReel`, `onInitialFailureExit`)이 있었다. 배치 상태라 Screen에 남긴다
 - 2026-12-30 · 재시도 함수의 `useCallback`은 옮기며 뺌 · effect가 의존하지 않고 `memo`로 감싼 컴포넌트에 넘기지도 않아 효과가 없었다. effect가 의존하는 `applyFirstPage`, `load`, `showErrorIfEmpty`의 `useCallback`은 그대로 둔다
 - 2026-12-30 · 제보함 표시는 순수 함수로 빼지 않고 `useHistoryReels` 안에 둠(12/21 판단을 바꿈) · 한 번만 쓰는 세 줄이다. 릴스 상세에서도 한 줄에서 세 줄짜리 계산은 그대로 뒀다(#827)
@@ -99,6 +99,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · `HistoryScrollOnReturn` 타입은 `useHistoryScrollRestore.ts`로 옮김 · `HistoryListSection.tsx`에 두면 훅과 컴포넌트가 서로 import한다
 - 2026-12-30 · 스크롤 복원 effect가 카드 노출 계산 effect보다 먼저 돌게 됨(전에는 뒤) · 훅 두 개로 나누면서 순서가 바뀌었다. 복원은 다음 프레임에 스크롤만 옮기고 노출 계산은 타이머만 걸어 서로의 결과를 읽지 않는다. 둘이 함께 읽는 `scrollOffsetRef`를 정하는 effect는 지금도 맨 먼저 돈다
 - 2026-12-30 · 제보 확인창과 `retrying`은 `HistoryFailureActionsSection`에 두고 요청과 되돌리기만 `useHistoryReport`로 옮김 · 확인창은 여는 컴포넌트가 갖는다(기준 1). `retrying`은 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다
+- 2026-12-30 · Screen에서 `useHistoryReels`와 `useHistoryRetry`를 뒤로가기 effect 아래에서 부름 · 위에서 부르면 폴링 구독과 첫 불러오기가 `initialFailureReel` 맞추기와 뒤로가기 effect보다 먼저 돈다. 서로 읽는 값은 없지만 고치기 전 순서를 지킨다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지
