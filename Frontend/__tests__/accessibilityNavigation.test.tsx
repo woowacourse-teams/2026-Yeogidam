@@ -99,7 +99,9 @@ describe('최근 공유', () => {
     const onPressViewAll = jest.fn();
     const renderer = await render(
       <RecentSharesSection
+        onPressReel={jest.fn()}
         onPressViewAll={onPressViewAll}
+        onRequireLogin={jest.fn()}
         onSaveLink={jest.fn()}
         reels={[reel]}
       />,
@@ -126,7 +128,9 @@ describe('최근 공유', () => {
   test('공유한 것이 없으면 전체보기 없이 링크 추가만 둔다', async () => {
     const renderer = await render(
       <RecentSharesSection
+        onPressReel={jest.fn()}
         onPressViewAll={jest.fn()}
+        onRequireLogin={jest.fn()}
         onSaveLink={jest.fn()}
         reels={[]}
       />,

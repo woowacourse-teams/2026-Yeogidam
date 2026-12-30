@@ -117,7 +117,9 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
   const reel = {...serverReel('8'), processing_status: 'COMPLETED' as const};
   const props = {
     reels: [reel],
+    onPressReel: jest.fn(),
     onPressViewAll: jest.fn(),
+    onRequireLogin: jest.fn(),
     onSaveLink: jest.fn(),
   };
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -139,18 +141,21 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
 test('최근 공유 장소 수 조회 실패 시 완료 항목은 계속 표시하고 재요청하지 않는다', async () => {
   jest.mocked(getHistoryReelPlaceCount).mockRejectedValue(new Error('network'));
   const reel = {...serverReel('8'), processing_status: 'COMPLETED' as const};
+  const props = {
+    reels: [reel],
+    onPressReel: jest.fn(),
+    onPressViewAll: jest.fn(),
+    onRequireLogin: jest.fn(),
+    onSaveLink: jest.fn(),
+  };
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
-    renderer = ReactTestRenderer.create(
-      <RecentSharesSection reels={[reel]} onPressViewAll={jest.fn()} onSaveLink={jest.fn()} />,
-    );
+    renderer = ReactTestRenderer.create(<RecentSharesSection {...props} />);
   });
 
   expect(renderer.root.findAllByType(Text).map(node => node.props.children)).toContain('완료');
   await ReactTestRenderer.act(async () => {
-    renderer.update(
-      <RecentSharesSection reels={[{...reel}]} onPressViewAll={jest.fn()} onSaveLink={jest.fn()} />,
-    );
+    renderer.update(<RecentSharesSection {...props} reels={[{...reel}]} />);
   });
   expect(getHistoryReelPlaceCount).toHaveBeenCalledTimes(1);
   await ReactTestRenderer.act(async () => renderer.unmount());

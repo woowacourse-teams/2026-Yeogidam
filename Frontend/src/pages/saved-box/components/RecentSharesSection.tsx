@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { Text } from '@design-system/Text';
@@ -19,10 +19,10 @@ type RecentSharesSectionProps = {
   reels: HistoryReel[];
   /** 오른쪽 위 "전체보기"를 눌렀을 때 히스토리 화면으로 이동합니다. */
   onPressViewAll: () => void;
-  onPressReel?: (reel: HistoryReel) => void;
+  onPressReel: (reel: HistoryReel) => void;
   /** 링크 입력창에서 저장을 누르면 부릅니다. 진행 카드와 공유 상태는 화면이 바꿉니다. */
   onSaveLink: (value: string) => Promise<SaveLinkResult>;
-  onRequireLogin?: () => void;
+  onRequireLogin: () => void;
 };
 
 // 입력창이 사라진 뒤에 포커스를 옮겨야 무시되지 않습니다. iOS는 입력창이 다 닫힌(onDismiss) 뒤에
@@ -136,10 +136,10 @@ export function RecentSharesSection({
     analytics.modal('link_dialog');
     setIsDialogVisible(true);
   };
-  const hideDialog = useCallback(() => setIsDialogVisible(false), []);
-  const focusRecentShare = useCallback((reelId: string) => {
+  const hideDialog = () => setIsDialogVisible(false);
+  const focusRecentShare = (reelId: string) => {
     setFocusRequest({ reelId, requestId: Date.now() });
-  }, []);
+  };
 
   useEffect(() => {
     if (!focusRequest) return;
@@ -212,7 +212,7 @@ export function RecentSharesSection({
                 extractedCount,
               )}
               accessibilityRole="button"
-              onPress={() => onPressReel?.(reel)}
+              onPress={() => onPressReel(reel)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >
               <ShareStatusRing

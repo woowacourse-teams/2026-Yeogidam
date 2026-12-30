@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { HistoryReel } from '../../../entities/content/types';
 import {
   getSavedPlacesState,
   getSavedPostsState,
@@ -13,14 +12,10 @@ import {
 } from '../../../entities/info/savedLibraryStore';
 import type { SavedPlacesApiError } from '../../../entities/info/types';
 import { toSavedPlaceDisplayPlace } from '../../../entities/place/api';
-import type { Place } from '../../../entities/place/types';
 import {
   markStartupFullDisplay,
   markStartupPostsDisplay,
 } from '../../../lib/performance/startupTrace';
-
-const EMPTY_PLACES: Place[] = [];
-const EMPTY_POSTS: HistoryReel[] = [];
 
 type UseSavedBoxItemsOptions = {
   isGuest: boolean;
@@ -44,11 +39,6 @@ export function useSavedBoxItems({
   const hasRequestedPostsRef = useRef(false);
   const isScreenActiveRef = useRef(isScreenActive);
   isScreenActiveRef.current = isScreenActive;
-
-  const storedPlaces = useMemo(
-    () => (savedPlaces.items ?? []).map(toSavedPlaceDisplayPlace),
-    [savedPlaces.items],
-  );
 
   // 앱을 켤 때 기기 캐시로 먼저 그린 시점을 남깁니다. 첫 요청을 보내기 전에 있던 목록이 캐시입니다.
   useEffect(() => {
@@ -127,7 +117,9 @@ export function useSavedBoxItems({
     refresh,
     places: {
       // 비회원은 서버 보관함이 없어 늘 비어 있습니다.
-      items: isGuest ? EMPTY_PLACES : storedPlaces,
+      items: isGuest
+        ? []
+        : (savedPlaces.items ?? []).map(toSavedPlaceDisplayPlace),
       /** 한 번이라도 받았는지(기기 캐시 포함)입니다. */
       hasLoaded: !isGuest && savedPlaces.items !== null,
       // 첫 요청을 보내기 전에도 불러오는 중으로 봅니다. 받아 둔 장소가 있으면 다시 받는 동안에도 false입니다.
@@ -143,7 +135,7 @@ export function useSavedBoxItems({
       retry: reloadPlaces,
     },
     posts: {
-      items: savedPosts.items ?? EMPTY_POSTS,
+      items: savedPosts.items ?? [],
       // 첫 요청을 보내기 전에도 불러오는 중으로 봅니다. 비회원은 받을 게시물이 없습니다.
       isLoading:
         savedPosts.isLoading ||

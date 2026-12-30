@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePostHog } from 'posthog-react-native';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -294,15 +294,11 @@ export function useShareProgress({ isGuest }: UseShareProgressOptions) {
     return () => subscription.unsubscribe();
   }, [announceResults, isGuest]);
 
-  const recentRowReels = useMemo(
-    () =>
-      getRecentRowReels({
-        sharedReels,
-        processingReel,
-        saveSource: getSharedSaveState()?.source,
-      }),
-    [processingReel, sharedReels],
-  );
+  const recentRowReels = getRecentRowReels({
+    sharedReels,
+    processingReel,
+    saveSource: getSharedSaveState()?.source,
+  });
 
   return { sharedReels, recentRowReels, saveLink };
 }

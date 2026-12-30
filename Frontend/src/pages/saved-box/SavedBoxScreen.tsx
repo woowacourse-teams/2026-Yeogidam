@@ -8,7 +8,6 @@ import {
 import { useIsGuest } from '../../lib/auth/session';
 import React, {
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -165,9 +164,9 @@ export function SavedBoxScreen({
   // 그리드에 보여 줄 장소와 게시물입니다. 검색 중이면 검색 결과를 씁니다.
   const shownPlaces = isSearching ? librarySearch.places : places;
   const shownPosts = isSearching ? librarySearch.posts : posts;
-  const filteredPlaces = useMemo(
-    () => filterPlacesByCategory(shownPlaces.items, selectedCategory),
-    [shownPlaces.items, selectedCategory],
+  const filteredPlaces = filterPlacesByCategory(
+    shownPlaces.items,
+    selectedCategory,
   );
   // 그리드에 보여 줄 항목이 없으면 빈 그리드 대신 안내를 남은 화면 가운데에 둡니다.
   const emptyResult = getEmptyResult({

@@ -167,3 +167,5 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 2026-12-30 · `SavedBoxScreen`의 props 9개를 모두 필수로 바꾸고, `onOpenReel`이나 `onOpenFailedReel`이 없으면 히스토리를 열던 코드를 지움(포도 결정) · `App.tsx`가 9개를 모두 넘겨 앱에서는 실행되지 않는 코드였다. 하나를 빠뜨리면 타입 검사가 알려 준다. 테스트는 `test-utils/savedBoxScreenProps.ts`의 기본값을 쓰고, 렌더 수 테스트를 기준 커밋에서 돌릴 때 이 파일도 복사하도록 `refactor-metrics.mjs`에 더했다
 2026-12-30 · 보관함 훅 8개를 `pages/saved-box/hooks/`로 옮김(포도 결정) · 폴더에 파일 12개가 나란히 있었고 8개가 훅이라 Screen과 순수 함수가 눈에 띄지 않았다. 순수 함수는 3개뿐이라 그대로 둔다
 2026-12-30 · 비회원이 기기 안에서 장소를 찾던 `filterPlacesByKeyword`와 `useSavedLibrarySearch`의 `places`를 지움(포도 결정) · 기준 3에서 보기로 했는데 앞당겼다. 비회원의 장소는 늘 비어 있고, 비회원이 검색해도 로그인 안내가 그대로 나온다
+2026-12-30 · 보관함 컴포넌트에서 쓰이지 않는 `submitLabel`, `isEditing !== undefined` 검사, `EditActionBar` 안의 `key`를 지우고, 앱에서 늘 넘기는 콜백을 필수로 바꿈(포도 결정) · `PlaceGrid`의 선택 props는 온보딩(`PlacePreviewDemo`)이 생략하고 쓰므로 그대로 둔다
+2026-12-30 · `RecentSharesSection`의 `useCallback` 2개와 `filteredPlaces`, `recentRowReels`, `storedPlaces`의 `useMemo`를 지움(포도 결정) · 값이 같은지 비교하는 `memo` 컴포넌트나 effect가 없어 렌더를 줄이지 않는다. 계산 시간은 재지 않았다
