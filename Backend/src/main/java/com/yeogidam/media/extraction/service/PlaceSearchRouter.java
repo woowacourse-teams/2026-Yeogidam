@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * 장소 단서의 나라를 보고 국내 장소는 카카오 검색으로, 한국 밖 장소는 해외 검색으로 보낸다.
- * 국내 단서는 카카오가 0건이면 보조 검색으로 한 번 더 찾는다. 카카오가 다른 가게를 붙인 경우는 0건이 아니라서 보조 검색을 부르지 않는다.
+ * 국내 단서는 카카오에 이름과 주소가 맞는 가게가 없으면 보조 검색으로 한 번 더 찾는다.
  */
 @Service
 @RequiredArgsConstructor

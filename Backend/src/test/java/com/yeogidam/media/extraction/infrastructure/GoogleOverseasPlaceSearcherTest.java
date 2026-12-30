@@ -14,6 +14,7 @@ import com.yeogidam.place.domain.MapProvider;
 import com.yeogidam.place.domain.Place;
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,7 +113,7 @@ class GoogleOverseasPlaceSearcherTest {
                 .replace("\"types\":[\"tourist_attraction\",\"restaurant\",\"food\"]",
                         "\"types\":[\"tourist_attraction\",\"point_of_interest\",\"establishment\"]");
         googleServer.respondWith("Dresden", places(city, market));
-        PlaceSearchHint hint = new PlaceSearchHint("Dresden", null, List.of(), List.of(), null, "DE");
+        PlaceSearchHint hint = new PlaceSearchHint("Dresden", List.of(), List.of(), List.of(), "DE");
 
         // when
         List<Place> result = searcher("test-google-key").search(hint);
@@ -281,7 +282,7 @@ class GoogleOverseasPlaceSearcherTest {
         // given
         LocationHint region = new LocationHint(Type.REGION, "Shibuya", Basis.CAPTION);
         LocationHint address = new LocationHint(Type.ADDRESS, "1-22-7 Jinnan", Basis.CAPTION);
-        PlaceSearchHint hint = new PlaceSearchHint("Ichiran", null, List.of(), List.of(region, address), null, "JP");
+        PlaceSearchHint hint = new PlaceSearchHint("Ichiran", List.of(), List.of(), List.of(region, address), "JP");
 
         // when
         searcher("test-google-key").search(hint);
@@ -337,7 +338,12 @@ class GoogleOverseasPlaceSearcherTest {
     }
 
     private PlaceSearchHint hint(String name, String searchName, LocationHint location, String countryCode) {
-        return new PlaceSearchHint(name, searchName, List.of(), List.of(location), null, countryCode);
+        return new PlaceSearchHint(name, searchNames(searchName), List.of(), List.of(location), countryCode);
+    }
+
+    private List<String> searchNames(String searchName) {
+        return Stream.ofNullable(searchName)
+                .toList();
     }
 
     private LocationHint region(String value) {

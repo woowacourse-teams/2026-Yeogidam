@@ -100,7 +100,7 @@ class PlaceSearchRouterTest {
     }
 
     private PlaceSearchHint hint(String name, String countryCode) {
-        return new PlaceSearchHint(name, null, List.of(), List.of(), null, countryCode);
+        return new PlaceSearchHint(name, List.of(), List.of(), List.of(), countryCode);
     }
 
     private Place place(String placeId) {
