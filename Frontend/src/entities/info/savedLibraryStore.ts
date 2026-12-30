@@ -33,12 +33,6 @@ import type {SavedPlaceListItem, SavedPlacesApiError} from './types';
 
 /** 폴러를 구독하는 주기. 폴러는 구독자 중 가장 짧은 주기로 돈다. */
 export const SAVED_LIBRARY_POLL_INTERVAL_MS = 5_000;
-/**
- * 새 완료를 감지한 뒤 장소·게시물을 다시 받는 시각.
- * 백엔드가 장소 저장과 완료 상태 변경을 한 트랜잭션으로 묶어서(MediaExtractionResultWriter.recordSuccess),
- * 완료가 보이면 저장 장소도 이미 들어가 있다. 그래서 한 번만 받는다.
- */
-export const COMPLETED_REFRESH_DELAYS_MS = [0];
 
 export type SavedPlacesState = {
   /** 아직 한 번도 받지 못했으면 null. */
@@ -321,24 +315,18 @@ function stopCompletedRefresh() {
 }
 
 /**
- * 새 완료를 감지하면 정해진 간격으로 장소와 게시물을 다시 받는다. 읽는 화면이 있는 쪽만 받는다.
+ * 새 완료를 감지하면 장소와 게시물을 다시 받는다. 읽는 화면이 있는 쪽만 받는다.
+ * 백엔드가 장소 저장과 완료 상태 변경을 한 트랜잭션으로 묶어서(MediaExtractionResultWriter.recordSuccess),
+ * 완료가 보이면 저장 장소도 이미 들어가 있다. 그래서 한 번만 받는다.
  * 받는 중인 요청은 완료 전에 나갔을 수 있어 같이 쓰지 않고 새로 보낸다. 그 요청의 응답이 먼저 오면 우선 넣고, 새 응답으로 바꾼다.
  */
 function startCompletedRefresh() {
   stopCompletedRefresh();
-  const run = (attempt: number) => {
+  completedRefreshTimer = setTimeout(() => {
     completedRefreshTimer = null;
     if (placesListeners.size > 0) refreshSavedPlaces({force: true}).catch(() => undefined);
     if (postsListeners.size > 0) refreshSavedPosts({force: true}).catch(() => undefined);
-    const nextAttempt = attempt + 1;
-    if (nextAttempt < COMPLETED_REFRESH_DELAYS_MS.length) {
-      completedRefreshTimer = setTimeout(
-        () => run(nextAttempt),
-        COMPLETED_REFRESH_DELAYS_MS[nextAttempt] - COMPLETED_REFRESH_DELAYS_MS[attempt],
-      );
-    }
-  };
-  completedRefreshTimer = setTimeout(() => run(0), COMPLETED_REFRESH_DELAYS_MS[0]);
+  }, 0);
 }
 
 function handleRecentShares({reels}: RecentSharesSnapshot) {

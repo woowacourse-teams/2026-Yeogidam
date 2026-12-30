@@ -169,3 +169,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 2026-12-30 · 비회원이 기기 안에서 장소를 찾던 `filterPlacesByKeyword`와 `useSavedLibrarySearch`의 `places`를 지움(포도 결정) · 기준 3에서 보기로 했는데 앞당겼다. 비회원의 장소는 늘 비어 있고, 비회원이 검색해도 로그인 안내가 그대로 나온다
 2026-12-30 · 보관함 컴포넌트에서 쓰이지 않는 `submitLabel`, `isEditing !== undefined` 검사, `EditActionBar` 안의 `key`를 지우고, 앱에서 늘 넘기는 콜백을 필수로 바꿈(포도 결정) · `PlaceGrid`의 선택 props는 온보딩(`PlacePreviewDemo`)이 생략하고 쓰므로 그대로 둔다
 2026-12-30 · `RecentSharesSection`의 `useCallback` 2개와 `filteredPlaces`, `recentRowReels`, `storedPlaces`의 `useMemo`를 지움(포도 결정) · 값이 같은지 비교하는 `memo` 컴포넌트나 effect가 없어 렌더를 줄이지 않는다. 계산 시간은 재지 않았다
+2026-12-30 · store의 `COMPLETED_REFRESH_DELAYS_MS`와 정해진 간격으로 되풀이하는 코드를 지움(포도 결정) · 값이 `[0]` 하나라 한 번만 실행됐다. 다시 받는 횟수와 시점은 그대로다

@@ -15,7 +15,6 @@ import {
   saveCachedSavedPostsFirstPage,
 } from '../src/entities/info/savedLibraryCache';
 import {
-  COMPLETED_REFRESH_DELAYS_MS,
   SAVED_LIBRARY_POLL_INTERVAL_MS,
   deleteSavedPlacesInStore,
   deleteSavedPostsInStore,
@@ -561,7 +560,7 @@ describe('폴러 구독', () => {
 
     poller.__emit({reels: [reel('new'), reel('old')], nextCursor: null});
     await flush(10_000);
-    expect(getSavedPlaces).toHaveBeenCalledTimes(COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedPlaces).toHaveBeenCalledTimes(1);
     expect(getSavedMedia).not.toHaveBeenCalled();
     screen.unmount();
   });
@@ -572,7 +571,7 @@ describe('폴러 구독', () => {
     poller.__emit({reels: [reel('new')], nextCursor: null});
     await flush(10_000);
 
-    expect(getSavedMedia).toHaveBeenCalledTimes(COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedMedia).toHaveBeenCalledTimes(1);
     expect(getSavedPlaces).not.toHaveBeenCalled();
     screen.unmount();
   });
@@ -592,7 +591,7 @@ describe('폴러 구독', () => {
     resolveOld([savedPlace('a')]);
     await flush();
 
-    expect(getSavedPlaces).toHaveBeenCalledTimes(1 + COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedPlaces).toHaveBeenCalledTimes(2);
     expect(getSavedPlacesState().items).toEqual([savedPlace('a'), savedPlace('new')]);
     screen.unmount();
   });
@@ -611,7 +610,7 @@ describe('폴러 구독', () => {
     resolveOld({reels: [reel('post-1')], nextCursor: null});
     await flush();
 
-    expect(getSavedMedia).toHaveBeenCalledTimes(1 + COMPLETED_REFRESH_DELAYS_MS.length);
+    expect(getSavedMedia).toHaveBeenCalledTimes(2);
     expect(getSavedPostsState().items?.map(item => item.id)).toEqual(['new', 'post-1']);
     screen.unmount();
   });
