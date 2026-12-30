@@ -2,7 +2,7 @@
 // store와 폴러는 실제 코드를 쓰고 서버 API만 바꿔 끼운다.
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import {RefreshControl, ScrollView} from 'react-native';
+import {BackHandler, Platform, RefreshControl, ScrollView} from 'react-native';
 
 import {getHistoryReels} from '../src/entities/content/history-api';
 import {clearRecentShares, subscribeRecentShares} from '../src/entities/content/recent-shares-poller';
@@ -615,4 +615,47 @@ test.each([
   // 시작하기 전 effect를 정리하면서 false, 시작하면서 true를 한 번씩 알린다.
   expect(report.mock.calls).toEqual([[false], [true]]);
   await act(async () => screen.unmount());
+});
+
+test('Android 뒤로가기는 검색 기록 패널, 편집, 검색 결과 순서로 하나씩 닫고, 닫을 것이 없으면 App에 맡긴다', async () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'android');
+  type Handler = Parameters<typeof BackHandler.addEventListener>[1];
+  const handlers = new Set<Handler>();
+  const addEventListener = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_name, handler) => {
+    handlers.add(handler);
+    return {remove: () => handlers.delete(handler)};
+  });
+  const pressBack = async () => {
+    expect(handlers.size).toBe(1);
+    await act(async () => { expect([...handlers][0]({} as never)).toBe(true); });
+    await flush();
+  };
+  const screen = await open();
+  const header = () => screen.root.findByType(SavedPlacesHeader).props;
+  const isEditing = () => screen.root.findAllByType(EditActionBar).length > 0;
+  jest.mocked(searchSavedPlaces).mockResolvedValue([savedPlace('a')]);
+  await changeView(screen, 'places');
+  expect(handlers.size).toBe(0);
+
+  await act(async () => header().onSubmitSearch('장소', 'keyboard'));
+  await flush();
+  await act(async () => screen.root.findByType(SavedPlacesViewToggle).props.onPressEdit());
+  await act(async () => header().onOpenSearch());
+  mockCapture.mockClear();
+
+  await pressBack();
+  expect([header().isSearchOpen, isEditing(), header().query]).toEqual([false, true, '장소']);
+  await pressBack();
+  expect([isEditing(), header().query]).toEqual([false, '장소']);
+  await pressBack();
+  expect(header().query).toBeNull();
+  expect(handlers.size).toBe(0);
+  expect(mockCapture.mock.calls.filter(([, properties]) => properties?.gesture_name === 'hardware_back')).toHaveLength(3);
+
+  await act(async () => header().onOpenSearch());
+  expect(handlers.size).toBe(1);
+  await show(screen, false);
+  expect(handlers.size).toBe(0);
+  addEventListener.mockRestore();
+  platform.restore();
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   getRecentSearches,
@@ -47,7 +47,7 @@ export function useRecentSearches() {
     persistRecentSearches(recentSearches).catch(() => undefined);
   }, [isRecentSearchesHydrated, recentSearches]);
 
-  const saveRecentSearch = useCallback((value: string) => {
+  const saveRecentSearch = (value: string) => {
     const normalizedValue = value.trim();
     if (!normalizedValue) {
       return;
@@ -57,7 +57,7 @@ export function useRecentSearches() {
       const nextSearches = current.filter(item => item !== normalizedValue);
       return [normalizedValue, ...nextSearches].slice(0, MAX_RECENT_SEARCHES);
     });
-  }, []);
+  };
 
   return { recentSearches, saveRecentSearch };
 }

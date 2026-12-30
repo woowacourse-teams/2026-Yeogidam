@@ -7,16 +7,13 @@ import {
 } from '../../components/CategoryFilterChips';
 import { useIsGuest } from '../../lib/auth/session';
 import React, {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import {
-  BackHandler,
   Keyboard,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -62,6 +59,7 @@ import { LIBRARY_GUTTER } from './components/libraryTheme';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
 import { getEmptyResult } from './emptyResult';
+import { useNestedBack } from './useNestedBack';
 import { useRecentSearches } from './useRecentSearches';
 import { useSavedBoxDelete } from './useSavedBoxDelete';
 import { useSavedBoxEdit } from './useSavedBoxEdit';
@@ -127,7 +125,6 @@ export function SavedBoxScreen({
     isGuest,
     onAuthenticationRequired,
   });
-  const { clear: clearLibrarySearch } = librarySearch;
   const isSearching = librarySearch.query !== null;
   // 최근 검색어를 그리는 곳은 검색 기록 패널 하나지만, 더하는 곳은 헤더와 패널이 함께 부르는 submitSearch라 여기서 부릅니다.
   const { recentSearches, saveRecentSearch } = useRecentSearches();
@@ -229,74 +226,65 @@ export function SavedBoxScreen({
     setLibraryView(next);
   };
 
-  const handleOpenHistory = useCallback(() => {
+  const handleOpenHistory = () => {
     analytics.button('open_history');
     onOpenHistory?.();
-  }, [analytics, onOpenHistory]);
+  };
 
-  const handleOpenReel = useCallback(
-    (reel: HistoryReel) => {
-      analytics.button('open_reel_detail');
-      if (onOpenReel) {
-        onOpenReel(reel);
-        return;
-      }
-      onOpenHistory?.();
-    },
-    [analytics, onOpenHistory, onOpenReel],
-  );
+  const handleOpenReel = (reel: HistoryReel) => {
+    analytics.button('open_reel_detail');
+    if (onOpenReel) {
+      onOpenReel(reel);
+      return;
+    }
+    onOpenHistory?.();
+  };
 
   // 방금 공유한 릴스: 실패한 공유는 해당 실패 상세로 바로 보냅니다.
-  const handleOpenRecentReel = useCallback(
-    (reel: HistoryReel) => {
-      if (reel.deleted_from_library) {
-        showAlert('보관함에서 삭제한 게시물이에요.');
-        return;
-      }
-      if (reel.processing_status !== 'FAILED') {
-        handleOpenReel(reel);
-        return;
-      }
-      analytics.button('open_reel_detail');
-      if (onOpenFailedReel) onOpenFailedReel(reel);
-      else handleOpenHistory();
-    },
-    [analytics, handleOpenHistory, handleOpenReel, onOpenFailedReel],
-  );
+  const handleOpenRecentReel = (reel: HistoryReel) => {
+    if (reel.deleted_from_library) {
+      showAlert('보관함에서 삭제한 게시물이에요.');
+      return;
+    }
+    if (reel.processing_status !== 'FAILED') {
+      handleOpenReel(reel);
+      return;
+    }
+    analytics.button('open_reel_detail');
+    if (onOpenFailedReel) onOpenFailedReel(reel);
+    else handleOpenHistory();
+  };
 
-  const openPlaceDetail = useCallback(
-    (
-      place: Place,
-      source: SavedPlaceViewContext['source'],
-      position: number,
-      searchId?: string,
-    ) => {
-      if (!place.savedPlaceId) {
-        onOpenDetail(place);
-        return;
-      }
+  const openPlaceDetail = (
+    place: Place,
+    source: SavedPlaceViewContext['source'],
+    position: number,
+    searchId?: string,
+  ) => {
+    if (!place.savedPlaceId) {
+      onOpenDetail(place);
+      return;
+    }
 
-      const context: SavedPlaceViewContext = {
-        placeId: place.id,
-        savedPlaceId: place.savedPlaceId,
-        placeViewId: uuidv4(),
-        source,
-      };
-      captureSavedPlaceSelected(posthog, {
-        ...context,
-        searchId,
-        position,
-      });
-      onOpenDetail(place, context);
-    },
-    [onOpenDetail, posthog],
-  );
+    const context: SavedPlaceViewContext = {
+      placeId: place.id,
+      savedPlaceId: place.savedPlaceId,
+      placeViewId: uuidv4(),
+      source,
+    };
+    captureSavedPlaceSelected(posthog, {
+      ...context,
+      searchId,
+      position,
+    });
+    onOpenDetail(place, context);
+  };
 
   // 검색 기록은 헤더 검색창 아래에 펼쳐지므로, 닫을 때 키보드도 함께 내립니다.
-  const closeSearchPanel = useCallback(() => {
+  const closeSearchPanel = () => {
     setIsSearchOpen(false);
     Keyboard.dismiss();
-  }, []);
+  };
 
   const submitSearch = (query: string, method: SavedPlacesSearchMethod) => {
     const searchId = uuidv4();
@@ -317,52 +305,23 @@ export function SavedBoxScreen({
       .catch(() => undefined);
   };
 
-  const clearSearch = useCallback(() => {
+  const clearSearch = () => {
     activeSearchIdRef.current = null;
-    clearLibrarySearch();
-  }, [clearLibrarySearch]);
+    librarySearch.clear();
+  };
 
-  const closeNestedScreen = useCallback(() => {
+  // 여러 개가 열려 있으면 검색 기록 패널, 편집, 검색 결과 순서로 하나씩 닫습니다.
+  const closeNestedScreen = () => {
     if (isSearchOpen) closeSearchPanel();
     else if (isEditing) toggleEditing();
     else if (isSearching) clearSearch();
-  }, [
-    clearSearch,
-    closeSearchPanel,
-    toggleEditing,
-    isEditing,
-    isSearchOpen,
-    isSearching,
-  ]);
-  useEffect(() => {
-    const canGoBack =
-      isScreenActive &&
-      (isSearchOpen || isEditing || isSearching);
-    onNestedBackStateChange?.(canGoBack);
-    if (Platform.OS !== 'android' || !canGoBack) {
-      return () => onNestedBackStateChange?.(false);
-    }
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        analytics.gesture('hardware_back', { handled: true });
-        closeNestedScreen();
-        return true;
-      },
-    );
-    return () => {
-      subscription.remove();
-      onNestedBackStateChange?.(false);
-    };
-  }, [
-    analytics,
-    closeNestedScreen,
-    isScreenActive,
-    isEditing,
-    isSearchOpen,
-    isSearching,
+  };
+  useNestedBack({
+    canGoBack: isScreenActive && (isSearchOpen || isEditing || isSearching),
+    onBack: closeNestedScreen,
     onNestedBackStateChange,
-  ]);
+  });
+
   const hasEditableItems =
     libraryView === 'places' ? filteredPlaces.length > 0 : shownPosts.items.length > 0;
   // 장소/게시물 토글과 카테고리 칩. 스크롤 내용 안에 한 번(자리 확보), 위에 겹쳐 한 번 그립니다.

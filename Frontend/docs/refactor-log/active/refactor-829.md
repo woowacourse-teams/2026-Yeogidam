@@ -40,7 +40,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 방금 저장한 공유를 최근 공유 앞에 끼우기 `recentRowReels`, 같은 공유 목록인지 보는 `isSameHistoryReels` | 순수 함수. `useShareProgress`가 부름 | 상태 없이 계산만 한다 |
 | `ReelProcessingStatus` 객체 만들기(6곳) | 순수 함수 | 같은 다섯 칸을 여섯 번 적었다 |
 | 저장 장소와 게시물을 언제 받을지, 받지 못한 것을 배너로 띄울지, 시작 성능 기록 | 훅 `useSavedBoxItems`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 effect 4개, 상태 1개, ref 2개가 엮여 있다. 그리드, 검색, 빈 결과 안내, 배너, 화면 조회 분석이 결과를 같이 쓴다 |
-| `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침, 뒤로가기 | Screen에 둠 | 배치 상태다 |
+| `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침 표시, 뒤로가기로 무엇을 닫을지 | Screen에 둠 | 배치 상태다 |
 | `AUTH401_001`이 나면 로그인 화면으로 보내기 | 훅이 받은 `onAuthenticationRequired`를 부름 | store에는 화면 이동이 없다 |
 
 ### 다른 컴포넌트
@@ -49,7 +49,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 |---|---|---|
 | `RecentSharesSection`의 장소 수 | 그대로 둠 | 이미 훅 `useExtractedPlaceCounts`로 있고 그 영역에서 부른다(1번) |
 | `LinkDialogSection`의 입력 글자, 오류, 저장 중 | 그대로 둠 | 서버 호출은 받은 `onSaveLink`가 한다. 이 영역만 쓰는 상태 3개다 |
-| `useSavedLibrarySearch` | 자리는 그대로 두고 `useMemo`와 `useCallback`, 돌려주는 값을 정리함 | 이미 훅이고 Screen에서 부른다. `clear`의 `useCallback`만 필요하다 |
+| `useSavedLibrarySearch` | 자리는 그대로 두고 `useMemo`와 `useCallback`, 돌려주는 값을 정리함 | 이미 훅이고 Screen에서 부른다 |
 | 나머지 표시 컴포넌트 | 그대로 둠 | 보여지는 것에 대한 상태뿐이고 서버 호출이 없다. 안에 있는 계산은 이미 순수 함수이거나(`reduceBarScroll`, `getPostTitle`) 한 번만 쓰는 한 줄에서 세 줄이다. 릴스 상세(#827)에서도 이 정도는 그대로 뒀다 |
 
 ## 범위
@@ -113,6 +113,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 보관함에 기준 2를 적용하며 찾았지만 지금은 고치지 않은 것이다.
 
 - `useSavedLibrarySearch`의 `places`와 `filterPlacesByKeyword`: 비회원이 기기 안에서 장소를 찾을 때만 쓰는데, 비회원의 장소는 늘 비어 있다
+- Android 뒤로가기: `HistoryScreen.tsx`와 `MapScreen.tsx`에도 `useNestedBack`과 같은 effect가 있다. 함께 쓰려면 분석에 남기는 화면 이름을 받게 하고 공통 폴더로 옮긴다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
 - 임시 공유 ID 검사: `shareProgress.ts`의 `isTemporaryShareId`와 `HistoryListSection.tsx`가 같은 접두어(`manual-`, `share-`)를 따로 검사한다
@@ -158,3 +159,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · `useSavedBoxEdit`에서 삭제를 `useSavedBoxDelete`로 나누고 삭제 확인창도 옮김(포도 결정) · 고르기와 지우기 두 가지 일을 하면서 값 10개를 돌려주고 있었다. 이제 6개와 4개다. 장소와 게시물에 따로 있던 확인창과 삭제 함수는 하나로 합치고, 문구와 분석 이벤트 이름만 탭별로 둔다. 확인창은 #827처럼 Screen에 두기로 했던 것을 바꿨다
 - 2026-12-30 · 삭제 오류의 "재시도"가 확인을 받은 항목만 다시 지우게 함(포도 결정) · 별도 PR로 고치려던 버그(#758)다. 게시물 삭제가 실패하면 장소 삭제를 불러 아무 일도 일어나지 않았다. 지우지 못한 탭과 ID를 오류와 함께 기억한다. 전에는 실패한 뒤 장소를 더 고르고 재시도를 누르면 확인을 받지 않은 장소까지 지웠다
 - 2026-12-30 · 저장 장소와 게시물을 받는 코드를 훅 `useSavedBoxItems`로 뺌(포도 결정) · 12-28에는 오류 배너를 띄울지와 시작 성능 기록을 Screen에 두기로 했다. 둘 다 받는 코드가 부르는 것이라 함께 옮겼다. effect는 화면이 그려진 뒤에 실행되므로 성능을 재는 때는 그대로다. 돌려주는 `places`와 `posts`의 칸 이름을 `useSavedLibrarySearch`와 맞춰서, 검색 중인지에 따라 나누던 다시 시도와 다음 페이지 받기를 한 번만 적는다. 당겨서 새로고침 표시는 검색도 함께 다시 하므로 Screen에 둔다
+- 2026-12-30 · 뒤로가기 effect를 훅 `useNestedBack`으로 빼고 두 개로 나눔(포도 결정) · App에 알리기와 Android 버튼 구독이 effect 하나에 있어서, 닫는 함수가 바뀔 때마다 App에 다시 알렸다. 이제 닫을 것이 있는지가 바뀔 때만 알린다. 닫는 함수는 ref로 읽는다. 그래서 반복을 막으려고 남겨 두었던 `clear`, `changeEditing`, `toggleEditing`의 `useCallback`과, 비교하는 곳이 없던 `SavedBoxScreen`의 6개와 `saveRecentSearch`의 1개도 지웠다. Android 뒤로가기 테스트가 없어서 옮기기 전에 만들어 전후 모두 통과하는 것을 봤다. 히스토리와 지도는 이번에 고치지 않는다

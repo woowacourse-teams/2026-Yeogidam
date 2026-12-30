@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useScreenAnalytics } from '../../analytics/uiEvents';
 import { announce } from '../../lib/accessibility';
@@ -58,24 +58,20 @@ export function useSavedBoxEdit({
     announce(EDIT_EVENTS[libraryView].announceStart);
   }, [isEditing, libraryView]);
 
-  // changeEditing과 toggleEditing은 SavedBoxScreen의 뒤로가기 effect가 의존해, 렌더마다 새로 만들면 편집 중에 effect가 계속 다시 실행됩니다.
   /** 편집을 시작하거나 끝냅니다. 어느 쪽이든 고른 항목을 비웁니다. */
-  const changeEditing = useCallback(
-    (next: boolean) => {
-      setIsEditing(next);
-      setSelectedIds(new Set());
-      onEditModeChange?.(next);
-    },
-    [onEditModeChange],
-  );
+  const changeEditing = (next: boolean) => {
+    setIsEditing(next);
+    setSelectedIds(new Set());
+    onEditModeChange?.(next);
+  };
 
   /** 편집 버튼과 취소 버튼을 눌렀을 때 부릅니다. */
-  const toggleEditing = useCallback(() => {
+  const toggleEditing = () => {
     const next = !isEditing;
     const events = EDIT_EVENTS[libraryView];
     analytics.button(next ? events.start : events.cancel);
     changeEditing(next);
-  }, [analytics, changeEditing, isEditing, libraryView]);
+  };
 
   /** 장소나 게시물을 길게 눌렀을 때 부릅니다. */
   const startEditingByLongPress = () => {
