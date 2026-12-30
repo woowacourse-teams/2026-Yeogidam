@@ -53,7 +53,7 @@ store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`rece
 ## 계획
 - [x] 0. 스크롤 복원, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보를 보는 테스트를 고치기 전 코드에서 먼저 통과시키기
 - [x] 1. Screen: `useHistoryReels`, `useHistoryRetry`로 옮기고 받은 공유를 합치는 계산을 순수 함수로. 옮긴 상태의 🤝 주석(`reels`, `silentRetryIds`)과 "기준 2에서 다시 본다" 주석을 지움
-- [ ] 2. `HistoryListSection`: `useHistoryScrollRestore`, `useHistoryCardImpressions`로 옮기고 방금 보낸 공유, 그릴 공유, 날짜 묶기, 카드 노출 상태를 순수 함수로
+- [x] 2. `HistoryListSection`: `useHistoryScrollRestore`, `useHistoryCardImpressions`로 옮기고 방금 보낸 공유, 그릴 공유, 날짜 묶기, 카드 노출 상태를 순수 함수로
 - [ ] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
 - [ ] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
 - [ ] 5. 실기기 확인 뒤 PR (`refactor/#756`으로)
@@ -95,3 +95,6 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 재시도 뒤 실패 상세를 닫는 일은 Screen이 `onCloseDetail`로 넘김 · 접수와 `MEDIA400_016` 두 곳에 같은 네 줄(`setScrollOnReturn`, `setSelectedFailure`, `setSelectedReel`, `onInitialFailureExit`)이 있었다. 배치 상태라 Screen에 남긴다
 - 2026-12-30 · 재시도 함수의 `useCallback`은 옮기며 뺌 · effect가 의존하지 않고 `memo`로 감싼 컴포넌트에 넘기지도 않아 효과가 없었다. effect가 의존하는 `applyFirstPage`, `load`, `showErrorIfEmpty`의 `useCallback`은 그대로 둔다
 - 2026-12-30 · 제보함 표시는 순수 함수로 빼지 않고 `useHistoryReels` 안에 둠(12/21 판단을 바꿈) · 한 번만 쓰는 세 줄이다. 릴스 상세에서도 한 줄에서 세 줄짜리 계산은 그대로 뒀다(#827)
+- 2026-12-30 · 카드를 스켈레톤으로 그릴지 정하는 계산(`isHistoryMetadataPending`)을 `HistoryItem`과 카드 노출 분석이 같이 씀 · 두 곳에 같은 식이 있었다. 여러 곳이 같이 쓰는 계산은 순수 함수로 둔다(기준 2)
+- 2026-12-30 · `HistoryScrollOnReturn` 타입은 `useHistoryScrollRestore.ts`로 옮김 · `HistoryListSection.tsx`에 두면 훅과 컴포넌트가 서로 import한다
+- 2026-12-30 · 스크롤 복원 effect가 카드 노출 계산 effect보다 먼저 돌게 됨(전에는 뒤) · 훅 두 개로 나누면서 순서가 바뀌었다. 복원은 다음 프레임에 스크롤만 옮기고 노출 계산은 타이머만 걸어 서로의 결과를 읽지 않는다. 둘이 함께 읽는 `scrollOffsetRef`를 정하는 effect는 지금도 맨 먼저 돈다

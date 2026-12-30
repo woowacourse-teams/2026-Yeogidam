@@ -6,12 +6,10 @@ import {SwipeBackStack} from '../../components/navigation/SwipeBackStack';
 import type {HistoryReel, HistoryReelDetail} from '../../entities/content/types';
 import {showAlert} from '../../lib/app-alert';
 import {HistoryFailureDetailSection} from './components/HistoryFailureDetailSection';
-import {
-  HistoryListSection,
-  type HistoryScrollOnReturn,
-} from './components/HistoryListSection';
+import {HistoryListSection} from './components/HistoryListSection';
 import {useHistoryReels} from './useHistoryReels';
 import {useHistoryRetry} from './useHistoryRetry';
+import type {HistoryScrollOnReturn} from './useHistoryScrollRestore';
 
 type HistoryScreenProps = {
   isActive?: boolean;

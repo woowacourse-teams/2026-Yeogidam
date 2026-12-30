@@ -11,7 +11,7 @@ import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
 import type {HistoryReel} from '../../../entities/content/types';
-import {getHistoryTitle, hasResolvedHistoryTitle, thumbnail} from '../historyReel';
+import {getHistoryTitle, isHistoryMetadataPending, thumbnail} from '../historyReel';
 
 /** 히스토리 목록의 카드 한 장. 처리 중이면 상태 배지를 깜빡이고, 썸네일·제목이 아직 없으면 스켈레톤을 그린다. */
 export function HistoryItem({
@@ -28,10 +28,7 @@ export function HistoryItem({
     reel.processing_status === 'PENDING' ||
     reel.processing_status === 'PROCESSING';
   const title = getHistoryTitle(reel);
-  const metadataPending =
-    processing &&
-    (!reel.instagram_thumbnail_url || !hasResolvedHistoryTitle(reel));
-  const showSkeleton = metadataPending;
+  const showSkeleton = isHistoryMetadataPending(reel);
   const label = completed ? '성공' : processing ? '처리중' : '실패';
   const pulse = useRef(new Animated.Value(0.45)).current;
 
