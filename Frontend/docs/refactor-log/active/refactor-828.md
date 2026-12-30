@@ -1,0 +1,93 @@
+---
+branch: refactor/#828
+base: 2cfa6334
+started: 2026-12-21
+owner: goodsmell
+log:
+---
+
+<!-- 리팩토링 비서의 기억이다. 브랜치에 함께 커밋해서, 누가 어떤 AI로 이어받아도 이 파일을 읽고 같은 맥락으로 일한다.
+base: 효과를 비교할 기준 커밋. 바꾸려면 node scripts/refactor-metrics.mjs plan --set-base <브랜치·커밋>
+머지 뒤 refactor-log 기록 문서를 쓸 때 이 파일이 "왜"의 1차 근거가 된다.
+log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으면 비서가 PR 때·머지 뒤 한 번 묻는다. -->
+
+# 히스토리 화면에 기준 2(상태와 로직을 두는 곳)를 적용해 불러오기, 재시도, 스크롤 복원, 카드 노출 분석, 제보를 훅으로 옮긴다
+
+기준은 `AGENTS.md` "상태와 로직을 두는 곳"(12/18 합의)을 따른다. 이슈 #828, 상위 #762. PR base는 `refactor/#756`.
+
+## 문제
+- `HistoryScreen.tsx`(469줄)에 화면 배치와 함께 히스토리 응답(`GET /api/v1/shares`) 불러오기, 3초 폴링 구독, 더 보기, 재시도와 조용한 재시도 타이머가 모두 있다. 상태 10개, ref 6개, effect 5개 중 배치 상태는 3개뿐이다. #785(기준 1)는 "불러오기 로직은 기준 2에서 다시 본다"는 주석을 남기고 Screen에 뒀다.
+- `HistoryListSection.tsx`(402줄)에 카드 노출 분석(ref 6개, effect 3개, `evaluateVisibleCards`)과 스크롤 복원(ref 4개, effect 2개)이 `scrollOffsetRef`를 같이 읽으며 섞여 있다. #762 기록이 "노출 분석을 훅으로 빼는 것은 기준 2 때 다시 봄"으로 남겼다.
+- 받은 공유를 합치는 계산(폴링 첫 페이지 합치기, 더 보기 이어 붙이기, 방금 보낸 공유 만들기, 날짜로 묶기)이 `setState` 안이나 렌더 중간에 섞여 있어 따로 읽기 어렵다.
+
+## 범위
+- 바꿀 것: `src/pages/history/` (Screen, `HistoryListSection`, `HistoryFailureActionsSection`, 새 훅 파일 `pages/history/use*.ts`)
+- 바꾸지 않을 것
+  - 동작, 분석 이벤트, 렌더 수. `memo`와 `useCallback`을 새로 넣지 않는다(넣는 조건은 아직 정하지 않음)
+  - `recent-shares-poller`(폴러) 자체와 그것을 쓰는 다른 화면 4곳
+  - 이름과 폴더 정리, 비회원 분기 정리 → 기준 3
+  - `HistoryScreen` export 이름과 경로, 렌더 수 테스트(기준 커밋 코드에 덮어써 돌리므로 새 훅 파일을 import하지 않는다)
+
+## 판단 (상태, effect, 로직마다)
+"무엇을 어디로 빼나"(순수 함수 → 훅 → 컴포넌트)와 "어디서 부르나"(1 한 영역 → 그 Section, 2 두 영역 이상 → 공통 부모, 3 화면을 넘어 → store)에 하나씩 댄다.
+
+| 대상 | 지금 있는 곳 | 판단 | 근거 | 부르는 곳 |
+|---|---|---|---|---|
+| 히스토리 응답 불러오기: `reels`, `cursor`, `loading`, `loadingMore`, `loadMoreFailed`, `error`, ref 5개(`historyViewedRef`, `loadingMoreRef`, `hasLoadedMoreRef`, `hasReelsRef`, `sharesSubscriptionRef`), `applyFirstPage`, `load`, `showErrorIfEmpty`, 폴링 구독 effect, 첫 불러오기 effect | Screen | 훅 `useHistoryReels` | 서버 호출이 있다. 상태와 effect가 세 개 넘게 엮여 있다 | Screen (2번). `reels`를 `HistoryListSection`이 그리고 실패 상세의 재시도와 제보가 바꾼다 |
+| 재시도: `retryHistoryReel`, `silentRetryIds`, `silentRetryTimersRef`, 타이머 정리 effect | Screen | 훅 `useHistoryRetry` | 서버 호출이 있다 | Screen (2번). 실패 상세가 부르고 `HistoryListSection`이 `silentRetryIds`를 그린다 |
+| 받은 공유를 합치는 계산: 폴링 첫 페이지 합치기, 더 보기 이어 붙이기, 재시도로 접수된 공유 끼우기 | `setReels` 안 | 순수 함수 | 상태 없이 계산만 한다 | `useHistoryReels` 안 |
+| 배치 상태: `selectedFailure`, `selectedReel`, `scrollOnReturn`, `initialFailureReel` 맞추기 effect, 뒤로가기 effect(`BackHandler`), `getItemPress` | Screen | 컴포넌트에 둠 | 기준 1의 "Screen에 남기는 것"(무엇이 열렸는지, 스크롤 위치, 뒤로가기, 화면 사이 잇기). 서버 호출이 없다 | Screen. 🤝 주석은 그대로 둔다 |
+| 스크롤 복원: `scrollViewRef`, `scrollOffsetRef`, `shouldRestoreScrollRef`, `detailWasOpenRef`, 상세가 닫힐 때 effect, 복원 effect | `HistoryListSection` | 훅 `useHistoryScrollRestore` | 상태와 effect가 세 개 넘게 엮여 있다(ref 4개, effect 2개) | `HistoryListSection` (1번) |
+| 카드 노출 분석: ref 6개(`viewportHeightRef`, `groupOffsetsRef`, `cardLayoutsRef`, `seenCardsRef`, `visibleTimersRef`, `cardStatesRef`), `evaluateVisibleCards`, effect 3개 | `HistoryListSection` | 훅 `useHistoryCardImpressions` | 상태와 effect가 세 개 넘게 엮여 있다 | `HistoryListSection` (1번). `scrollOffsetRef`는 스크롤 복원 훅에서 받는다 |
+| 카드의 노출 상태 계산(`loading`, `success`, `failed`, `processing`) | `HistoryListSection` 렌더 중 | 순수 함수 | 상태 없이 계산만 한다 | 노출 분석 훅 안 |
+| 방금 보낸 공유: `pendingShare`, 구독 effect | `HistoryListSection` | 컴포넌트에 둠 | 상태 1개, effect 1개다. 구독하는 `subscribeSharedSaveState`는 앱 안 저장 상태라 서버 호출이 아니다. `HistoryListSection`만 쓴다 | `HistoryListSection` |
+| 저장 상태를 처리 중 공유로 바꾸는 계산, 화면에 그릴 공유(조용한 재시도와 방금 보낸 공유 반영), 날짜로 묶기 | `HistoryListSection` effect와 렌더 중 | 순수 함수 | 상태 없이 계산만 한다. 지금 시각은 인자로 받는다 | `HistoryListSection` 안 |
+| 제보: `reported`, 공유가 바뀌면 맞추는 effect, `reportHistoryReel` 호출과 실패 시 되돌리기 | `HistoryFailureActionsSection` | 훅 `useHistoryReport` | 서버 호출이 있다 | `HistoryFailureActionsSection` (1번) |
+| 재시도 중 표시: `retrying` | `HistoryFailureActionsSection` | 컴포넌트에 둠 | 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다 | `HistoryFailureActionsSection` |
+| 상세 조회: `useHistoryReelDetail` | `HistoryFailureDetailSection` | 그대로 | 이미 훅이고 그 Section에서 부른다(1번) | `HistoryFailureDetailSection` |
+| 실패 상세의 화면 높이(`containerHeight`)와 `compactScale` 계산, 상세 열림 분석 effect | `HistoryFailureDetailSection` | 컴포넌트에 둠 | 보여지는 상태와 effect 1개다. `compactScale`은 이 화면 여백에만 쓰는 숫자 계산이라 함수로 빼도 읽을 곳만 멀어진다 | |
+| 처리 중 배지 깜빡임 | `HistoryItem` | 컴포넌트에 둠 | 보여지는 상태다(기준 1 보완, #798) | |
+
+store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`recent-shares-poller`)가 마지막 응답을 들고 하단 탭 배지, 진행 화면, 지도, 보관함과 나눈다. 히스토리의 `reels`는 그 첫 페이지에 더 보기 페이지, 재시도로 접수된 공유, 제보함 표시를 더한 것이고 히스토리만 쓴다.
+
+## 계획
+- [x] 0. 스크롤 복원, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보를 보는 테스트를 고치기 전 코드에서 먼저 통과시키기
+- [ ] 1. Screen: `useHistoryReels`, `useHistoryRetry`로 옮기고 받은 공유를 합치는 계산을 순수 함수로. 옮긴 상태의 🤝 주석(`reels`, `silentRetryIds`)과 "기준 2에서 다시 본다" 주석을 지움
+- [ ] 2. `HistoryListSection`: `useHistoryScrollRestore`, `useHistoryCardImpressions`로 옮기고 방금 보낸 공유, 그릴 공유, 날짜 묶기, 카드 노출 상태를 순수 함수로
+- [ ] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
+- [ ] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
+- [ ] 5. 실기기 확인 뒤 PR (`refactor/#756`으로)
+
+## 옮길 때 지킬 것
+- `useScreenAnalytics('history')`는 Screen에서만 부른다. 렌더 수 테스트가 이 호출 수로 Screen 렌더를 센다.
+- 더 보기: 바닥에서 부르는 더 보기는 지금처럼 커서와 `loadingMoreRef`를 먼저 보고 `load_more`를 보낸다. "다시 불러오기"는 지금처럼 확인 없이 `load(cursor)`를 부른다.
+- 재시도: 접수 뒤 상세 닫기, 접수된 공유 끼우기, 조용히 다시 읽기가 지금처럼 한 흐름에서 이 순서로 돈다. 상세를 닫는 일(배치 상태)은 Screen이 콜백으로 넘긴다.
+- effect 순서: 폴링 구독이 첫 불러오기보다 먼저(`load`가 `sharesSubscriptionRef`를 읽음). `HistoryListSection`에서는 상세가 닫힐 때 effect가 노출 계산과 복원보다 먼저. 훅을 부르는 순서로 맞춘다.
+- 노출 상태 계산은 처리 중일 때만 제목을 확인하는 지금 순서를 지킨다. 제목 확인이 `normalizeReelTitle`을 불러 카드 렌더 수에 섞인다.
+
+## 비교 기준
+- 기준 커밋: `2cfa6334` (`refactor/#756`, #832 머지 직후)
+- 렌더 수 시나리오: 히스토리(`historyRenderCount`). 훅을 같은 컴포넌트에서 부르므로 값이 그대로여야 한다. 렌더를 줄이는 작업이 아니다.
+- 실기기 기준값 (고치기 전에 잰 값): 구조 정리라 따로 재지 않는다.
+
+| 항목 | 값 | 기기·방법 |
+|---|---|---|
+
+## 핵심 지표
+<!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
+```refactor-metrics
+Screen의 useState | useState[(<] | src/pages/history/HistoryScreen.tsx
+Screen의 useRef | useRef[(<] | src/pages/history/HistoryScreen.tsx
+Screen의 useEffect | useEffect[(] | src/pages/history/HistoryScreen.tsx
+HistoryListSection의 useRef | useRef[(<] | src/pages/history/components/HistoryListSection.tsx
+HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/HistoryListSection.tsx
+```
+
+지금 값(기준 커밋): Screen `useState` 10개, `useRef` 6개, `useEffect` 5개. `HistoryListSection` `useRef` 10개, `useEffect` 6개. 훅 파일로 옮긴 만큼 줄고 훅 파일에서 늘어나므로, 줄어든 숫자는 "컴포넌트가 직접 들고 있는 것"으로 읽는다.
+
+## 결정 기록
+<!-- YYYY-MM-DD · 결정 · 이유. 중요한 선택을 할 때마다 한 줄씩 -->
+- 2026-12-21 · 재시도는 `useHistoryReels`에 합치지 않고 `useHistoryRetry`로 따로 둠 · 불러오기와 재시도는 서버 API도 상태도 다르고, 재시도가 `reels`에 하는 일은 접수된 공유 끼우기와 조용히 다시 읽기 두 가지뿐이라 그 두 함수만 받으면 됨
+- 2026-12-21 · 렌더 수 테스트에 "처리 중 카드 하나가 완료로 바뀌는 폴링" 장면은 이번에 넣지 않음 · #762 기록은 기준 2에서 폴링을 손볼 때 넣자고 했지만, 그 장면은 바뀐 카드만 다시 그리게(`memo`) 고칠 때 의미가 있고 `memo` 조건은 아직 정하지 않음
+- 2026-12-28 · 이슈 #828을 만들고(포도 결정) 브랜치와 계획 파일을 `refactor/#828`에 맞춤. 기준 커밋은 `2cfa6334` · 12/21 계획의 기준(`8173f94d`) 뒤로 #808과 #832가 머지됐다. 두 PR은 `src/pages/history/`를 바꾸지 않았다
+- 2026-12-30 · 옮길 동작을 보는 테스트 17개(`historyScreenBehavior.test.tsx`)를 고치기 전 코드에서 먼저 통과시킴 · 그 전에는 스크롤 복원, 카드 노출 분석, 제보 결과, `load_more` 이벤트를 보는 테스트가 없었다. 분석 이벤트는 가짜 PostHog 객체가 받은 이름과 속성으로 본다
