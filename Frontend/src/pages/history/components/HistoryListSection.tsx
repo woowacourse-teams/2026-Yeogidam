@@ -9,6 +9,7 @@ import {
   getBottomNavigationBarOffset,
 } from '../../../components/BottomNavigationBar';
 import type {HistoryReel} from '../../../entities/content/types';
+import {useIsGuest} from '../../../lib/auth/session';
 import {subscribeSharedSaveState} from '../../../lib/reel-save-state';
 import {getDisplayReels, groupReelsByDate, toPendingShare} from '../historyReel';
 import {useHistoryCardImpressions} from '../useHistoryCardImpressions';
@@ -32,7 +33,6 @@ type HistoryListSectionProps = {
   loadingMore: boolean;
   loadMoreFailed: boolean;
   hasMore: boolean;
-  isGuest: boolean;
   onPressBack: () => void;
   /** 카드를 누르면 공유 상태에 따라 Screen이 갈 곳을 정한다. 눌리지 않는 카드는 undefined. */
   getItemPress: (reel: HistoryReel) => (() => void) | undefined;
@@ -57,7 +57,6 @@ export function HistoryListSection({
   loadingMore,
   loadMoreFailed,
   hasMore,
-  isGuest,
   onPressBack,
   getItemPress,
   onReachBottom,
@@ -65,6 +64,7 @@ export function HistoryListSection({
   onRetryLoadMore,
   onPressLogin,
 }: HistoryListSectionProps) {
+  const isGuest = useIsGuest();
   const {bottom: bottomInset} = useSafeAreaInsets();
   // 하단 네비게이션이 목록 위에 겹쳐 있으므로 마지막 카드가 가려지지 않게 그만큼 띄운다.
   const listBottomPadding =
@@ -73,10 +73,7 @@ export function HistoryListSection({
   const [pendingShare, setPendingShare] = useState<HistoryReel | null>(null);
 
   useEffect(() => {
-    if (isGuest) {
-      setPendingShare(null);
-      return undefined;
-    }
+    if (isGuest) return undefined;
     // 보관함에서 링크를 저장하거나 공유 확장으로 보낸 요청이 진행 중이면 목록 맨 앞에 끼워 넣습니다.
     return subscribeSharedSaveState(state => {
       setPendingShare(toPendingShare(state, Date.now()));

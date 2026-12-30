@@ -9,6 +9,7 @@ import {
   type RecentSharesSubscription,
 } from '../../entities/content/recent-shares-poller';
 import type {HistoryCursor, HistoryReel} from '../../entities/content/types';
+import {useIsGuest} from '../../lib/auth/session';
 import {setLastSeenHistorySnapshot} from '../../lib/history-notification-storage';
 import {getSharedSaveState, setSharedSaveState} from '../../lib/reel-save-state';
 import {appendNextPage, mergeFirstPage, putAcceptedReel} from './historyReel';
@@ -19,16 +20,15 @@ const LIST_POLL_INTERVAL_MS = 3000;
 type UseHistoryReelsOptions = {
   /** 히스토리가 보이는 동안에만 폴링한다. */
   isActive: boolean;
-  /** 비회원이면 서버에서 받지 않고 이 값을 그대로 보여 준다. */
-  guestReels?: HistoryReel[];
 };
 
-/** 히스토리 응답(GET /api/v1/shares)을 받는다. 첫 페이지는 3초마다 다시 받고, 다음 페이지는 이어 붙인다. */
-export function useHistoryReels({isActive, guestReels}: UseHistoryReelsOptions) {
+/** 히스토리 응답(GET /api/v1/shares)을 받는다. 첫 페이지는 3초마다 다시 받고, 다음 페이지는 이어 붙인다. 비회원은 받지 않는다. */
+export function useHistoryReels({isActive}: UseHistoryReelsOptions) {
   const posthog = usePostHog();
-  const [reels, setReels] = useState<HistoryReel[]>(guestReels ?? []);
+  const isGuest = useIsGuest();
+  const [reels, setReels] = useState<HistoryReel[]>([]);
   const [cursor, setCursor] = useState<HistoryCursor | null>(null);
-  const [loading, setLoading] = useState(guestReels === undefined);
+  const [loading, setLoading] = useState(!isGuest);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [error, setError] = useState(false);
@@ -75,14 +75,6 @@ export function useHistoryReels({isActive, guestReels}: UseHistoryReelsOptions) 
   }, []);
 
   const load = useCallback(async (nextCursor?: HistoryCursor | null, silent = false) => {
-    if (guestReels !== undefined) {
-      setReels(guestReels);
-      setCursor(null);
-      setError(false);
-      setLoading(false);
-      setLoadingMore(false);
-      return;
-    }
     if (nextCursor) {
       if (loadingMoreRef.current) return;
       loadingMoreRef.current = true;
@@ -130,11 +122,11 @@ export function useHistoryReels({isActive, guestReels}: UseHistoryReelsOptions) 
         setLoading(false);
       }
     }
-  }, [applyFirstPage, guestReels, posthog, showErrorIfEmpty]);
+  }, [applyFirstPage, posthog, showErrorIfEmpty]);
 
   // load가 이 구독으로 첫 페이지를 읽으므로 아래 첫 불러오기 effect보다 먼저 돌아야 한다.
   useEffect(() => {
-    if (!isActive || guestReels !== undefined) return;
+    if (!isActive || isGuest) return;
     const subscription = subscribeRecentShares({
       intervalMs: LIST_POLL_INTERVAL_MS,
       onResult: result => {
@@ -150,11 +142,11 @@ export function useHistoryReels({isActive, guestReels}: UseHistoryReelsOptions) 
       subscription.unsubscribe();
       sharesSubscriptionRef.current = null;
     };
-  }, [applyFirstPage, guestReels, isActive, showErrorIfEmpty]);
+  }, [applyFirstPage, isActive, isGuest, showErrorIfEmpty]);
 
   useEffect(() => {
-    load().catch(() => undefined);
-  }, [load]);
+    if (!isGuest) load().catch(() => undefined);
+  }, [isGuest, load]);
 
   /** 다음 페이지를 받는다. 다음 페이지가 없거나 받는 중이면 받지 않고 false를 돌려준다. */
   const loadMore = () => {

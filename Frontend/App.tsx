@@ -1573,7 +1573,6 @@ function App() {
     if (screen === 'history') {
       return (
         <HistoryScreen
-          guestReels={isAuthenticated === false ? [] : undefined}
           initialFailureReel={historyFailureEntry}
           onBack={historyFailureEntry ? () => openMainScreen('saved') : goBackMainTab}
           onInitialFailureExit={() => setHistoryFailureEntry(null)}

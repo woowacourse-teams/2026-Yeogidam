@@ -12,41 +12,31 @@ import {useHistoryReport} from '../useHistoryReport';
 
 type HistoryFailureActionsSectionProps = {
   reel: HistoryReel;
-  /** 비회원이면 두 버튼 모두 로그인을 요청한다. */
-  isGuest: boolean;
-  /** 원본 링크가 없으면 다시 시도할 수 없다. */
-  canRetry: boolean;
   /** 실패 상세가 화면 높이에 맞춰 줄인 비율. 버튼 사이 여백에 쓴다. */
   compactScale: number;
   onRetry: () => Promise<void>;
-  onRequireLogin?: () => void;
-  onReported?: (reelId: string) => void;
+  onReported: (reelId: string) => void;
 };
 
 /** 실패 상세 아래의 다시 시도와 제보 버튼 영역. 재시도 중 표시와 확인창을 맡는다. */
 export function HistoryFailureActionsSection({
   reel,
-  isGuest,
-  canRetry,
   compactScale,
   onRetry,
-  onRequireLogin,
   onReported,
 }: HistoryFailureActionsSectionProps) {
   const analytics = useScreenAnalytics('history_detail_failure');
   const {reported, report} = useHistoryReport(reel, onReported);
   const [retrying, setRetrying] = useState(false);
+  // 원본 링크가 없으면 다시 시도할 수 없다.
+  const canRetry = Boolean(reel.instagram_url);
 
   return (
     <View style={styles.failureActions}>
       <Pressable
         disabled={!canRetry || retrying}
         onPress={() => {
-          analytics.button('retry', {is_guest: isGuest});
-          if (isGuest) {
-            onRequireLogin?.();
-            return;
-          }
+          analytics.button('retry');
           analytics.modal('retry_confirm');
           showAlert('다시 시도할까요?', '', [
             {
@@ -85,11 +75,7 @@ export function HistoryFailureActionsSection({
       <Pressable
         disabled={reported}
         onPress={() => {
-          analytics.button('report', {is_guest: isGuest});
-          if (isGuest) {
-            onRequireLogin?.();
-            return;
-          }
+          analytics.button('report');
           analytics.modal('report_confirm');
           showAlert('제보할까요?', '', [
             {
@@ -108,7 +94,6 @@ export function HistoryFailureActionsSection({
         }}
         style={[
           styles.actionButton,
-          styles.reportActionButton,
           {marginTop: 13 * compactScale},
           reported && styles.disabledButton,
         ]}
@@ -127,7 +112,6 @@ const styles = StyleSheet.create({
   actionButton: {
     height: 40,
     marginHorizontal: 22,
-    marginTop: 24,
     // 보조 버튼: 흰 바탕 + primary 300 테두리
     borderWidth: 1,
     borderColor: colors.primary[300],
@@ -136,7 +120,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reportActionButton: { marginTop: 13 },
   actionIcon: { position: 'absolute', left: 32 },
   disabledButton: { opacity: 0.45 },
 });

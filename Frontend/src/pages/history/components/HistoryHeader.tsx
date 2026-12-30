@@ -23,7 +23,6 @@ export function HistoryHeader({backLabel, onPressBack}: HistoryHeaderProps) {
         <Text variant="title1" color={colors.text.secondary}>‹</Text>
       </Pressable>
       <Text variant="title2" style={styles.headerTitle}>히스토리</Text>
-      <View style={styles.headerSpacer} />
     </View>
   );
 }
@@ -45,5 +44,4 @@ const styles = StyleSheet.create({
   headerTitle: {
     marginLeft: 17,
   },
-  headerSpacer: { flex: 1 },
 });

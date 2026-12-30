@@ -113,3 +113,8 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - Screen의 뒤로가기 effect를 보관함의 `useNestedBack`(#829)과 합칠지
 - 훅 파일을 `hooks/` 폴더에 모을지. 이번에는 Screen 옆에 뒀다
 - 장소 수 조회를 보관함 최근 공유 줄의 `useExtractedPlaceCounts`(#829)와 합칠지. 히스토리 응답에 장소 수가 들어오면 두 훅 모두 필요 없다(백엔드와 정할 일)
+- 실패 상세를 `HistoryScreen` 밖으로 빼고 성공한 릴스처럼 `App.tsx`가 열게 하기(12/31 포도 결정으로 기준 3에서 함)
+  - 지금 `HistoryScreen`은 히스토리와 실패 상세, 화면 두 개를 그려서 `SwipeBackStack`으로 감싼다. 바깥의 `App.tsx`도 `SwipeBackStack`을 써서 두 개가 겹치고, `onNestedBackStateChange`로 바깥쪽 스와이프를 끈다
+  - 빼면 `HistoryScreen`에서 `SwipeBackStack`, 뒤로가기 effect, `selectedFailure`, `onNestedBackStateChange`가 없어진다. 위의 `useNestedBack`과 합치는 일도 필요 없어진다
+  - 재시도로 접수된 공유와 제보 결과를 히스토리에 반영하는 길, 돌아올 때의 스크롤 위치를 새로 정해야 한다
+  - 보관함에서 실패한 공유를 바로 열었을 때, 미는 동안 밑에 보관함이 아니라 히스토리가 보이는지 화면에서 확인한다(코드만 보고 짐작한 것)
