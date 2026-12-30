@@ -181,14 +181,20 @@ public class SearchAreaFinder {
     private Region locateRegion(LocationHint location) {
         String value = location.value().strip();
         List<String> written = BuildingAddress.regionNames(value);
-        return client.findAddresses(value).stream()
-                .findFirst()
-                .map(found -> new Region(
-                        location.basis(),
-                        List.of(written, BuildingAddress.regionNames(found.name())),
-                        Optional.of(found.coordinate()),
-                        true))
-                .orElseGet(() -> locateLandmark(location, written));
+        List<KakaoAddress> found = client.findAddresses(value);
+        if (found.isEmpty()) {
+            return locateLandmark(location, written);
+        }
+        Located located = toLocated(value, found);
+        // "동성로"는 강진, 경주, 대구에 모두 있다. 키워드로 찾아도 부산의 동성로가 먼저 나와 어느 도시인지 정할 수 없다.
+        if (located.isScattered()) {
+            return new Region(location.basis(), List.of(written), Optional.empty(), false);
+        }
+        return new Region(
+                location.basis(),
+                List.of(written, BuildingAddress.regionNames(located.name())),
+                located.centers().stream().findFirst(),
+                true);
     }
 
     // "서울 근교"로 찾은 가게 한두 곳은 그 지역을 가리킨다고 보기 어렵다. 먼저 찾아보는 데만 쓴다.
@@ -217,6 +223,10 @@ public class SearchAreaFinder {
     }
 
     private record Located(String name, List<Coordinate> centers, boolean isSpot) {
+
+        boolean isScattered() {
+            return centers.size() > 1;
+        }
     }
 
     private record Region(Basis basis, List<List<String>> names, Optional<Coordinate> center, boolean isCertain) {

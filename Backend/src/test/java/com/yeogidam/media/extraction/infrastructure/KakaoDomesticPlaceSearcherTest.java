@@ -751,6 +751,38 @@ class KakaoDomesticPlaceSearcherTest {
     }
 
     @Test
+    void 여러_도시에_있는_길_이름만_적혀_있으면_첫_도시로_정하지_않는다() {
+        // given
+        kakaoServer.respondToScatteredAddress("동성로", "전남 강진군 강진읍 동성로", "경북 경주시 동성로");
+        kakaoServer.respondWith("신라식당 동성로", documents(
+                document("100", "신라식당", "대구 중구 남일동 90", "대구 중구 중앙대로 406-10")));
+        PlaceSearchHint hint = hint("신라식당", null, Type.REGION, "동성로");
+
+        // when
+        List<Place> result = searcher().search(hint);
+
+        // then
+        assertThat(result)
+                .extracting(place -> place.externalSource().placeId())
+                .containsExactly("100");
+    }
+
+    @Test
+    void 여러_도시에_있는_동_이름이면_그_이름의_동_밖에_있는_가게는_붙이지_않는다() {
+        // given
+        kakaoServer.respondToScatteredAddress("신사동", "서울 강남구 신사동", "서울 은평구 신사동");
+        kakaoServer.respondWith("스몰힐 신사동", documents(
+                document("100", "스몰힐", "부산 부산진구 전포동 1", "부산 부산진구 서전로 1")));
+        PlaceSearchHint hint = hint("스몰힐", null, Type.REGION, "신사동");
+
+        // when
+        List<Place> result = searcher().search(hint);
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
     void 영상에서_읽은_지역에_없으면_다른_지역의_가게도_받는다() {
         // given
         kakaoServer.respondToAddress("은평구", "126.93", "37.60");
