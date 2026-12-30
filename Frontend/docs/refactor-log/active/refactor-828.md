@@ -52,7 +52,7 @@ store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`rece
 
 ## 계획
 - [x] 0. 스크롤 복원, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보를 보는 테스트를 고치기 전 코드에서 먼저 통과시키기
-- [ ] 1. Screen: `useHistoryReels`, `useHistoryRetry`로 옮기고 받은 공유를 합치는 계산을 순수 함수로. 옮긴 상태의 🤝 주석(`reels`, `silentRetryIds`)과 "기준 2에서 다시 본다" 주석을 지움
+- [x] 1. Screen: `useHistoryReels`, `useHistoryRetry`로 옮기고 받은 공유를 합치는 계산을 순수 함수로. 옮긴 상태의 🤝 주석(`reels`, `silentRetryIds`)과 "기준 2에서 다시 본다" 주석을 지움
 - [ ] 2. `HistoryListSection`: `useHistoryScrollRestore`, `useHistoryCardImpressions`로 옮기고 방금 보낸 공유, 그릴 공유, 날짜 묶기, 카드 노출 상태를 순수 함수로
 - [ ] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
 - [ ] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
@@ -91,3 +91,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-21 · 렌더 수 테스트에 "처리 중 카드 하나가 완료로 바뀌는 폴링" 장면은 이번에 넣지 않음 · #762 기록은 기준 2에서 폴링을 손볼 때 넣자고 했지만, 그 장면은 바뀐 카드만 다시 그리게(`memo`) 고칠 때 의미가 있고 `memo` 조건은 아직 정하지 않음
 - 2026-12-28 · 이슈 #828을 만들고(포도 결정) 브랜치와 계획 파일을 `refactor/#828`에 맞춤. 기준 커밋은 `2cfa6334` · 12/21 계획의 기준(`8173f94d`) 뒤로 #808과 #832가 머지됐다. 두 PR은 `src/pages/history/`를 바꾸지 않았다
 - 2026-12-30 · 옮길 동작을 보는 테스트 17개(`historyScreenBehavior.test.tsx`)를 고치기 전 코드에서 먼저 통과시킴 · 그 전에는 스크롤 복원, 카드 노출 분석, 제보 결과, `load_more` 이벤트를 보는 테스트가 없었다. 분석 이벤트는 가짜 PostHog 객체가 받은 이름과 속성으로 본다
+- 2026-12-30 · 바닥에서 부르는 `loadMore`는 요청을 보냈는지를 돌려주고, "다시 불러오기"는 `retryLoadMore`로 따로 둠 · `load_more`는 요청을 보냈을 때만 남겨야 하고, 목록 영역의 분석 이벤트는 Screen에서 보내기로 했다(2026-12-11 포도 결정). 다음 페이지를 못 받은 뒤 폴링으로 커서가 없어지면 "다시 불러오기"는 처음부터 받아야 해서 같은 확인을 넣지 않는다
+- 2026-12-30 · 재시도 뒤 실패 상세를 닫는 일은 Screen이 `onCloseDetail`로 넘김 · 접수와 `MEDIA400_016` 두 곳에 같은 네 줄(`setScrollOnReturn`, `setSelectedFailure`, `setSelectedReel`, `onInitialFailureExit`)이 있었다. 배치 상태라 Screen에 남긴다
+- 2026-12-30 · 재시도 함수의 `useCallback`은 옮기며 뺌 · effect가 의존하지 않고 `memo`로 감싼 컴포넌트에 넘기지도 않아 효과가 없었다. effect가 의존하는 `applyFirstPage`, `load`, `showErrorIfEmpty`의 `useCallback`은 그대로 둔다
+- 2026-12-30 · 제보함 표시는 순수 함수로 빼지 않고 `useHistoryReels` 안에 둠(12/21 판단을 바꿈) · 한 번만 쓰는 세 줄이다. 릴스 상세에서도 한 줄에서 세 줄짜리 계산은 그대로 뒀다(#827)
