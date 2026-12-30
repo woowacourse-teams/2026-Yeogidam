@@ -1,7 +1,7 @@
 // 히스토리의 훅이 맡는 동작을 화면에서 확인한다: 스크롤 복원, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보.
 // 분석 이벤트는 가짜 PostHog 객체가 받은 이름과 속성으로 본다.
 import React from 'react';
-import {Alert, ScrollView} from 'react-native';
+import {Alert, Image, ScrollView} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import {
@@ -532,5 +532,64 @@ describe('제보', () => {
       '제보하지 못했어요',
       '잠시 후 다시 시도해주세요.',
     ]);
+  });
+});
+
+describe('실패 상세', () => {
+  const openDetail = async () => {
+    respondFirstPage([reel('7', 'FAILED')]);
+    const renderer = await render();
+    await pressCard(renderer, '7');
+    mockCapture.mockClear();
+    return renderer;
+  };
+
+  test('버튼과 확인창 이벤트는 실패 상세 화면 이름으로 남긴다', async () => {
+    jest.mocked(retryHistoryReelExtraction).mockRejectedValue(new Error('offline'));
+    jest.mocked(reportHistoryReel).mockResolvedValue(undefined);
+    const renderer = await openDetail();
+    await pressAndConfirm(renderer, '다시 시도하기');
+    await pressAndConfirm(renderer, '제보하기');
+    await goBackToList(renderer);
+
+    expect(
+      events('button_pressed').map(({screen_name, button_name}) => [screen_name, button_name]),
+    ).toEqual([
+      ['history_detail_failure', 'retry'],
+      ['history_detail_failure', 'retry_confirm_ok'],
+      ['history_detail_failure', 'report'],
+      ['history_detail_failure', 'report_confirm_ok'],
+      ['history_detail_failure', 'back'],
+    ]);
+    expect(
+      events('modal_viewed').map(({screen_name, modal_name}) => [screen_name, modal_name]),
+    ).toEqual([
+      ['history_detail_failure', 'retry_confirm'],
+      ['history_detail_failure', 'report_confirm'],
+    ]);
+  });
+
+  test('화면이 낮으면 사진을 줄이되 절반보다 작게 줄이지 않는다', async () => {
+    const renderer = await openDetail();
+    const detail = renderer.root.findAll(
+      node =>
+        typeof node.props.onLayout === 'function' &&
+        node.findAll(child => child.props.children === '장소 분석에 실패했어요ㅠ').length > 0 &&
+        node.findAllByType(ScrollView).length === 0,
+    ).at(-1)!;
+    const photoHeight = () =>
+      Object.assign({}, ...detail.findAllByType(Image)[0].props.style).height;
+    const layout = (height: number) =>
+      act(async () => detail.props.onLayout(layoutEvent(0, height)));
+
+    // 높이를 재기 전과 충분히 높은 화면에서는 원래 크기로 그린다.
+    expect(photoHeight()).toBe(226);
+    await layout(900);
+    expect(photoHeight()).toBe(226);
+    await layout(600);
+    // 600 - 헤더 84 - 아래 여백(64 + 24) = 428, (428 - 187) / 337
+    expect(photoHeight()).toBeCloseTo((226 * 241) / 337);
+    await layout(300);
+    expect(photoHeight()).toBe(113);
   });
 });
