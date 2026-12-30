@@ -11,13 +11,14 @@
 // 함수 호출 수로 센다.
 //   - 카드 렌더: 카드가 그릴 때마다 제목을 만들려고 normalizeReelTitle을 한 번 부른다.
 //     처리 중 카드는 Screen도 이 함수를 불러 수가 섞이므로, 이 파일의 기록은 완료·실패 상태만 쓴다.
-//   - Screen·상세 렌더: 그릴 때마다 useScreenAnalytics를 자기 화면 이름으로 한 번 부른다
-//     (Screen 'history', 실패 상세 'history_detail_failure').
+//   - Screen 렌더: 그릴 때마다 useScreenAnalytics를 화면 이름 'history'로 한 번 부른다.
+//   - 실패 상세 렌더: 그릴 때마다 원본 릴스 버튼의 인스타그램 아이콘을 하나 그린다.
 import React, {Profiler} from 'react';
 import {ScrollView} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import {useScreenAnalytics} from '../src/analytics/uiEvents';
+import InstagramIcon from '../src/assets/icons/social/instagram-color.svg';
 import {getHistoryReels} from '../src/entities/content/history-api';
 import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {normalizeReelTitle} from '../src/entities/content/title';
@@ -44,7 +45,10 @@ jest.mock('../src/analytics/placeExtractionEvents', () => ({
 }));
 jest.mock('../src/assets/icons/actions/retry.svg', () => 'RetryIcon');
 jest.mock('../src/assets/icons/actions/report.svg', () => 'ReportIcon');
-jest.mock('../src/assets/icons/social/instagram-color.svg', () => 'InstagramIcon');
+jest.mock('../src/assets/icons/social/instagram-color.svg', () => ({
+  __esModule: true,
+  default: jest.fn(() => null),
+}));
 jest.mock('../src/entities/content/history-api', () => ({
   getHistoryReels: jest.fn(),
   getHistoryReelDetail: jest.fn(() => Promise.resolve(null)),
@@ -127,8 +131,8 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const screenRenders = (name: string) =>
-  jest.mocked(useScreenAnalytics).mock.calls.filter(([screen]) => screen === name).length;
+const screenRenders = () =>
+  jest.mocked(useScreenAnalytics).mock.calls.filter(([screen]) => screen === 'history').length;
 
 async function renderScreen() {
   const profile = {commits: 0};
@@ -147,13 +151,14 @@ async function renderScreen() {
     profile.commits = 0;
     jest.mocked(normalizeReelTitle).mockClear();
     jest.mocked(useScreenAnalytics).mockClear();
+    jest.mocked(InstagramIcon).mockClear();
   };
   reset();
   const counts = () => ({
     commits: profile.commits,
     cards: jest.mocked(normalizeReelTitle).mock.calls.length,
-    screen: screenRenders('history'),
-    failureDetail: screenRenders('history_detail_failure'),
+    screen: screenRenders(),
+    failureDetail: jest.mocked(InstagramIcon).mock.calls.length,
   });
   // 목록 카드: reel과 onLayout을 함께 받는 컴포넌트.
   const cards = () =>

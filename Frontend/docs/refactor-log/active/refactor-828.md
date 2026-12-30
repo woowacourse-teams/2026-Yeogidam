@@ -21,12 +21,12 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 받은 공유를 합치는 계산(폴링 첫 페이지 합치기, 더 보기 이어 붙이기, 방금 보낸 공유 만들기, 날짜로 묶기)이 `setState` 안이나 렌더 중간에 섞여 있어 따로 읽기 어렵다.
 
 ## 범위
-- 바꿀 것: `src/pages/history/` (Screen, `HistoryListSection`, `HistoryFailureActionsSection`, 새 훅 파일 `pages/history/use*.ts`)
+- 바꿀 것: `src/pages/history/` (Screen, `HistoryListSection`, `HistoryItem`, `HistoryFailureDetailSection`, `HistoryFailureActionsSection`, `historyReel.ts`, 새 훅 파일 `pages/history/use*.ts`)
 - 바꾸지 않을 것
   - 동작, 분석 이벤트, 렌더 수. `memo`와 `useCallback`을 새로 넣지 않는다(넣는 조건은 아직 정하지 않음)
   - `recent-shares-poller`(폴러) 자체와 그것을 쓰는 다른 화면 4곳
   - 이름과 폴더 정리, 비회원 분기 정리 → 기준 3
-  - `HistoryScreen` export 이름과 경로, 렌더 수 테스트(기준 커밋 코드에 덮어써 돌리므로 새 훅 파일을 import하지 않는다)
+  - `HistoryScreen` export 이름과 경로, 렌더 수 테스트가 재는 장면과 값(기준 커밋 코드에 덮어써 돌리므로 새 훅 파일을 import하지 않는다)
 
 ## 판단 (상태, effect, 로직마다)
 "무엇을 어디로 빼나"(순수 함수 → 훅 → 컴포넌트)와 "어디서 부르나"(1 한 영역 → 그 Section, 2 두 영역 이상 → 공통 부모, 3 화면을 넘어 → store)에 하나씩 댄다.
@@ -57,7 +57,8 @@ store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`rece
 - [x] 2. `HistoryListSection`: `useHistoryScrollRestore`, `useHistoryCardImpressions`로 옮기고 방금 보낸 공유, 그릴 공유, 날짜 묶기, 카드 노출 상태를 순수 함수로
 - [x] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
 - [x] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
-- [ ] 5. 실기기 확인 뒤 PR (`refactor/#756`으로)
+- [x] 5. 릴스 상세(#827)와 맞추기: `compactScale` 계산을 순수 함수로, `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props 제거(12/30에 추가)
+- [ ] 6. 실기기 확인 뒤 PR (`refactor/#756`으로)
 
 ## 옮길 때 지킬 것
 - `useScreenAnalytics('history')`는 Screen에서만 부른다. 렌더 수 테스트가 이 호출 수로 Screen 렌더를 센다.
@@ -102,11 +103,10 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 제보 확인창과 `retrying`은 `HistoryFailureActionsSection`에 두고 요청과 되돌리기만 `useHistoryReport`로 옮김 · 확인창은 여는 컴포넌트가 갖는다(기준 1). `retrying`은 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다
 - 2026-12-30 · Screen에서 `useHistoryReels`와 `useHistoryRetry`를 뒤로가기 effect 아래에서 부름 · 위에서 부르면 폴링 구독과 첫 불러오기가 `initialFailureReel` 맞추기와 뒤로가기 effect보다 먼저 돈다. 서로 읽는 값은 없지만 고치기 전 순서를 지킨다
 - 2026-12-30 · 실패 상세의 `compactScale` 계산을 순수 함수 `getFailureDetailScale`로 뺌(포도 결정, 12/21 판단을 바꿈) · 릴스 상세에서 비슷한 계산을 `getPostImageFrame`으로 뺀 것과 맞춘다(#827)
+- 2026-12-30 · `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props를 없애고 `useScreenAnalytics`를 직접 부름(포도 결정) · 릴스 상세와 맞춘다(#827). props가 9개에서 7개로 줄었다
+- 2026-12-30 · 렌더 수 테스트는 실패 상세 렌더를 `useScreenAnalytics` 호출 수 대신 인스타그램 아이콘을 그린 수로 셈 · 이제 두 컴포넌트가 `useScreenAnalytics`를 불러 호출 수가 섞인다. `HistoryFailureDetailSection`을 감싸면 그 파일이 없는 `fe-dev`를 기준으로 잴 때 테스트가 깨진다. 바꾸기 전과 값 11개가 모두 같다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지
 - Screen의 뒤로가기 effect를 보관함의 `useNestedBack`(#829)과 합칠지
 - 훅 파일을 `hooks/` 폴더에 모을지. 이번에는 Screen 옆에 뒀다
-
-## 이번 범위 밖에서 정할 것
-- `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props를 없애고 분석 함수를 직접 부를지. 릴스 상세는 그렇게 바꿨다(#827)

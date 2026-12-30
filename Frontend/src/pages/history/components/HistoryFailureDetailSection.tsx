@@ -109,7 +109,7 @@ export function HistoryFailureDetailSection({
   onReported?: (reelId: string) => void;
 }) {
   const posthog = usePostHog();
-  const {button, modal} = useScreenAnalytics('history_detail_failure');
+  const analytics = useScreenAnalytics('history_detail_failure');
   const {bottom: bottomInset} = useSafeAreaInsets();
   const detailBottomPadding =
     BOTTOM_NAVIGATION_BAR_HEIGHT +
@@ -132,7 +132,7 @@ export function HistoryFailureDetailSection({
       <HistoryHeader
         backLabel={backLabel}
         onPressBack={() => {
-          button('back');
+          analytics.button('back');
           onBack();
         }}
       />
@@ -172,7 +172,7 @@ export function HistoryFailureDetailSection({
           disabled={!originalUrl}
           onPress={() => {
             if (originalUrl) {
-              button('open_original');
+              analytics.button('open_original');
               Linking.openURL(originalUrl).catch(() => undefined);
             }
           }}
@@ -194,8 +194,6 @@ export function HistoryFailureDetailSection({
           onRetry={onRetry}
           onRequireLogin={onRequireLogin}
           onReported={onReported}
-          trackButton={button}
-          trackModal={modal}
         />
       </View>
       <View style={styles.homeIndicator} />
