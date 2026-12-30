@@ -33,7 +33,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 
 | 대상 | 지금 있는 곳 | 판단 | 근거 | 부르는 곳 |
 |---|---|---|---|---|
-| 히스토리 응답 불러오기: `reels`, `cursor`, `loading`, `loadingMore`, `loadMoreFailed`, `error`, ref 5개(`historyViewedRef`, `loadingMoreRef`, `hasLoadedMoreRef`, `hasReelsRef`, `sharesSubscriptionRef`), `applyFirstPage`, `load`, `showErrorIfEmpty`, 폴링 구독 effect, 첫 불러오기 effect | Screen | 훅 `useHistoryReels` | 서버 호출이 있다. 상태와 effect가 세 개 넘게 엮여 있다 | Screen (2번). `reels`를 `HistoryListSection`이 그리고 실패 상세의 재시도와 제보가 바꾼다 |
+| 히스토리 응답 불러오기: `reels`, `cursor`, `loading`, `loadingMore`, `loadMoreFailed`, `error`, ref 5개(`historyViewedRef`, `loadingMoreRef`, `hasLoadedMoreRef`, `hasReelsRef`, `sharesSubscriptionRef`), `applyFirstPage`, `load`(12/31에 `loadFirstPage`, `refresh`, `loadNextPage`로 나눔), `showErrorIfEmpty`, 폴링 구독 effect, 첫 불러오기 effect | Screen | 훅 `useHistoryReels` | 서버 호출이 있다. 상태와 effect가 세 개 넘게 엮여 있다 | Screen (2번). `reels`를 `HistoryListSection`이 그리고 실패 상세의 재시도와 제보가 바꾼다 |
 | 재시도: `retryHistoryReel`, `silentRetryIds`, `silentRetryTimersRef`, 타이머 정리 effect | Screen | 훅 `useHistoryRetry` | 서버 호출이 있다 | Screen (2번). 실패 상세가 부르고 `HistoryListSection`이 `silentRetryIds`를 그린다 |
 | 받은 공유를 합치는 계산: 폴링 첫 페이지 합치기, 더 보기 이어 붙이기, 재시도로 접수된 공유 끼우기 | `setReels` 안 | 순수 함수 | 상태 없이 계산만 한다 | `useHistoryReels` 안 |
 | 배치 상태: `selectedReel`(`selectedFailure`와 `scrollOnReturn`은 12/31에 지움), `initialFailureReel` 맞추기 effect, 뒤로가기 effect(`BackHandler`), `getItemPress` | Screen | 컴포넌트에 둠 | 기준 1의 "Screen에 남기는 것"(무엇이 열렸는지, 스크롤 위치, 뒤로가기, 화면 사이 잇기). 서버 호출이 없다 | Screen. 🤝 주석은 그대로 둔다 |
@@ -59,22 +59,34 @@ store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`rece
 - [x] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
 - [x] 5. 릴스 상세(#827)와 맞추기: `compactScale` 계산을 순수 함수로, `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props 제거(12/30에 추가)
 - [x] 6. 훅마다 하는 일과 props를 다시 보고 실행되지 않는 코드, 스크롤 복원, 가짜 홈 표시 막대 지우기(12/31에 추가)
-- [ ] 7. 실기기 확인 뒤 PR (`refactor/#756`으로)
+- [x] 7. `useHistoryReels`의 `load`를 하는 일마다 나누기(12/31에 추가)
+- [x] 8. 실기기 확인 뒤 PR (`refactor/#756`으로). 12/31에 iPhone 15에서 디버거로 버튼을 불러 불러오기, 폴링, 다음 페이지, 상세 열고 닫기, 스크롤 위치를 확인했다. 손으로 밀어서 닫기, 다시 시도, 제보는 아직 보지 않았다
 
 ## 옮길 때 지킬 것
 - `useScreenAnalytics('history')`는 Screen에서만 부른다. 렌더 수 테스트가 이 호출 수로 Screen 렌더를 센다.
-- 더 보기: 바닥에서 부르는 더 보기는 지금처럼 커서와 `loadingMoreRef`를 먼저 보고 `load_more`를 보낸다. "다시 불러오기"는 지금처럼 확인 없이 `load(cursor)`를 부른다.
+- 더 보기: 바닥에서 부르는 더 보기는 지금처럼 커서와 `loadingMoreRef`를 먼저 보고 `load_more`를 보낸다. "다시 불러오기"는 지금처럼 `load_more`를 보내지 않고, 커서가 없어졌으면 처음부터 받는다.
 - 재시도: 접수 뒤 상세 닫기, 접수된 공유 끼우기, 조용히 다시 읽기가 지금처럼 한 흐름에서 이 순서로 돈다. 상세를 닫는 일(배치 상태)은 Screen이 콜백으로 넘긴다.
-- effect 순서: 폴링 구독이 첫 불러오기보다 먼저(`load`가 `sharesSubscriptionRef`를 읽음). `HistoryListSection`의 스크롤 복원 effect 순서는 12/31에 스크롤 복원을 지워 볼 필요가 없어졌다.
+- effect 순서: 폴링 구독이 첫 불러오기보다 먼저(`loadFirstPage`가 `sharesSubscriptionRef`를 읽음). `HistoryListSection`의 스크롤 복원 effect 순서는 12/31에 스크롤 복원을 지워 볼 필요가 없어졌다.
 - 노출 상태 계산은 처리 중일 때만 제목을 확인하는 지금 순서를 지킨다. 제목 확인이 `normalizeReelTitle`을 불러 카드 렌더 수에 섞인다.
 
 ## 비교 기준
 - 기준 커밋: `2cfa6334` (`refactor/#756`, #832 머지 직후)
 - 렌더 수 시나리오: 히스토리(`historyRenderCount`). 훅을 같은 컴포넌트에서 부르므로 값이 그대로여야 한다. 렌더를 줄이는 작업이 아니다.
-- 실기기 기준값 (고치기 전에 잰 값): 구조 정리라 따로 재지 않는다.
+- 실기기 기준값: 고치기 전에는 재지 않았고, 12/31에 기준 커밋, 기준 2만 적용한 커밋, 지금 코드를 한 앱에서 번갈아 쟀다.
 
-| 항목 | 값 | 기기·방법 |
-|---|---|---|
+| 항목 | 기준 `2cfa6334` | 기준 2만 `27f8146f` | PR을 올릴 때 |
+|---|---|---|---|
+| 폴링 1회 렌더 시간(내용이 같을 때) | 44.3ms | 43.0ms | 47.3ms |
+| 폴링 1회 렌더 시간(카드 하나의 처리 상태가 바뀔 때) | 45.5ms | 45.0ms | 50.0ms |
+| 폴링 1회 렌더 시간(실패 상세를 연 채) | 45.5ms | 46.4ms | 50.1ms |
+| 6초 빠른 스크롤의 JS FPS | 49.7 | 49.7 | 47.4 |
+| 6초 빠른 스크롤에서 놓친 프레임 | 64개 | 63개 | 83개 |
+| 6초 빠른 스크롤의 커밋 수 | 22번 | 22번 | 38번 |
+
+- 기기와 방법: iPhone 15(iOS 27.2.1), 개발용 앱에 배포용 JS 묶음(`dev=false`)과 시간을 재는 React 렌더러를 넣었다. 카드 50개에서 시작하고 스크롤하면 150개까지 받는다. 서버 대신 가짜 공유 데이터를 썼다. 폴링은 3초 대신 0.25초마다 부르고 `React.Profiler`의 `actualDuration`을 44번씩, 스크롤은 3번씩 재서 중앙값을 적었다. 네이티브 코드는 개발용 빌드라 절대값보다 세 코드의 차이를 본다. UI 스레드 FPS는 재지 않았다
+- 기준 2만 적용한 코드는 기준 커밋과 같다. 느려진 것은 링(`46dfcf41`)과 장소 수(`aac1aecc`)를 넣은 뒤다. `aac1aecc`와 PR을 올릴 때의 코드를 따로 3회씩 비교하니 폴링 47.0ms와 45.6ms, JS FPS 47.0과 47.0으로 같아서, 12/31에 지우고 나눈 커밋들은 영향이 없다. 스크롤에서 늘어난 커밋은 장소 수가 올 때마다 카드 전체를 다시 그려서 생긴 것으로 보인다
+- 첫 측정에서 앱이 두 번 멈췄다(지금 코드에서 43초, 기준 2만 적용한 코드에서 한 번, 멈춘 시간은 재지 못함). 측정 중에 iPhone 미러링을 연 때와 겹치지만 원인은 확인하지 못했다. 43초 멈춘 스크롤은 표에서 뺐고, 스크롤을 다시 9번, 따로 비교하며 6번 쟀을 때는 멈추지 않았다
+- 세 코드 모두 폴링마다 카드 50개를 전부 다시 그린다. 바뀐 카드만 그리게 하는 일은 `memo` 조건을 정할 때 이 값으로 판단한다
 
 ## 핵심 지표
 <!-- 이 작업의 효과를 보여 줄 코드 패턴. 한 줄에 하나: 이름 | 정규식 | 경로 -->
@@ -113,6 +125,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-31 · `useHistoryScrollRestore`와 `scrollOnReturn`을 지움 · 상세를 열면 히스토리가 사라지던 때(#202)에 넣은 코드다. #446부터 `SwipeBackStack`이 상세 뒤에 히스토리를 남겨 스크롤이 그대로다. iOS 시뮬레이터에서 버튼과 스와이프로 닫아 위치가 같은 것을 봤다. 안드로이드는 보지 않았다. 재시도 뒤 스크롤 위치를 0으로 적던 것도 없어져, 그 뒤 카드 노출은 실제 위치로 계산한다
 - 2026-12-31 · `useHistoryCardImpressions`를 `useHistoryCardVisibility`로 바꾸고 `onCardSeen`만 부르게 함 · 장소 수를 넣으면서 보인 카드 계산, 분석 이벤트, 장소 수 요청을 한 훅이 했다. 훅은 보인 카드만 알리고, 이벤트와 장소 수 요청은 `HistoryListSection`이 잇는다
 - 2026-12-31 · 히스토리와 실패 상세 아래에 그리던 회색 막대(`homeIndicator`)와 Figma 임시 이미지 주소를 지움 · 막대는 iOS 홈 표시를 흉내 낸 그림으로 이 두 화면에만 있었다. 이미지 주소는 404라 지금도 빈 자리로 보였고, 자리 크기는 그대로 둔다
+- 2026-12-31 · `useHistoryReels`의 `load`를 `loadFirstPage`, `refresh`, `loadNextPage`로 나눔(포도 결정) · 한 함수가 `nextCursor`와 `silent` 값에 따라 세 가지 일을 했다. 상태와 ref를 같이 써서 훅은 나누지 않는다. `useCallback`은 effect가 의존하는 `loadFirstPage`에만 있다. `refresh`는 `loading`을 건드리지 않는다. 전에는 끝날 때 `loading`을 껐는데, `loading`은 첫 불러오기를 기다리는 처음 값과 `loadFirstPage`만 켜고, `loadFirstPage`가 끝날 때 끈다. 테스트가 없던 동작 2개는 나누기 전 코드에서 먼저 통과시켰다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 제보를 릴스 상세의 훅(#827)과 합칠지

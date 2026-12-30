@@ -303,6 +303,33 @@ describe('히스토리 응답 불러오기', () => {
     expect(loadMoreGestures()).toHaveLength(1);
   });
 
+  test('다시 그리기 전에 "다시 불러오기"를 두 번 눌러도 다음 페이지 요청은 한 번이다', async () => {
+    jest.mocked(getHistoryReels).mockImplementation(cursor =>
+      cursor
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve({reels: [reel('5')], nextCursor: CURSOR}),
+    );
+    const renderer = await render();
+    await scrollTo(renderer, 200, 1000);
+    await flush();
+    const nextPageCalls = () =>
+      jest.mocked(getHistoryReels).mock.calls.filter(([cursor]) => cursor === CURSOR).length;
+    expect(nextPageCalls()).toBe(1);
+
+    const retryButton = renderer.root.findAll(
+      node =>
+        typeof node.props.onPress === 'function' &&
+        node.findAll(child => child.props.children === '다시 불러오기').length > 0,
+    )[0];
+    await act(async () => {
+      retryButton.props.onPress();
+      retryButton.props.onPress();
+    });
+    await flush();
+    expect(nextPageCalls()).toBe(2);
+    expect(hasText(renderer, '이전 기록을 불러오지 못했어요.')).toBe(true);
+  });
+
   test('공유를 날짜별로 묶어 받은 순서대로 보여 준다', async () => {
     respondFirstPage([
       reel('5'),
@@ -530,6 +557,40 @@ describe('재시도', () => {
     await pressAndConfirm(renderer, '다시 시도하기');
     expect(hasText(renderer, '장소 분석에 실패했어요ㅠ')).toBe(false);
     expect(cardIds(renderer)).toEqual(['7']);
+  });
+
+  test('접수된 뒤 다시 읽는 동안과 읽지 못했을 때 보이던 카드를 그대로 둔다', async () => {
+    jest
+      .mocked(retryHistoryReelExtraction)
+      .mockResolvedValue({reelId: '7', status: 'PROCESSING', reused: true});
+    jest.mocked(getHistoryReels).mockImplementation(cursor =>
+      Promise.resolve(
+        cursor
+          ? {reels: [reel('2')], nextCursor: null}
+          : {reels: [reel('7', 'FAILED')], nextCursor: CURSOR},
+      ),
+    );
+    const renderer = await render();
+    await scrollTo(renderer, 200, 1000);
+    await flush();
+    expect(cardIds(renderer)).toEqual(['7', '2']);
+
+    await pressCard(renderer, '7');
+    mockCapture.mockClear();
+    let rejectRefresh!: (error: Error) => void;
+    jest
+      .mocked(getHistoryReels)
+      .mockImplementation(() => new Promise((_, reject) => { rejectRefresh = reject; }));
+    await pressAndConfirm(renderer, '다시 시도하기');
+    expect(rejectRefresh).toBeDefined();
+    expect(hasText(renderer, '히스토리를 불러오는 중이에요.')).toBe(false);
+    expect(cardIds(renderer)).toEqual(['7', '2']);
+
+    await act(async () => rejectRefresh(new Error('offline')));
+    await flush();
+    expect(hasText(renderer, '히스토리를 불러오지 못했어요.')).toBe(false);
+    expect(cardIds(renderer)).toEqual(['7', '2']);
+    expect(events('history_viewed')).toHaveLength(0);
   });
 
   test('같은 분석 버전이라 거절되면 실패로 남기고 상세를 닫는다', async () => {
