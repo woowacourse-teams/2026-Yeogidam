@@ -1,7 +1,6 @@
 import React, {useEffect, useRef} from 'react';
 import {
   Animated,
-  Image,
   Pressable,
   StyleSheet,
   View,
@@ -10,16 +9,23 @@ import {
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
+import ShareStatusRing, {toShareStatus} from '../../../components/ShareStatusRing';
 import type {HistoryReel} from '../../../entities/content/types';
-import {getHistoryTitle, isHistoryMetadataPending, thumbnail} from '../historyReel';
+import {getHistoryTitle, isHistoryMetadataPending} from '../historyReel';
 
-/** 히스토리 목록의 카드 한 장. 처리 중이면 상태 배지를 깜빡이고, 썸네일·제목이 아직 없으면 스켈레톤을 그린다. */
+/**
+ * 히스토리 목록의 카드 한 장. 썸네일은 보관함의 최근 공유 줄과 같은 링으로 그린다.
+ * 처리 중이면 상태 배지를 깜빡이고, 썸네일이나 제목이 아직 없으면 글자 자리에 스켈레톤을 그린다.
+ */
 export function HistoryItem({
   reel,
+  index,
   onPress,
   onLayout,
 }: {
   reel: HistoryReel;
+  /** 썸네일이 없을 때 링 안에 채울 색을 고른다. */
+  index: number;
   onPress?: () => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
@@ -64,15 +70,11 @@ export function HistoryItem({
       onLayout={onLayout}
       style={styles.item}
     >
-      {showSkeleton ? (
-        <View style={[styles.thumbnail, styles.skeletonBlock]} />
-      ) : (
-        <Image
-          source={reel.local_thumbnail_source ?? { uri: reel.instagram_thumbnail_url ?? thumbnail }}
-          resizeMode="cover"
-          style={styles.thumbnail}
-        />
-      )}
+      <ShareStatusRing
+        index={index}
+        reel={reel}
+        status={toShareStatus(reel.processing_status)}
+      />
       <View style={styles.itemText}>
         {showSkeleton ? (
           <>
@@ -139,12 +141,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 22,
-  },
-  thumbnail: {
-    width: 58,
-    height: 73,
-    borderRadius: 8,
-    backgroundColor: colors.bg.toggle,
   },
   skeletonBlock: { backgroundColor: colors.bg.toggle },
   skeletonBadge: { width: 34, height: 19, borderRadius: 10 },

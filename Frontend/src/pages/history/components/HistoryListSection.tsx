@@ -139,10 +139,11 @@ export function HistoryListSection({
           Object.entries(groupReelsByDate(displayReels)).map(([date, dateReels]) => (
             <View key={date} style={styles.group} onLayout={event => setGroupOffset(date, event.nativeEvent.layout.y)}>
               <Text variant="body1Strong" color={colors.text.secondary} style={styles.date}>{date}</Text>
-              {dateReels.map(reel => (
+              {dateReels.map((reel, index) => (
                 <HistoryItem
                   key={reel.id}
                   reel={reel}
+                  index={index}
                   onLayout={({nativeEvent: {layout}}) =>
                     setCardLayout(reel.id, {group: date, y: layout.y, height: layout.height})
                   }

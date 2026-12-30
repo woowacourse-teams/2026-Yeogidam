@@ -105,6 +105,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 실패 상세의 `compactScale` 계산을 순수 함수 `getFailureDetailScale`로 뺌(포도 결정, 12/21 판단을 바꿈) · 릴스 상세에서 비슷한 계산을 `getPostImageFrame`으로 뺀 것과 맞춘다(#827)
 - 2026-12-30 · `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props를 없애고 `useScreenAnalytics`를 직접 부름(포도 결정) · 릴스 상세와 맞춘다(#827). props가 9개에서 7개로 줄었다
 - 2026-12-30 · 렌더 수 테스트는 실패 상세 렌더를 `useScreenAnalytics` 호출 수 대신 인스타그램 아이콘을 그린 수로 셈 · 이제 두 컴포넌트가 `useScreenAnalytics`를 불러 호출 수가 섞인다. `HistoryFailureDetailSection`을 감싸면 그 파일이 없는 `fe-dev`를 기준으로 잴 때 테스트가 깨진다. 바꾸기 전과 값 11개가 모두 같다
+- 2026-12-30 · 히스토리 카드의 썸네일을 보관함 최근 공유 줄과 같은 `ShareStatusRing`으로 바꿈(포도 요청) · 기준 2와 별개로 화면이 바뀌는 변경이라 커밋을 따로 둔다. 처리 상태로 링 모양을 정하는 `toShareStatus`는 두 화면이 같이 써서 `ShareStatusRing.tsx`로 옮겼다. 장소 수 숫자는 완료된 공유마다 서버에 따로 물어야 해서 넣지 않았다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지

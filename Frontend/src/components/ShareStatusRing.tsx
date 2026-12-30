@@ -26,6 +26,20 @@ const RING_COLORS = {
 
 export type ShareStatus = 'processing' | 'pending' | 'done' | 'failed';
 
+/** 공유의 처리 상태에 맞는 링 모양을 정합니다. */
+export function toShareStatus(status: HistoryReel['processing_status']): ShareStatus {
+  switch (status) {
+    case 'COMPLETED':
+      return 'done';
+    case 'FAILED':
+      return 'failed';
+    case 'PROCESSING':
+      return 'processing';
+    default:
+      return 'pending';
+  }
+}
+
 function ShareThumbnail({ reel, index }: { reel: HistoryReel; index: number }) {
   const source = reel.local_thumbnail_source
     ? reel.local_thumbnail_source

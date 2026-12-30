@@ -9,6 +9,7 @@ import {
   reportHistoryReel,
   retryHistoryReelExtraction,
 } from '../src/entities/content/history-api';
+import ShareStatusRing from '../src/components/ShareStatusRing';
 import {ReelApiError} from '../src/entities/content/errors';
 import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import type {HistoryCursor, HistoryReel} from '../src/entities/content/types';
@@ -313,6 +314,24 @@ describe('히스토리 응답 불러오기', () => {
     expect(dates).toEqual(['2026.10.15', '2026.10.14']);
     expect(cardIds(renderer)).toEqual(['5', '4', '3']);
   });
+});
+
+test('카드의 썸네일은 보관함의 최근 공유 줄과 같은 링으로 처리 상태를 보여 준다', async () => {
+  respondFirstPage([
+    reel('5'),
+    reel('4', 'FAILED'),
+    reel('3', 'PROCESSING'),
+    reel('2', 'PENDING', {instagram_thumbnail_url: null}),
+  ]);
+  const renderer = await render();
+  expect(
+    renderer.root
+      .findAllByType(ShareStatusRing)
+      .map(({props}) => `${props.reel.id} ${props.status}`),
+  ).toEqual(['5 done', '4 failed', '3 processing', '2 pending']);
+  expect(
+    card(renderer, '5').findAllByType(Image).map(({props}) => props.source),
+  ).toEqual([{uri: 'https://cdn.example.com/5.jpg'}]);
 });
 
 describe('실패 상세에서 돌아올 때의 스크롤', () => {

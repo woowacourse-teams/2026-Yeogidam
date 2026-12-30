@@ -4,6 +4,7 @@ import { MaterialIcons } from '@react-native-vector-icons/material-icons/static'
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
 import ShareStatusRing, {
+  toShareStatus,
   type ShareStatus,
 } from '../../../components/ShareStatusRing';
 import { getHistoryReelPlaceCount } from '../../../entities/content/history-api';
@@ -40,19 +41,6 @@ const RING_COLORS = {
   add: colors.border.strong,
   addIcon: colors.primary[600],
 } as const;
-
-function toShareStatus(status: HistoryReel['processing_status']): ShareStatus {
-  switch (status) {
-    case 'COMPLETED':
-      return 'done';
-    case 'FAILED':
-      return 'failed';
-    case 'PROCESSING':
-      return 'processing';
-    default:
-      return 'pending';
-  }
-}
 
 /**
  * 공유 목록 응답에는 장소 수가 없어서, 완료된 공유마다 한 번만 장소 수를 읽어 캐시합니다.
