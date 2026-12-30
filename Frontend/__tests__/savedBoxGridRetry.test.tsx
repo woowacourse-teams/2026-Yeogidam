@@ -1,6 +1,7 @@
 // 보관함 그리드 아래 오류 문구(GridStatusText)를 누르면 실패한 요청을 다시 보내는지 확인한다.
-// 장소 검색, 게시물 검색, 게시물 불러오기 세 곳이다. 문구 위치·누르는 영역 같은 모양은 실기기에서 본다.
+// 장소 검색, 게시물 검색, 게시물 불러오기 세 곳이다. 저장 장소를 아직 받지 못했을 때 장소 탭의 안내도 확인한다. 문구 위치·누르는 영역 같은 모양은 실기기에서 본다.
 import React from 'react';
+import {ScrollView} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import {getHistoryReels} from '../src/entities/content/history-api';
@@ -10,7 +11,10 @@ import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces, searchSavedPlaces} from '../src/entities/info/api';
 import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {ErrorBanner} from '../src/pages/saved-box/components/ErrorBanner';
 import {GridStatusText} from '../src/pages/saved-box/components/GridStatusText';
+import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
+import {SavedPlacesEmptyResult} from '../src/pages/saved-box/components/SavedPlacesEmptyResult';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
@@ -182,6 +186,84 @@ test('게시물을 불러오지 못하면 오류 문구를 보여 주고, 누르
 
   expect(jest.mocked(getSavedMedia).mock.calls.length).toBe(callsBefore + 1);
   expect(gridErrorText(screen)).toBeNull();
+});
+
+/** 장소 탭에 지금 보이는 안내입니다. */
+function placesTabNotice(screen: ReactTestRenderer.ReactTestRenderer) {
+  return {
+    empty: screen.root.findAllByType(SavedPlacesEmptyResult).map(node => node.props.title),
+    status: screen.root.findAllByType(GridStatusText).map(node => textOf(node)).join(''),
+    banner: screen.root.findAllByType(ErrorBanner).map(node => node.props.message),
+  };
+}
+
+const placesError = {
+  status: 500,
+  errorCode: 'SERVER500_001',
+  message: '장소를 불러오지 못했어요.',
+  retryable: true,
+};
+
+describe('게시물을 먼저 받은 뒤의 장소 탭', () => {
+  test('저장 장소를 받는 중이면 저장한 장소가 없다고 하지 않고, 불러오는 중이라고 알린다', async () => {
+    let resolvePlaces!: (places: typeof savedPlaces) => void;
+    jest.mocked(getSavedPlaces).mockReturnValue(
+      new Promise(resolve => {
+        resolvePlaces = resolve;
+      }),
+    );
+    const screen = await renderScreen('places');
+
+    expect(placesTabNotice(screen)).toEqual({
+      empty: [],
+      status: '장소를 불러오고 있어요.',
+      banner: [],
+    });
+
+    await act(async () => resolvePlaces(savedPlaces));
+    await flush();
+
+    expect(placesTabNotice(screen)).toEqual({empty: [], status: '', banner: []});
+    expect(screen.root.findByType(PlaceGrid).props.places).toHaveLength(1);
+  });
+
+  test('저장 장소를 받지 못하면 저장한 장소가 없다고 하지 않고, 배너로만 알린다', async () => {
+    jest.mocked(getSavedPlaces).mockRejectedValue(placesError);
+    const screen = await renderScreen('places');
+
+    expect(placesTabNotice(screen)).toEqual({
+      empty: [],
+      status: '',
+      banner: ['장소를 불러오지 못했어요.'],
+    });
+
+    jest.mocked(getSavedPlaces).mockResolvedValue([]);
+    await act(async () => screen.root.findByType(ErrorBanner).props.onRetry());
+    await flush();
+
+    expect(placesTabNotice(screen)).toEqual({
+      empty: ['아직 저장한 장소가 없어요'],
+      status: '',
+      banner: [],
+    });
+  });
+
+  test('저장한 장소가 없는 것을 확인한 뒤 새로고침이 실패하면, 빈 안내를 그대로 둔다', async () => {
+    jest.mocked(getSavedPlaces).mockResolvedValue([]);
+    const screen = await renderScreen('places');
+    jest.mocked(getSavedPlaces).mockRejectedValue(placesError);
+
+    await act(async () => {
+      screen.root.findByType(ScrollView).props.refreshControl.props.onRefresh();
+    });
+    await flush();
+
+    expect(placesTabNotice(screen)).toEqual({
+      empty: ['아직 저장한 장소가 없어요'],
+      status: '',
+      banner: ['장소를 불러오지 못했어요.'],
+    });
+  });
 });
 
 test('장소 검색이 실패하면 오류 문구를 보여 주고, 누르면 같은 검색어로 다시 검색한다', async () => {

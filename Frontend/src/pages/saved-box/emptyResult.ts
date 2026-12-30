@@ -24,7 +24,7 @@ type EmptyResultInput = {
   placeCount: number;
   /** 고른 카테고리로 거른 장소 수입니다. */
   visiblePlaceCount: number;
-  /** 장소를 받는 중이거나 받지 못했는지입니다. 이때는 그리드 아래 문구가 대신 알립니다. */
+  /** 장소를 받는 중이거나 받지 못했는지입니다. 이때는 그리드 아래 문구나 헤더 아래 배너가 대신 알립니다. */
   isPlacesPending: boolean;
   postCount: number;
   /** 게시물을 받는 중이거나 받지 못했는지입니다. 이때는 그리드 아래 문구가 대신 알립니다. */

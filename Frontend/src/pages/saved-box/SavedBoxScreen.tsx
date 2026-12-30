@@ -175,8 +175,10 @@ export function SavedBoxScreen({
     category: selectedCategory,
     placeCount: shownPlaces.items.length,
     visiblePlaceCount: filteredPlaces.length,
-    isPlacesPending:
-      isSearching && (shownPlaces.isLoading || Boolean(shownPlaces.error)),
+    // 저장 장소를 한 번이라도 받았으면, 다시 받는 중이거나 다시 받지 못해도 받아 둔 장소로 판단합니다.
+    isPlacesPending: isSearching
+      ? librarySearch.places.isLoading || Boolean(librarySearch.places.error)
+      : !places.hasLoaded,
     postCount: shownPosts.items.length,
     isPostsPending: shownPosts.isLoading || Boolean(shownPosts.error),
   });
@@ -457,19 +459,16 @@ export function SavedBoxScreen({
                   )
                 : openPlaceDetail(place, 'saved_places_grid', position)
             }
-            placeStatus={
-              isSearching
-                ? {
-                    isLoading: librarySearch.places.isLoading,
-                    loadingText: SEARCHING_TEXT,
-                    error: librarySearch.places.error,
-                    onRetry: () => {
-                      analytics.button('retry_search_places');
-                      librarySearch.places.retry();
-                    },
-                  }
-                : null
-            }
+            placeStatus={{
+              isLoading: shownPlaces.isLoading,
+              loadingText: isSearching ? SEARCHING_TEXT : '장소를 불러오고 있어요.',
+              // 저장 장소를 받지 못한 것은 헤더 아래 배너가 알립니다.
+              error: isSearching ? librarySearch.places.error : null,
+              onRetry: () => {
+                analytics.button('retry_search_places');
+                librarySearch.places.retry();
+              },
+            }}
             reels={shownPosts.items}
             onPressReel={handleOpenReel}
             postStatus={{

@@ -24,8 +24,8 @@ type SavedBoxListProps = {
   onToggleSelection: (id: string) => void;
   places: Place[];
   onPressPlace: (place: Place, position: number) => void;
-  /** 장소 그리드 아래 문구입니다. 검색 중이 아니면 null입니다. */
-  placeStatus: GridStatus | null;
+  /** 장소 그리드 아래 문구입니다. */
+  placeStatus: GridStatus;
   reels: HistoryReel[];
   onPressReel: (reel: HistoryReel) => void;
   /** 게시물 그리드 아래 문구입니다. */
@@ -73,7 +73,7 @@ export function SavedBoxList({
           onTogglePlaceSelection={onToggleSelection}
           selectedPlaceIds={selectedIds}
         />
-        {placeStatus !== null ? <GridStatusText {...placeStatus} /> : null}
+        <GridStatusText {...placeStatus} />
       </>
     );
   }
