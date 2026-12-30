@@ -92,7 +92,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 지금 값(기준 커밋): useState 22개, useRef 20개, useEffect 16개, API import 5개, 빈 줄을 뺀 줄 수 1822줄.
 
-끝난 뒤 값: useState 4개, useRef 4개, useEffect 1개, API import 0개, 빈 줄을 뺀 줄 수 540줄. `useShareProgress.ts`는 빈 줄을 뺀 288줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
+끝난 뒤 값: useState 4개, useRef 4개, useEffect 1개, API import 0개, 빈 줄을 뺀 줄 수 538줄. `useShareProgress.ts`는 빈 줄을 뺀 284줄이고, 300줄을 넘는 파일 수는 늘지 않았다.
 
 ## 확인 결과 (2026-12-28)
 
@@ -116,6 +116,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - Android 뒤로가기: `HistoryScreen.tsx`와 `MapScreen.tsx`에도 `useNestedBack`과 같은 effect가 있다. 함께 쓰려면 분석에 남기는 화면 이름을 받게 하고 공통 폴더로 옮긴다
 - `App.tsx`가 히스토리를 탭으로 다루는 것: #573에서 하단 탭에서 빠지고 보관함의 "전체보기"로 들어가게 됐는데 `MainScreen`과 `MAIN_TAB_KEYS`에는 남아 있다. 탭에서 빼고 약관(`myPageOverlay`)처럼 보관함 위에 여는 화면으로 바꾼다. 다시 열 때 보던 위치를 지킬지, 페이드로 열지는 그때 정한다. 값을 읽는 곳이 없는 `historyReturnScreenRef`도 함께 지운다. `SavedBoxScreen`의 `onOpenHistory`는 남는다
 - 화면 훅의 자리: 보관함은 `pages/saved-box/hooks/`에, 릴스 상세(#827)와 장소 상세는 Screen 옆에 둔다. 두부도 좋다고 하면 `AGENTS.md`에 적고 다른 화면도 맞춘다
+- 장소 탭의 빈 안내: 게시물은 받았는데 저장 장소를 받는 중이거나 받지 못했으면 장소 탭에 "아직 저장한 장소가 없어요"가 나온다(2026-12-30 테스트로 재현, 기준 커밋에도 같은 조건이 있다). 화면에 보이는 동작이 바뀌는 일이라 고치지 않고 적어 둔다
 - 삭제 확인창의 자리: 보관함은 훅 `useSavedBoxDelete`에, 릴스 상세(#827)는 Screen에 있다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
@@ -170,3 +171,5 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 2026-12-30 · 보관함 컴포넌트에서 쓰이지 않는 `submitLabel`, `isEditing !== undefined` 검사, `EditActionBar` 안의 `key`를 지우고, 앱에서 늘 넘기는 콜백을 필수로 바꿈(포도 결정) · `PlaceGrid`의 선택 props는 온보딩(`PlacePreviewDemo`)이 생략하고 쓰므로 그대로 둔다
 2026-12-30 · `RecentSharesSection`의 `useCallback` 2개와 `filteredPlaces`, `recentRowReels`, `storedPlaces`의 `useMemo`를 지움(포도 결정) · 값이 같은지 비교하는 `memo` 컴포넌트나 effect가 없어 렌더를 줄이지 않는다. 계산 시간은 재지 않았다
 2026-12-30 · store의 `COMPLETED_REFRESH_DELAYS_MS`와 정해진 간격으로 되풀이하는 코드를 지움(포도 결정) · 값이 `[0]` 하나라 한 번만 실행됐다. 다시 받는 횟수와 시점은 그대로다
+2026-12-30 · 완료된 공유의 장소 수를 읽는 `useExtractedPlaceCounts`를 `hooks/`로, `getPlaceholderGradient`를 이 함수만 쓰는 `ShareStatusRing.tsx`로 옮김 · 보관함 훅을 한 폴더에 모으고, 공통 컴포넌트가 보관함 폴더를 불러오지 않게 한다
+2026-12-30 · `useNestedBack`은 기준 2의 훅 조건(서버 호출, 두 곳 이상, 상태와 effect 네 개 이상)에 맞지 않지만 그대로 둠 · 히스토리와 지도에 같은 effect가 있어 기준 3에서 함께 쓸 예정이다
