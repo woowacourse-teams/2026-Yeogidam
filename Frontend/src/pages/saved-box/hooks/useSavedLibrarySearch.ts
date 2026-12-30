@@ -18,22 +18,7 @@ function isAuthenticationError(error: unknown) {
   return status === 401 || errorCode === 'AUTH401_001';
 }
 
-/** 서버에 저장하지 않은 게스트 장소는 기기 안에서 이름·주소로 거릅니다. */
-export function filterPlacesByKeyword(places: Place[], query: string) {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) {
-    return [];
-  }
-
-  return places.filter(place =>
-    [place.name, place.address, place.fullAddress].some(value =>
-      value.toLowerCase().includes(normalizedQuery),
-    ),
-  );
-}
-
 type UseSavedLibrarySearchOptions = {
-  places: Place[];
   isGuest: boolean;
   /** 로그인이 만료돼 검색하지 못하면 부릅니다. */
   onAuthenticationRequired: () => void;
@@ -44,7 +29,6 @@ type UseSavedLibrarySearchOptions = {
  * 검색어가 바뀌면 이전 요청의 응답은 버립니다.
  */
 export function useSavedLibrarySearch({
-  places,
   isGuest,
   onAuthenticationRequired,
 }: UseSavedLibrarySearchOptions) {
@@ -68,9 +52,7 @@ export function useSavedLibrarySearch({
     setIsLoadingPlaces(true);
     setPlaceError(null);
     try {
-      const results = isGuest
-        ? filterPlacesByKeyword(places, nextQuery)
-        : (await searchSavedPlaces(nextQuery)).map(toSavedPlaceDisplayPlace);
+      const results = (await searchSavedPlaces(nextQuery)).map(toSavedPlaceDisplayPlace);
       if (requestId !== requestIdRef.current) return 0;
       setPlaceResults(results);
       return results.length;
@@ -84,8 +66,6 @@ export function useSavedLibrarySearch({
   };
 
   const searchReels = async (nextQuery: string, requestId: number, cursor?: HistoryCursor) => {
-    // 게스트는 서버에 담긴 게시물이 없습니다.
-    if (isGuest) return 0;
     isLoadingMoreReelsRef.current = true;
     setIsLoadingReels(true);
     setReelError(null);
@@ -116,6 +96,8 @@ export function useSavedLibrarySearch({
     setPlaceResults([]);
     setReels([]);
     setReelCursor(null);
+    // 비회원은 서버에 담긴 장소와 게시물이 없습니다.
+    if (isGuest) return {placeCount: 0, reelCount: 0};
     const [placeCount, reelCount] = await Promise.all([
       searchPlaces(nextQuery, requestId),
       searchReels(nextQuery, requestId),

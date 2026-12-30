@@ -126,7 +126,6 @@ export function SavedBoxScreen({
   const { sharedReels, recentRowReels, saveLink } = useShareProgress({ isGuest });
   // 검색어가 있으면 보관함 화면은 그대로 두고 그리드 내용만 검색 결과로 바꿉니다.
   const librarySearch = useSavedLibrarySearch({
-    places: places.items,
     isGuest,
     onAuthenticationRequired,
   });
@@ -194,7 +193,7 @@ export function SavedBoxScreen({
       placeCount: places.items.length,
       entryType: 'direct',
     });
-    // 비회원 보관함은 예시 장소라 회원 프로필 속성으로 남기지 않습니다.
+    // 비회원은 회원 프로필이 없어 속성을 남기지 않습니다.
     if (!isGuest) {
       setLibraryPersonProperties(posthog, {savedPlaceCount: places.items.length});
     }

@@ -3,7 +3,6 @@ import ReactTestRenderer from 'react-test-renderer';
 
 import {searchSavedMedia} from '../src/entities/content/saved-media-api';
 import {searchSavedPlaces} from '../src/entities/info/api';
-import type {Place} from '../src/entities/place/types';
 import {useSavedLibrarySearch} from '../src/pages/saved-box/hooks/useSavedLibrarySearch';
 
 jest.mock('../src/entities/info/api', () => ({searchSavedPlaces: jest.fn()}));
@@ -21,18 +20,12 @@ jest.mock('../src/entities/place/api', () => ({
 const mockSearchSavedPlaces = searchSavedPlaces as jest.Mock;
 const mockSearchSavedMedia = searchSavedMedia as jest.Mock;
 
-const localPlaces = [
-  {id: 'p1', name: '성수 카페', address: '성수동', fullAddress: '서울 성동구 성수동'},
-  {id: 'p2', name: '망원 식당', address: '망원동', fullAddress: '서울 마포구 망원동'},
-] as Place[];
-
 type Search = ReturnType<typeof useSavedLibrarySearch>;
 
 async function renderSearch(isGuest = false, onAuthenticationRequired: () => void = jest.fn()) {
   const result: {current: Search} = {current: null as never};
   function Harness() {
     result.current = useSavedLibrarySearch({
-      places: localPlaces,
       isGuest,
       onAuthenticationRequired,
     });
@@ -136,16 +129,20 @@ test('로그인이 만료돼 검색하지 못하면 로그인 요청을 알리�
   expect(search.current.posts.error).toBe('로그인이 필요해요.');
 });
 
-test('게스트는 서버를 부르지 않고 기기 안의 장소를 이름·주소로 거른다', async () => {
+test('비회원은 서버를 부르지 않고 검색 결과가 0개다', async () => {
   const search = await renderSearch(true);
 
+  let result: Awaited<ReturnType<Search['search']>> = null;
   await ReactTestRenderer.act(async () => {
-    await search.current.search('마포');
+    result = await search.current.search('마포');
   });
 
   expect(mockSearchSavedPlaces).not.toHaveBeenCalled();
   expect(mockSearchSavedMedia).not.toHaveBeenCalled();
-  expect(search.current.places.items.map(place => place.id)).toEqual(['p2']);
+  expect(result).toEqual({placeCount: 0, reelCount: 0});
+  expect(search.current.query).toBe('마포');
+  expect(search.current.places.items).toEqual([]);
+  expect(search.current.places.isLoading).toBe(false);
 });
 
 test('삭제한 항목은 결과에서 빼고, 검색을 지우면 처음 상태로 돌아간다', async () => {
