@@ -5,6 +5,7 @@ import {Alert, Image, ScrollView} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 
 import {
+  getHistoryReelPlaceCount,
   getHistoryReels,
   reportHistoryReel,
   retryHistoryReelExtraction,
@@ -40,6 +41,7 @@ jest.mock('../src/lib/history-notification-storage', () => ({
 jest.mock('../src/entities/content/history-api', () => ({
   getHistoryReels: jest.fn(),
   getHistoryReelDetail: jest.fn(() => Promise.resolve(null)),
+  getHistoryReelPlaceCount: jest.fn(),
   reportHistoryReel: jest.fn(),
   retryHistoryReelExtraction: jest.fn(),
 }));
@@ -202,6 +204,7 @@ beforeEach(() => {
   mockCapture.mockClear();
   jest.mocked(setLastSeenHistorySnapshot).mockClear();
   jest.mocked(getHistoryReels).mockReset();
+  jest.mocked(getHistoryReelPlaceCount).mockReset().mockResolvedValue(1);
   jest.mocked(reportHistoryReel).mockReset();
   jest.mocked(retryHistoryReelExtraction).mockReset();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -332,6 +335,79 @@ test('카드의 썸네일은 보관함의 최근 공유 줄과 같은 링으로 
   expect(
     card(renderer, '5').findAllByType(Image).map(({props}) => props.source),
   ).toEqual([{uri: 'https://cdn.example.com/5.jpg'}]);
+});
+
+describe('카드 링의 장소 수', () => {
+  const requestedIds = () =>
+    jest.mocked(getHistoryReelPlaceCount).mock.calls.map(([id]) => id);
+  const ringCounts = (renderer: Renderer) =>
+    Object.fromEntries(
+      renderer.root
+        .findAllByType(ShareStatusRing)
+        .map(({props}) => [props.reel.id, props.extractedCount]),
+    );
+  /** 0.5초 보인 뒤 모아서 묻는 시간까지 흘려보낸다. */
+  const waitForCounts = async () => {
+    await tick(500);
+    await tick(50);
+  };
+
+  test('화면에 보인 완료 카드만 한 번씩 묻고, 스크롤해서 보이면 그때 묻는다', async () => {
+    respondFirstPage([reel('5'), reel('4', 'FAILED'), reel('3', 'PROCESSING'), reel('2')]);
+    jest.mocked(getHistoryReelPlaceCount).mockImplementation(id => Promise.resolve(Number(id)));
+    const renderer = await render();
+    await layoutCards(renderer, [['5', 0], ['4', 100], ['3', 200], ['2', 2000]]);
+    await waitForCounts();
+    expect(requestedIds()).toEqual(['5']);
+    expect(ringCounts(renderer)).toEqual({'5': 5, '4': undefined, '3': undefined, '2': undefined});
+    expect(card(renderer, '5').findAllByProps({accessibilityLabel: '성공, 장소 5곳 찾음, 게시물 5'})).not.toHaveLength(0);
+
+    await scrollTo(renderer, 1900);
+    await waitForCounts();
+    await scrollTo(renderer, 0);
+    await tick(3000);
+    await waitForCounts();
+    expect(requestedIds()).toEqual(['5', '2']);
+    expect(ringCounts(renderer)).toMatchObject({'5': 5, '2': 2});
+  });
+
+  test('0.5초가 되기 전에 지나친 카드는 묻지 않는다', async () => {
+    respondFirstPage([reel('5'), reel('4')]);
+    const renderer = await render();
+    await layoutCards(renderer, [['5', 0], ['4', 2000]]);
+    await tick(300);
+    await scrollTo(renderer, 1900);
+    await waitForCounts();
+    expect(requestedIds()).toEqual(['4']);
+  });
+
+  test('못 읽은 카드는 숫자 없이 두고 다시 묻지 않으며, 함께 물은 카드는 숫자를 보여 준다', async () => {
+    respondFirstPage([reel('5'), reel('4')]);
+    jest.mocked(getHistoryReelPlaceCount).mockImplementation(id =>
+      id === '5' ? Promise.reject(new Error('429')) : Promise.resolve(2),
+    );
+    const renderer = await render();
+    await layoutCards(renderer, [['5', 0], ['4', 100]]);
+    await waitForCounts();
+    await tick(3000);
+    await waitForCounts();
+    expect(requestedIds()).toEqual(['5', '4']);
+    expect(ringCounts(renderer)).toEqual({'5': undefined, '4': 2});
+  });
+
+  test('처리 중이던 카드가 완료되면 장소 수를 묻는다', async () => {
+    respondFirstPage([reel('5', 'PROCESSING')]);
+    const renderer = await render();
+    await layoutCards(renderer, [['5', 0]]);
+    await waitForCounts();
+    expect(requestedIds()).toEqual([]);
+
+    respondFirstPage([reel('5')]);
+    await tick(3000);
+    await waitForCounts();
+    expect(requestedIds()).toEqual(['5']);
+    expect(ringCounts(renderer)).toEqual({'5': 1});
+  });
 });
 
 describe('실패 상세에서 돌아올 때의 스크롤', () => {

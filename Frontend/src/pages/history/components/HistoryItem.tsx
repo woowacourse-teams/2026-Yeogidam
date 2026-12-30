@@ -20,12 +20,15 @@ import {getHistoryTitle, isHistoryMetadataPending} from '../historyReel';
 export function HistoryItem({
   reel,
   index,
+  placeCount,
   onPress,
   onLayout,
 }: {
   reel: HistoryReel;
   /** 썸네일이 없을 때 링 안에 채울 색을 고른다. */
   index: number;
+  /** 완료된 공유에서 찾은 장소 수. 아직 읽지 못했으면 없다. */
+  placeCount?: number;
   onPress?: () => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
@@ -36,6 +39,12 @@ export function HistoryItem({
   const title = getHistoryTitle(reel);
   const showSkeleton = isHistoryMetadataPending(reel);
   const label = completed ? '성공' : processing ? '처리중' : '실패';
+  // 링의 숫자만 읽으면 무엇의 수인지 알 수 없어, 숫자가 있으면 읽을 문구를 따로 정한다.
+  const accessibilityLabel = showSkeleton
+    ? '새 히스토리를 불러오는 중'
+    : completed && placeCount !== undefined
+    ? `${label}, ${placeCount === 0 ? '찾은 장소 없음' : `장소 ${placeCount}곳 찾음`}, ${title}`
+    : undefined;
   const pulse = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
@@ -65,7 +74,7 @@ export function HistoryItem({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={showSkeleton ? '새 히스토리를 불러오는 중' : undefined}
+      accessibilityLabel={accessibilityLabel}
       onPress={showSkeleton ? undefined : onPress}
       onLayout={onLayout}
       style={styles.item}
@@ -73,6 +82,7 @@ export function HistoryItem({
       <ShareStatusRing
         index={index}
         reel={reel}
+        extractedCount={placeCount}
         status={toShareStatus(reel.processing_status)}
       />
       <View style={styles.itemText}>

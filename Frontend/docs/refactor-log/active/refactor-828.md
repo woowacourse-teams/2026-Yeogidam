@@ -106,8 +106,10 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props를 없애고 `useScreenAnalytics`를 직접 부름(포도 결정) · 릴스 상세와 맞춘다(#827). props가 9개에서 7개로 줄었다
 - 2026-12-30 · 렌더 수 테스트는 실패 상세 렌더를 `useScreenAnalytics` 호출 수 대신 인스타그램 아이콘을 그린 수로 셈 · 이제 두 컴포넌트가 `useScreenAnalytics`를 불러 호출 수가 섞인다. `HistoryFailureDetailSection`을 감싸면 그 파일이 없는 `fe-dev`를 기준으로 잴 때 테스트가 깨진다. 바꾸기 전과 값 11개가 모두 같다
 - 2026-12-30 · 히스토리 카드의 썸네일을 보관함 최근 공유 줄과 같은 `ShareStatusRing`으로 바꿈(포도 요청) · 기준 2와 별개로 화면이 바뀌는 변경이라 커밋을 따로 둔다. 처리 상태로 링 모양을 정하는 `toShareStatus`는 두 화면이 같이 써서 `ShareStatusRing.tsx`로 옮겼다. 장소 수 숫자는 완료된 공유마다 서버에 따로 물어야 해서 넣지 않았다
+- 2026-12-31 · 카드 링에 장소 수를 넣고(포도 결정) `useHistoryPlaceCounts`가 화면에 보인 완료 카드만 물음 · 히스토리 응답에 장소 수가 없어 카드마다 요청이 한 번 필요하다. 한 페이지가 50개인데 서버(nginx)는 IP마다 초당 10번, 순간 30번까지만 받고 넘으면 429를 준다. 카드 노출 분석이 이미 아는 "반 이상 0.5초 보인 카드"를 그대로 쓴다. 50ms 동안 모아 묻고 결과를 한 번에 넣어 다시 그리는 횟수를 줄인다. 못 읽으면 최근 공유 줄처럼 다시 묻지 않는다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지
 - Screen의 뒤로가기 effect를 보관함의 `useNestedBack`(#829)과 합칠지
 - 훅 파일을 `hooks/` 폴더에 모을지. 이번에는 Screen 옆에 뒀다
+- 장소 수 조회를 보관함 최근 공유 줄의 `useExtractedPlaceCounts`(#829)와 합칠지. 히스토리 응답에 장소 수가 들어오면 두 훅 모두 필요 없다(백엔드와 정할 일)

@@ -35,6 +35,8 @@ type UseHistoryCardImpressionsOptions = {
   detailOpen: boolean;
   /** 지금 스크롤 위치. `useHistoryScrollRestore`가 준다. */
   scrollOffsetRef: RefObject<number>;
+  /** 완료된 카드를 처음 본 것으로 셀 때 한 번 부른다. */
+  onCompletedCardSeen: (reelId: string) => void;
 };
 
 /**
@@ -46,6 +48,7 @@ export function useHistoryCardImpressions({
   isActive,
   detailOpen,
   scrollOffsetRef,
+  onCompletedCardSeen,
 }: UseHistoryCardImpressionsOptions) {
   const posthog = usePostHog();
   const viewportHeightRef = useRef(0);
@@ -55,6 +58,9 @@ export function useHistoryCardImpressions({
   const visibleTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const cardStatesRef = useRef(new Map<string, HistoryVisibleState>());
   cardStatesRef.current = new Map(reels.map(reel => [reel.id, getHistoryVisibleState(reel)]));
+
+  const onCompletedCardSeenRef = useRef(onCompletedCardSeen);
+  onCompletedCardSeenRef.current = onCompletedCardSeen;
 
   const evaluateVisibleCards = useCallback(() => {
     if (!isActive || detailOpen) return;
@@ -91,6 +97,7 @@ export function useHistoryCardImpressions({
             if (stillVisible && !seenCardsRef.current.has(key)) {
               seenCardsRef.current.add(key);
               trackHistoryContentViewed(posthog, contentId, state);
+              if (state === 'success') onCompletedCardSeenRef.current(contentId);
             }
           }, IMPRESSION_DELAY_MS);
           visibleTimersRef.current.set(key, timer);

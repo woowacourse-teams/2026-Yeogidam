@@ -12,6 +12,7 @@ import type {HistoryReel} from '../../../entities/content/types';
 import {subscribeSharedSaveState} from '../../../lib/reel-save-state';
 import {getDisplayReels, groupReelsByDate, toPendingShare} from '../historyReel';
 import {useHistoryCardImpressions} from '../useHistoryCardImpressions';
+import {useHistoryPlaceCounts} from '../useHistoryPlaceCounts';
 import {useHistoryScrollRestore, type HistoryScrollOnReturn} from '../useHistoryScrollRestore';
 import {HistoryEmptyState} from './HistoryEmptyState';
 import {HistoryHeader} from './HistoryHeader';
@@ -43,7 +44,7 @@ type HistoryListSectionProps = {
 
 /**
  * 히스토리 목록 영역. 방금 보낸 공유를 맨 앞에 끼우고 날짜로 묶어 그린다.
- * 스크롤 복원과 카드 노출 분석은 훅이 맡는다. 데이터를 불러오는 일과 분석 이벤트는 Screen이 콜백으로 맡는다.
+ * 스크롤 복원, 카드 노출 분석, 장소 수 조회는 훅이 맡는다. 데이터를 불러오는 일과 분석 이벤트는 Screen이 콜백으로 맡는다.
  */
 export function HistoryListSection({
   isActive,
@@ -89,8 +90,15 @@ export function HistoryListSection({
     loading,
     reelCount: reels.length,
   });
+  const {placeCounts, requestPlaceCount} = useHistoryPlaceCounts();
   const {evaluateVisibleCards, setViewportHeight, setGroupOffset, setCardLayout} =
-    useHistoryCardImpressions({reels, isActive, detailOpen, scrollOffsetRef});
+    useHistoryCardImpressions({
+      reels,
+      isActive,
+      detailOpen,
+      scrollOffsetRef,
+      onCompletedCardSeen: requestPlaceCount,
+    });
 
   const displayReels = getDisplayReels(reels, silentRetryIds, pendingShare);
 
@@ -144,6 +152,7 @@ export function HistoryListSection({
                   key={reel.id}
                   reel={reel}
                   index={index}
+                  placeCount={placeCounts[reel.id]}
                   onLayout={({nativeEvent: {layout}}) =>
                     setCardLayout(reel.id, {group: date, y: layout.y, height: layout.height})
                   }
