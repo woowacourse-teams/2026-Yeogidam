@@ -181,6 +181,7 @@ export function SavedBoxScreen({
     isGuest: Boolean(isGuest),
     onAuthenticationRequired,
   });
+  const { clear: clearLibrarySearch } = librarySearch;
   const isSearching = librarySearch.query !== null;
   // 최근 검색어를 그리는 곳은 검색 기록 패널 하나지만, 더하는 곳은 헤더와 패널이 함께 부르는 submitSearch라 여기서 부릅니다.
   const { recentSearches, saveRecentSearch } = useRecentSearches();
@@ -324,7 +325,7 @@ export function SavedBoxScreen({
     if (isScreenActiveRef.current) setShowsLoadError(true);
   }, [loadPlaces]);
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = async () => {
     if (isRefreshingRef.current) {
       return;
     }
@@ -346,7 +347,7 @@ export function SavedBoxScreen({
       isRefreshingRef.current = false;
       setIsRefreshing(false);
     }
-  }, [analytics, isGuest, librarySearch, reloadPlaces]);
+  };
 
   // 저장 장소는 보관함이 보일 때마다 다시 받습니다. 받아 둔 장소를 그대로 보여 주고, 실패해도 배너를 띄우지 않습니다.
   useEffect(() => {
@@ -382,7 +383,7 @@ export function SavedBoxScreen({
     [analytics, finishEditing, isEditing, libraryView],
   );
 
-  const confirmDeleteSelectedPosts = useCallback(() => {
+  const confirmDeleteSelectedPosts = () => {
     if (isDeleting || selectedIds.size === 0) return;
     const count = selectedIds.size;
     analytics.button('post_delete_selected', {count});
@@ -402,7 +403,7 @@ export function SavedBoxScreen({
         }},
       ],
     );
-  }, [analytics, deleteSelectedPosts, isDeleting, selectedIds.size]);
+  };
 
   const handleOpenHistory = useCallback(() => {
     analytics.button('open_history');
@@ -439,7 +440,7 @@ export function SavedBoxScreen({
     [analytics, handleOpenHistory, handleOpenReel, onOpenFailedReel],
   );
 
-  const confirmDeleteSelectedPlaces = useCallback(() => {
+  const confirmDeleteSelectedPlaces = () => {
     if (isDeleting || selectedIds.size === 0) {
       return;
     }
@@ -465,7 +466,7 @@ export function SavedBoxScreen({
         },
       ],
     );
-  }, [analytics, deleteSelectedPlaces, isDeleting, selectedIds.size]);
+  };
 
   const openPlaceDetail = useCallback(
     (
@@ -501,32 +502,29 @@ export function SavedBoxScreen({
     Keyboard.dismiss();
   }, []);
 
-  const submitSearch = useCallback(
-    (query: string, method: SavedPlacesSearchMethod) => {
-      const searchId = uuidv4();
-      activeSearchIdRef.current = searchId;
-      closeSearchPanel();
-      saveRecentSearch(query);
-      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-      librarySearch
-        .search(query)
-        .then(result => {
-          if (!result || activeSearchIdRef.current !== searchId) return;
-          captureSavedPlacesSearchSubmitted(posthog, {
-            searchId,
-            searchMethod: method,
-            resultCount: result.placeCount + result.reelCount,
-          });
-        })
-        .catch(() => undefined);
-    },
-    [closeSearchPanel, librarySearch, posthog, saveRecentSearch],
-  );
+  const submitSearch = (query: string, method: SavedPlacesSearchMethod) => {
+    const searchId = uuidv4();
+    activeSearchIdRef.current = searchId;
+    closeSearchPanel();
+    saveRecentSearch(query);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+    librarySearch
+      .search(query)
+      .then(result => {
+        if (!result || activeSearchIdRef.current !== searchId) return;
+        captureSavedPlacesSearchSubmitted(posthog, {
+          searchId,
+          searchMethod: method,
+          resultCount: result.placeCount + result.reelCount,
+        });
+      })
+      .catch(() => undefined);
+  };
 
   const clearSearch = useCallback(() => {
     activeSearchIdRef.current = null;
-    librarySearch.clear();
-  }, [librarySearch]);
+    clearLibrarySearch();
+  }, [clearLibrarySearch]);
 
   const closeNestedScreen = useCallback(() => {
     if (isSearchOpen) closeSearchPanel();

@@ -127,7 +127,7 @@ export function useSavedBoxEdit({
     [analytics, libraryView],
   );
 
-  const deleteSelectedPosts = useCallback(async () => {
+  const deleteSelectedPosts = async () => {
     if (isDeleting || selectedIds.size === 0) return;
     const count = selectedIds.size;
     // 검색 결과에서 고른 게시물은 보관함에서 아직 받지 않은 페이지에 있을 수 있어 둘 다 봅니다.
@@ -152,9 +152,9 @@ export function useSavedBoxEdit({
     } finally {
       setIsDeleting(false);
     }
-  }, [changeEditing, isDeleting, librarySearch, posthog, selectedIds]);
+  };
 
-  const deleteSelectedPlaces = useCallback(async () => {
+  const deleteSelectedPlaces = async () => {
     // 게시물 탭에서 불리면(게시물 삭제 오류의 재시도) 아무것도 하지 않습니다. 장소와 게시물이 선택 상태(`selectedIds`)를 같이 써서, 그대로 두면 게시물 ID로 장소를 지우게 됩니다.
     if (libraryView !== 'places' || isDeleting || selectedIds.size === 0) {
       return;
@@ -202,15 +202,7 @@ export function useSavedBoxEdit({
     } finally {
       setIsDeleting(false);
     }
-  }, [
-    changeEditing,
-    isDeleting,
-    libraryView,
-    librarySearch,
-    onAuthenticationRequired,
-    posthog,
-    selectedIds,
-  ]);
+  };
 
   return {
     isEditing,

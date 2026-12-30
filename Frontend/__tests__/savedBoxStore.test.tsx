@@ -586,3 +586,30 @@ test('당겨서 새로고침은 장소와 게시물을 모두 받고, 다 받으
   expect(getSavedMedia).toHaveBeenCalledTimes(1);
   expect(isRefreshing()).toBe(false);
 });
+
+test('검색 중에 뒤로가기 상태를 받은 App이 다시 그려져도, 같은 상태를 되풀이해서 알리지 않는다', async () => {
+  const report = jest.fn();
+  // App처럼 받은 값을 상태에 넣어, 알릴 때마다 보관함도 다시 그린다.
+  function Host() {
+    const [, setState] = React.useState({saved: false});
+    const handleChange = React.useCallback((canGoBack: boolean) => {
+      report(canGoBack);
+      // 되풀이되더라도 테스트가 끝나게 20번까지만 다시 그린다.
+      if (report.mock.calls.length > 20) return;
+      setState(state => (state.saved === canGoBack ? state : {saved: canGoBack}));
+    }, []);
+    return <SavedBoxScreen onOpenDetail={jest.fn()} onNestedBackStateChange={handleChange} />;
+  }
+  let screen!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => { screen = ReactTestRenderer.create(<Host />); });
+  await flush();
+  report.mockClear();
+  jest.mocked(searchSavedPlaces).mockResolvedValue([savedPlace('a')]);
+
+  await act(async () => screen.root.findByType(SavedPlacesHeader).props.onSubmitSearch('장소', 'keyboard'));
+  await flush();
+
+  // 검색 전 effect를 정리하면서 false, 검색이 시작되면서 true를 한 번씩 알린다.
+  expect(report.mock.calls).toEqual([[false], [true]]);
+  await act(async () => screen.unmount());
+});
