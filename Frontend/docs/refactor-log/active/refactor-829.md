@@ -70,7 +70,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - [x] 5. `emptyResult`, `recentRowReels`, `ReelProcessingStatus` 만들기를 순수 함수로 빼고 테스트하기
 - [x] 6. 전체 jest, `npx tsc --noEmit`, eslint, report
 - [x] 7. 시뮬레이터에서 바뀐 동작 확인
-- [ ] 8. PR 올리기(`refactor/#756`으로)
+- [x] 8. PR 올리기(`refactor/#756`으로)
 
 ## 비교 기준
 - 기준 커밋: `2cfa6334` (`refactor/#756`, #832 머지 직후)
