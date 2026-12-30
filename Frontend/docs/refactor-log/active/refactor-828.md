@@ -54,8 +54,8 @@ store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`rece
 - [x] 0. 스크롤 복원, 카드 노출 분석, 더 보기 이벤트, 재시도, 제보를 보는 테스트를 고치기 전 코드에서 먼저 통과시키기
 - [x] 1. Screen: `useHistoryReels`, `useHistoryRetry`로 옮기고 받은 공유를 합치는 계산을 순수 함수로. 옮긴 상태의 🤝 주석(`reels`, `silentRetryIds`)과 "기준 2에서 다시 본다" 주석을 지움
 - [x] 2. `HistoryListSection`: `useHistoryScrollRestore`, `useHistoryCardImpressions`로 옮기고 방금 보낸 공유, 그릴 공유, 날짜 묶기, 카드 노출 상태를 순수 함수로
-- [ ] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
-- [ ] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
+- [x] 3. `HistoryFailureActionsSection`: `useHistoryReport`로 옮김
+- [x] 4. 히스토리를 그리는 jest 5개, `npx tsc --noEmit`, report로 렌더 수가 그대로인지 확인
 - [ ] 5. 실기기 확인 뒤 PR (`refactor/#756`으로)
 
 ## 옮길 때 지킬 것
@@ -98,3 +98,13 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 카드를 스켈레톤으로 그릴지 정하는 계산(`isHistoryMetadataPending`)을 `HistoryItem`과 카드 노출 분석이 같이 씀 · 두 곳에 같은 식이 있었다. 여러 곳이 같이 쓰는 계산은 순수 함수로 둔다(기준 2)
 - 2026-12-30 · `HistoryScrollOnReturn` 타입은 `useHistoryScrollRestore.ts`로 옮김 · `HistoryListSection.tsx`에 두면 훅과 컴포넌트가 서로 import한다
 - 2026-12-30 · 스크롤 복원 effect가 카드 노출 계산 effect보다 먼저 돌게 됨(전에는 뒤) · 훅 두 개로 나누면서 순서가 바뀌었다. 복원은 다음 프레임에 스크롤만 옮기고 노출 계산은 타이머만 걸어 서로의 결과를 읽지 않는다. 둘이 함께 읽는 `scrollOffsetRef`를 정하는 effect는 지금도 맨 먼저 돈다
+- 2026-12-30 · 제보 확인창과 `retrying`은 `HistoryFailureActionsSection`에 두고 요청과 되돌리기만 `useHistoryReport`로 옮김 · 확인창은 여는 컴포넌트가 갖는다(기준 1). `retrying`은 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다
+
+## 기준 3에서 볼 것
+- 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지
+- Screen의 뒤로가기 effect를 보관함의 `useNestedBack`(#829)과 합칠지
+- 훅 파일을 `hooks/` 폴더에 모을지. 이번에는 Screen 옆에 뒀다
+
+## 이번 범위 밖에서 정할 것
+- 실패 상세의 `compactScale` 계산을 순수 함수로 뺄지. 12/21 표에서는 그대로 두기로 했지만 릴스 상세는 12/28에 비슷한 계산을 뺐다(`getPostImageFrame`)
+- `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props를 없애고 분석 함수를 직접 부를지. 릴스 상세는 그렇게 바꿨다(#827)

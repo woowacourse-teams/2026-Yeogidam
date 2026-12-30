@@ -1,16 +1,14 @@
-import React, {useEffect, useState} from 'react';
+import React, {useState} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
-import {usePostHog} from 'posthog-react-native';
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
 import type {AnalyticsProperties} from '../../../analytics/analytics';
-import {trackActionFinished} from '../../../analytics/uiEvents';
 import ReportIcon from '../../../assets/icons/actions/report.svg';
 import RetryIcon from '../../../assets/icons/actions/retry.svg';
-import {reportHistoryReel} from '../../../entities/content/history-api';
 import type {HistoryReel} from '../../../entities/content/types';
 import {showAlert} from '../../../lib/app-alert';
+import {useHistoryReport} from '../useHistoryReport';
 
 type HistoryFailureActionsSectionProps = {
   reel: HistoryReel;
@@ -31,7 +29,7 @@ type HistoryFailureActionsSectionProps = {
   trackModal: (name: string) => void;
 };
 
-/** 실패 상세 아래의 다시 시도·제보 버튼 영역. 재시도 중·제보함 상태와 확인창, 제보 요청을 맡는다. */
+/** 실패 상세 아래의 다시 시도와 제보 버튼 영역. 재시도 중 표시와 확인창을 맡는다. */
 export function HistoryFailureActionsSection({
   reel,
   isGuest,
@@ -43,11 +41,7 @@ export function HistoryFailureActionsSection({
   trackButton,
   trackModal,
 }: HistoryFailureActionsSectionProps) {
-  const posthog = usePostHog();
-  const [reported, setReported] = useState(reel.reported === true);
-  useEffect(() => {
-    setReported(reel.reported === true);
-  }, [reel.id, reel.reported]);
+  const {reported, report} = useHistoryReport(reel, onReported);
   const [retrying, setRetrying] = useState(false);
 
   return (
@@ -114,17 +108,7 @@ export function HistoryFailureActionsSection({
               text: '확인',
               onPress: () => {
                 trackButton('report_confirm_ok');
-                setReported(true);
-                reportHistoryReel(reel.id)
-                  .then(() => {
-                    onReported?.(reel.id);
-                    trackActionFinished(posthog, 'history_report', 'success');
-                  })
-                  .catch(() => {
-                    trackActionFinished(posthog, 'history_report', 'failure');
-                    setReported(false);
-                    showAlert('제보하지 못했어요', '잠시 후 다시 시도해주세요.');
-                  });
+                report();
               },
             },
           ]);
