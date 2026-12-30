@@ -39,9 +39,9 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 빈 결과 안내 고르기 `emptyResult` | 순수 함수 | 상태 없이 계산만 한다. 54줄이고 값 14개를 본다 |
 | 방금 저장한 공유를 최근 공유 앞에 끼우기 `recentRowReels`, 같은 공유 목록인지 보는 `isSameHistoryReels` | 순수 함수. `useShareProgress`가 부름 | 상태 없이 계산만 한다 |
 | `ReelProcessingStatus` 객체 만들기(6곳) | 순수 함수 | 같은 다섯 칸을 여섯 번 적었다 |
-| 오류 배너를 띄울지 | Screen에 둠 | 상태 하나다. 배너, 헤더 위치, 화면 조회 분석이 같이 쓴다 |
+| 저장 장소와 게시물을 언제 받을지, 받지 못한 것을 배너로 띄울지, 시작 성능 기록 | 훅 `useSavedBoxItems`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 effect 4개, 상태 1개, ref 2개가 엮여 있다. 그리드, 검색, 빈 결과 안내, 배너, 화면 조회 분석이 결과를 같이 쓴다 |
 | `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침, 뒤로가기 | Screen에 둠 | 배치 상태다 |
-| `AUTH401_001`이 나면 로그인 화면으로 보내기, 시작 성능 기록 | Screen에 둠 | store에는 화면 이동이 없고, 성능은 화면에 그려진 때를 잰다 |
+| `AUTH401_001`이 나면 로그인 화면으로 보내기 | 훅이 받은 `onAuthenticationRequired`를 부름 | store에는 화면 이동이 없다 |
 
 ### 다른 컴포넌트
 
@@ -157,3 +157,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · `SavedBoxScreen`의 props를 13개에서 9개로 줄임(포도 결정) · `onRequireLogin`은 `onAuthenticationRequired`와 같은 `requestLogin`을 받아 하나로 합쳤다. `places`는 12-28에 기준 3에서 보기로 했는데 앞당겨 지웠다. 테스트는 `getSavedPlaces`의 가짜 응답으로 장소를 넣는다. 비회원에게 장소가 있는 경우는 앱에서 생기지 않아 그 테스트도 지웠다. `initialScrollOffset`과 `onScrollOffsetChange`는 상세에 다녀올 때 위치를 되돌리려고 #160에서 넣었는데, 지금은 상세가 위에 떠도 보관함이 사라지지 않는다. 12-28에 `App.tsx`에 더한 `refreshCount`도 함께 지웠다. 로그인 화면에 갔다가 로그인하지 않고 돌아오면 맨 위에서 시작한다
 - 2026-12-30 · `useSavedBoxEdit`에서 삭제를 `useSavedBoxDelete`로 나누고 삭제 확인창도 옮김(포도 결정) · 고르기와 지우기 두 가지 일을 하면서 값 10개를 돌려주고 있었다. 이제 6개와 4개다. 장소와 게시물에 따로 있던 확인창과 삭제 함수는 하나로 합치고, 문구와 분석 이벤트 이름만 탭별로 둔다. 확인창은 #827처럼 Screen에 두기로 했던 것을 바꿨다
 - 2026-12-30 · 삭제 오류의 "재시도"가 확인을 받은 항목만 다시 지우게 함(포도 결정) · 별도 PR로 고치려던 버그(#758)다. 게시물 삭제가 실패하면 장소 삭제를 불러 아무 일도 일어나지 않았다. 지우지 못한 탭과 ID를 오류와 함께 기억한다. 전에는 실패한 뒤 장소를 더 고르고 재시도를 누르면 확인을 받지 않은 장소까지 지웠다
+- 2026-12-30 · 저장 장소와 게시물을 받는 코드를 훅 `useSavedBoxItems`로 뺌(포도 결정) · 12-28에는 오류 배너를 띄울지와 시작 성능 기록을 Screen에 두기로 했다. 둘 다 받는 코드가 부르는 것이라 함께 옮겼다. effect는 화면이 그려진 뒤에 실행되므로 성능을 재는 때는 그대로다. 돌려주는 `places`와 `posts`의 칸 이름을 `useSavedLibrarySearch`와 맞춰서, 검색 중인지에 따라 나누던 다시 시도와 다음 페이지 받기를 한 번만 적는다. 당겨서 새로고침 표시는 검색도 함께 다시 하므로 Screen에 둔다

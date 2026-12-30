@@ -39,19 +39,7 @@ import {
   getBottomNavigationBarOffset,
 } from '../../components/BottomNavigationBar';
 import type { HistoryReel } from '../../entities/content/types';
-import { toSavedPlaceDisplayPlace } from '../../entities/place/api';
 import type { Place } from '../../entities/place/types';
-import {
-  getSavedPlacesState,
-  getSavedPostsState,
-  loadMoreSavedPosts,
-  refreshSavedPlaces,
-  refreshSavedPosts,
-  retrySavedPosts,
-  useSavedPlaces,
-  useSavedPosts,
-} from '../../entities/info/savedLibraryStore';
-import type { SavedPlacesApiError } from '../../entities/info/types';
 import { SavedPlacesErrorState } from './components/SavedPlacesErrorState';
 import { SavedPlacesEmptyState } from './components/SavedPlacesEmptyState';
 import { SavedPlacesHeader } from './components/SavedPlacesHeader';
@@ -77,15 +65,11 @@ import { getEmptyResult } from './emptyResult';
 import { useRecentSearches } from './useRecentSearches';
 import { useSavedBoxDelete } from './useSavedBoxDelete';
 import { useSavedBoxEdit } from './useSavedBoxEdit';
+import { useSavedBoxItems } from './useSavedBoxItems';
 import { useSavedLibrarySearch } from './useSavedLibrarySearch';
 import { useShareProgress } from './useShareProgress';
-import {
-  markStartupFullDisplay,
-  markStartupPostsDisplay,
-} from '../../lib/performance/startupTrace';
 
-const EMPTY_PLACES: Place[] = [];
-const EMPTY_POSTS: HistoryReel[] = [];
+const SEARCHING_TEXT = '검색하고 있어요.';
 
 type SavedBoxScreenProps = {
   isActive?: boolean;
@@ -121,54 +105,25 @@ export function SavedBoxScreen({
   const analytics = useScreenAnalytics('saved');
   const { bottom: bottomInset } = useSafeAreaInsets();
 
-  const savedPlaces = useSavedPlaces();
-  const storedPlaces = useMemo(
-    () => (savedPlaces.items ?? []).map(toSavedPlaceDisplayPlace),
-    [savedPlaces.items],
-  );
-  // 비회원은 서버 보관함이 없어 빈 목록에서 시작합니다.
-  const places = isGuest ? EMPTY_PLACES : storedPlaces;
-  // 첫 요청을 보내기 전에도 불러오는 중으로 봅니다.
-  const isLoading =
-    !isGuest &&
-    savedPlaces.items === null &&
-    (savedPlaces.isLoading || savedPlaces.error === null);
-
-  const savedPosts = useSavedPosts();
-  const postReels = savedPosts.items ?? EMPTY_POSTS;
-  // 첫 요청을 보내기 전에도 불러오는 중으로 봅니다. 비회원은 받을 게시물이 없습니다.
-  const isLoadingPosts =
-    savedPosts.isLoading ||
-    savedPosts.isLoadingMore ||
-    (!isGuest && savedPosts.items === null && savedPosts.error === null);
-  const postError =
-    savedPosts.error === null
-      ? null
-      : (savedPosts.error as { message?: string }).message ?? '게시물을 불러오지 못했어요.';
+  // 🤝 보관함의 저장 장소와 게시물. 그리드, 검색, 카테고리 칩, 빈 결과 안내, 오류 배너가 함께 씁니다.
+  const { places, posts, refresh } = useSavedBoxItems({
+    isGuest,
+    isScreenActive,
+    onAuthenticationRequired,
+  });
 
   // 🤝 장소/게시물 탭. 토글, 그리드, 편집, 무한 스크롤이 함께 씁니다.
   const [libraryView, setLibraryView] = useState<SavedLibraryView>('posts');
   // 🤝 고른 카테고리. 카테고리 칩, 장소 그리드 필터, 빈 결과 안내가 함께 씁니다.
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
-  const activeCategory = selectedCategory;
   // 검색 기록 패널이 열렸는지(배치 상태). 헤더, 검색 기록 패널, 뒤로가기가 함께 씁니다.
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   // 당겨서 새로고침 중인지(배치 상태).
   const [isRefreshing, setIsRefreshing] = useState(false);
-  // 저장 장소를 받지 못했다는 배너를 띄울지. 보관함을 보는 동안 실패한 것만 띄웁니다.
-  // store의 오류에는 가려진 사이나 돌아와서 다시 받다 실패한 것도 남아서, 그대로 띄우면 돌아왔을 때 화면이 밀립니다.
-  const [showsLoadError, setShowsLoadError] = useState(false);
-  // 🤝 저장 장소를 받지 못한 오류. 오류 화면, 오류 배너, 헤더 고정 위치, 스크롤 위쪽 여백, 화면 조회 분석이 함께 씁니다.
-  // 한 번도 받지 못했으면 배너와 상관없이 오류 화면을 보여 줍니다.
-  const placesError =
-    !isGuest && (showsLoadError || savedPlaces.items === null)
-      ? (savedPlaces.error as SavedPlacesApiError | null)
-      : null;
-
   const { sharedReels, recentRowReels, saveLink } = useShareProgress({ isGuest });
   // 검색어가 있으면 보관함 화면은 그대로 두고 그리드 내용만 검색 결과로 바꿉니다.
   const librarySearch = useSavedLibrarySearch({
-    places,
+    places: places.items,
     isGuest,
     onAuthenticationRequired,
   });
@@ -195,102 +150,53 @@ export function SavedBoxScreen({
 
   const scrollViewRef = useRef<ScrollView>(null);
   const hasCapturedViewRef = useRef(false);
-  const hasRequestedPostsRef = useRef(false);
   const isRefreshingRef = useRef(false);
   const activeSearchIdRef = useRef<string | null>(null);
-  const isScreenActiveRef = useRef(isScreenActive);
-  isScreenActiveRef.current = isScreenActive;
-
   const hasSavedPlaces =
-    places.length > 0 || postReels.length > 0 || sharedReels.length > 0 || postError !== null;
+    places.items.length > 0 ||
+    posts.items.length > 0 ||
+    sharedReels.length > 0 ||
+    posts.error !== null;
   // 검색 헤더, 최근 공유 줄, 토글이 있는 보관함 모양으로 그릴지입니다. 회원은 한 번 불러온 뒤로는 비어 있어도 이 모양을 지켜,
   // 공유가 끝나 목록을 다시 읽거나 다시 읽기가 실패해도 최근 공유 줄과 링크 입력창이 사라지지 않게 합니다.
   // 비회원은 빈 보관함에서 로그인 안내를 봅니다.
-  const showsLibrary =
-    hasSavedPlaces || (!isGuest && savedPlaces.items !== null);
+  const showsLibrary = hasSavedPlaces || places.hasLoaded;
+  // 그리드에 보여 줄 장소와 게시물입니다. 검색 중이면 검색 결과를 씁니다.
+  const shownPlaces = isSearching ? librarySearch.places : places;
+  const shownPosts = isSearching ? librarySearch.posts : posts;
   const filteredPlaces = useMemo(
-    () =>
-      filterPlacesByCategory(
-        isSearching ? librarySearch.places.items : places,
-        activeCategory,
-      ),
-    [isSearching, librarySearch.places.items, places, activeCategory],
+    () => filterPlacesByCategory(shownPlaces.items, selectedCategory),
+    [shownPlaces.items, selectedCategory],
   );
-  const visiblePostReels = isSearching ? librarySearch.posts.items : postReels;
   // 그리드에 보여 줄 항목이 없으면 빈 그리드 대신 안내를 남은 화면 가운데에 둡니다.
   const emptyResult = getEmptyResult({
     view: libraryView,
     isSearching,
-    category: activeCategory,
-    placeCount: isSearching ? librarySearch.places.items.length : places.length,
+    category: selectedCategory,
+    placeCount: shownPlaces.items.length,
     visiblePlaceCount: filteredPlaces.length,
     isPlacesPending:
-      isSearching &&
-      (librarySearch.places.isLoading || Boolean(librarySearch.places.error)),
-    postCount: visiblePostReels.length,
-    isPostsPending: isSearching
-      ? librarySearch.posts.isLoading || Boolean(librarySearch.posts.error)
-      : isLoadingPosts || Boolean(postError),
+      isSearching && (shownPlaces.isLoading || Boolean(shownPlaces.error)),
+    postCount: shownPosts.items.length,
+    isPostsPending: shownPosts.isLoading || Boolean(shownPosts.error),
   });
   const bottomActionOffset = getBottomNavigationBarOffset(bottomInset);
 
-  // 앱을 켤 때 기기 캐시로 먼저 그린 시점을 남깁니다. 첫 요청을 보내기 전에 있던 목록이 캐시입니다.
   useEffect(() => {
-    const cachedPlaces = getSavedPlacesState().items;
-    const cachedPosts = getSavedPostsState().items;
-    // 앱이 첫 화면(TTID)을 기록한 뒤에 남깁니다.
-    const frame = requestAnimationFrame(() => {
-      if (cachedPlaces) markStartupFullDisplay(true, 'cache');
-      if (cachedPosts) markStartupPostsDisplay('cache');
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  // 게시물이 처음 생긴 시점을 남깁니다. 캐시로 먼저 그렸으면 위에서 이미 남겨 기록되지 않습니다.
-  const hasLoadedPosts = savedPosts.items !== null;
-  useEffect(() => {
-    if (!hasLoadedPosts) return undefined;
-    const frame = requestAnimationFrame(() => markStartupPostsDisplay('network'));
-    return () => cancelAnimationFrame(frame);
-  }, [hasLoadedPosts]);
-
-  useEffect(() => {
-    if (isLoading || placesError || hasCapturedViewRef.current) {
+    if (places.isLoading || places.error || hasCapturedViewRef.current) {
       return;
     }
 
     hasCapturedViewRef.current = true;
     captureSavedPlacesViewed(posthog, {
-      placeCount: places.length,
+      placeCount: places.items.length,
       entryType: 'direct',
     });
     // 비회원 보관함은 예시 장소라 회원 프로필 속성으로 남기지 않습니다.
     if (!isGuest) {
-      setLibraryPersonProperties(posthog, {savedPlaceCount: places.length});
+      setLibraryPersonProperties(posthog, {savedPlaceCount: places.items.length});
     }
-  }, [isGuest, isLoading, places.length, placesError, posthog]);
-
-  /** 저장 장소를 다시 받습니다. 받았으면 true를 돌려줍니다. */
-  const loadPlaces = useCallback(async () => {
-    if (isGuest) return true;
-    try {
-      await refreshSavedPlaces();
-      // 목록이 그려진 다음 프레임을 TTFD로 봅니다. 앱 시작 직후 첫 로드에서만 기록됩니다.
-      requestAnimationFrame(() => markStartupFullDisplay(true));
-      return true;
-    } catch (loadError) {
-      markStartupFullDisplay(false);
-      if ((loadError as SavedPlacesApiError).errorCode === 'AUTH401_001') {
-        onAuthenticationRequired?.();
-      }
-      return false;
-    }
-  }, [isGuest, onAuthenticationRequired]);
-
-  /** 사용자가 저장 장소를 직접 다시 받습니다(당겨서 새로고침, 다시 시도). 실패하면 배너로 알립니다. */
-  const reloadPlaces = useCallback(async () => {
-    await loadPlaces();
-    if (isScreenActiveRef.current) setShowsLoadError(true);
-  }, [loadPlaces]);
+  }, [isGuest, places.isLoading, places.items.length, places.error, posthog]);
 
   const handleRefresh = async () => {
     if (isRefreshingRef.current) {
@@ -303,9 +209,7 @@ export function SavedBoxScreen({
 
     try {
       await Promise.all([
-        reloadPlaces(),
-        // 게시물을 받지 못한 것은 그리드 아래 문구가 알립니다.
-        isGuest ? Promise.resolve() : refreshSavedPosts().catch(() => undefined),
+        refresh(),
         librarySearch.query !== null
           ? librarySearch.search(librarySearch.query)
           : Promise.resolve(),
@@ -315,28 +219,6 @@ export function SavedBoxScreen({
       setIsRefreshing(false);
     }
   };
-
-  // 저장 장소는 보관함이 보일 때마다 다시 받습니다. 받아 둔 장소를 그대로 보여 주고, 실패해도 배너를 띄우지 않습니다.
-  useEffect(() => {
-    if (!isScreenActive || isGuest) return undefined;
-    loadPlaces().then(isLoaded => {
-      if (isLoaded && isScreenActiveRef.current) setShowsLoadError(true);
-    });
-    return () => setShowsLoadError(false);
-  }, [isGuest, isScreenActive, loadPlaces]);
-
-  // 게시물은 화면이 새로 만들어졌을 때(앱을 켤 때, 보관함 탭을 다시 누를 때) 한 번 받습니다. 다른 화면에서 돌아올 때는
-  // 이어 받아 둔 게시물이 첫 페이지로 줄지 않게, 받지 못한 것이 있을 때만 받습니다.
-  useEffect(() => {
-    if (isGuest || !isScreenActive) return;
-    const { items, error } = getSavedPostsState();
-    if (!hasRequestedPostsRef.current) {
-      hasRequestedPostsRef.current = true;
-      refreshSavedPosts().catch(() => undefined);
-    } else if (items === null || error !== null) {
-      retrySavedPosts();
-    }
-  }, [isGuest, isScreenActive]);
 
   const handleChangeLibraryView = (next: SavedLibraryView) => {
     if (next === libraryView) {
@@ -482,7 +364,7 @@ export function SavedBoxScreen({
     onNestedBackStateChange,
   ]);
   const hasEditableItems =
-    libraryView === 'places' ? filteredPlaces.length > 0 : visiblePostReels.length > 0;
+    libraryView === 'places' ? filteredPlaces.length > 0 : shownPosts.items.length > 0;
   // 장소/게시물 토글과 카테고리 칩. 스크롤 내용 안에 한 번(자리 확보), 위에 겹쳐 한 번 그립니다.
   const libraryBar = (
     <View style={styles.libraryBar}>
@@ -498,10 +380,10 @@ export function SavedBoxScreen({
         onPressEdit={isEditing || hasEditableItems ? toggleEditing : undefined}
       />
       {/* 저장한 장소가 없으면 고를 카테고리도 없어 칩을 숨깁니다. */}
-      {libraryView === 'places' && (places.length > 0 || isSearching) ? (
+      {libraryView === 'places' && (places.items.length > 0 || isSearching) ? (
         <CategoryFilterChips
           categories={PLACE_CATEGORIES}
-          selectedCategory={activeCategory}
+          selectedCategory={selectedCategory}
           onSelectCategory={category => {
             analytics.selection('category_filter', category);
             setSelectedCategory(category);
@@ -534,15 +416,15 @@ export function SavedBoxScreen({
   // 헤더 아래 오류 띠입니다. 보관함 모양이면 헤더가 내용 위에 떠 있으므로 첫 띠를 헤더 높이만큼 내립니다.
   const banners = (
     <>
-      {placesError && showsLibrary ? (
+      {places.error && showsLibrary ? (
         <ErrorBanner
-          message={placesError.message}
+          message={places.error.message}
           numberOfLines={1}
           onRetry={
-            placesError.retryable
+            places.error.retryable
               ? () => {
                   analytics.button('retry_load_banner');
-                  reloadPlaces();
+                  places.retry();
                 }
               : undefined
           }
@@ -555,7 +437,7 @@ export function SavedBoxScreen({
           numberOfLines={2}
           onRetry={deleteError.retryable ? retryDelete : undefined}
           style={
-            showsLibrary && !placesError && styles.bannerBelowHeader
+            showsLibrary && !places.error && styles.bannerBelowHeader
           }
         />
       ) : null}
@@ -565,10 +447,10 @@ export function SavedBoxScreen({
   // 아직 아무것도 담지 않은 보관함이면 빈 안내 아래에 저장 방법 안내를 함께 둡니다.
   const isLibraryEmpty =
     !isSearching &&
-    places.length === 0 &&
-    postReels.length === 0 &&
+    places.items.length === 0 &&
+    posts.items.length === 0 &&
     recentRowReels.length === 0 &&
-    postError === null;
+    posts.error === null;
 
   const renderListContent = () => (
     <View style={styles.container}>
@@ -576,7 +458,7 @@ export function SavedBoxScreen({
         <SavedBoxStickyLayout
           header={savedPlacesHeader}
           banners={banners}
-          hasBanner={Boolean(placesError || deleteError)}
+          hasBanner={Boolean(places.error || deleteError)}
           bar={libraryBar}
           aboveBar={
             // 비회원은 공유할 수 없어 최근 공유 줄을 그리지 않습니다.
@@ -606,14 +488,10 @@ export function SavedBoxScreen({
               event.nativeEvent;
             const isNearBottom =
               contentSize.height - (contentOffset.y + layoutMeasurement.height) < 240;
-            if (libraryView === 'posts' && isNearBottom) {
-              if (isSearching) {
-                if (librarySearch.posts.loadMore()) {
-                  analytics.gesture('load_more', { list: 'search_posts' });
-                }
-              } else if (loadMoreSavedPosts()) {
-                analytics.gesture('load_more', { list: 'posts' });
-              }
+            if (libraryView === 'posts' && isNearBottom && shownPosts.loadMore()) {
+              analytics.gesture('load_more', {
+                list: isSearching ? 'search_posts' : 'posts',
+              });
             }
           }}
         >
@@ -647,7 +525,7 @@ export function SavedBoxScreen({
               isSearching
                 ? {
                     isLoading: librarySearch.places.isLoading,
-                    loadingText: '검색하고 있어요.',
+                    loadingText: SEARCHING_TEXT,
                     error: librarySearch.places.error,
                     onRetry: () => {
                       analytics.button('retry_search_places');
@@ -656,43 +534,31 @@ export function SavedBoxScreen({
                   }
                 : null
             }
-            reels={visiblePostReels}
+            reels={shownPosts.items}
             onPressReel={handleOpenReel}
-            postStatus={
-              isSearching
-                ? {
-                    isLoading: librarySearch.posts.isLoading,
-                    loadingText: '검색하고 있어요.',
-                    error: librarySearch.posts.error,
-                    onRetry: () => {
-                      analytics.button('retry_search_posts');
-                      librarySearch.posts.retry();
-                    },
-                  }
-                : {
-                    isLoading: isLoadingPosts,
-                    loadingText: '게시물을 불러오고 있어요.',
-                    error: postError,
-                    onRetry: () => {
-                      analytics.button('retry_load_posts');
-                      retrySavedPosts();
-                    },
-                  }
-            }
+            postStatus={{
+              isLoading: shownPosts.isLoading,
+              loadingText: isSearching ? SEARCHING_TEXT : '게시물을 불러오고 있어요.',
+              error: shownPosts.error,
+              onRetry: () => {
+                analytics.button(isSearching ? 'retry_search_posts' : 'retry_load_posts');
+                shownPosts.retry();
+              },
+            }}
           />
         </SavedBoxStickyLayout>
       ) : (
         <>
           <View style={styles.header}>{savedPlacesHeader}</View>
           {banners}
-          {isLoading ? (
+          {places.isLoading ? (
             <SavedPlacesSkeleton />
-          ) : placesError ? (
+          ) : places.error ? (
             <SavedPlacesErrorState
-              error={placesError}
+              error={places.error}
               onRetry={() => {
                 analytics.button('retry_load');
-                reloadPlaces();
+                places.retry();
               }}
             />
           ) : (
