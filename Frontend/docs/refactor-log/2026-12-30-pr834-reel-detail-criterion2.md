@@ -42,6 +42,7 @@ date: 2026-12-30
 | 제보한 게시물의 id | 새 store `reportedReelStore` | `App.tsx`의 ref, `savedLibraryStore` | 릴스 상세가 닫힌 뒤에도 남아야 하고 보관함, 히스토리, 장소 상세 어디서 다시 열어도 같아야 한다. `savedLibraryStore`는 서버에서 받은 저장 장소와 게시물을 담는 곳이다 |
 | 화면 크기와 안전 영역 | 쓰는 컴포넌트가 직접 읽음 | Screen이 props로 내림 | 기기에서 정해지는 값이라 어디서 읽어도 같다. Screen이 쓰지 않으면서 넘기려고만 읽던 값도 있었다 |
 | 분석 함수 | Section이 `useScreenAnalytics('reel_detail')`를 직접 부름 | props로 받음(#786의 결정) | props로 받은 이유는 렌더 수 테스트가 이 훅의 호출 수로 Screen 렌더를 세는 것 하나였다. 테스트가 `ReelDetailScreen`이 불린 횟수를 세게 바꿨다 |
+| 훅 `useReelSheet`의 인자 5개 | 그대로 둠 | 훅이 `analytics`와 `expandedTop`을 직접 읽음 | 직접 읽으면 인자는 2개가 된다. 그런데 이 값들은 Screen도 쓰고 있어서 Screen과 훅이 같은 값을 두 번 읽게 된다 |
 | 사진 위치, 시트 위치, 캡션 글 계산 | 순수 함수 `getPostImageFrame`, `getSheetTops`, `getCaptionTexts` | 컴포넌트 안에 둠 | 상태 없이 계산만 한다. 접힌 시트의 위치를 구하는 식은 두 곳에 똑같이 있었다 |
 
 ### 동작이 그대로인지 확인한 방법
