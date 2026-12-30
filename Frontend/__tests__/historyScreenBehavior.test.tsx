@@ -414,6 +414,8 @@ describe('카드 노출 분석', () => {
     await layoutCards(renderer, [['7', 0]]);
     await tick(300);
     await pressCard(renderer, '7');
+    // 상세가 열린 동안 스크롤 이벤트가 와도 세지 않는다.
+    await scrollTo(renderer, 0);
     await tick(1000);
     expect(viewedCards()).toEqual([]);
 
