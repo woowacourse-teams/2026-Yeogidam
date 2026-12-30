@@ -1,20 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { usePostHog } from 'posthog-react-native';
 
-import {
-  trackActionFinished,
-  useScreenAnalytics,
-} from '../../analytics/uiEvents';
-import {
-  deleteSavedPlacesInStore,
-  deleteSavedPostsInStore,
-  getSavedPlacesState,
-  getSavedPostsState,
-} from '../../entities/info/savedLibraryStore';
-import type { SavedPlacesApiError } from '../../entities/info/types';
+import { useScreenAnalytics } from '../../analytics/uiEvents';
 import { announce } from '../../lib/accessibility';
 import type { SavedLibraryView } from './components/SavedPlacesViewToggle';
-import type { useSavedLibrarySearch } from './useSavedLibrarySearch';
 
 // 편집 동작마다 탭별로 보내는 분석 이벤트 이름과 스크린 리더 안내입니다.
 const EDIT_EVENTS = {
@@ -39,30 +27,19 @@ const EDIT_EVENTS = {
 type UseSavedBoxEditOptions = {
   /** 지금 탭입니다. 탭을 바꾸면 편집을 끝내므로, 편집하는 것은 늘 지금 탭의 항목입니다. */
   libraryView: SavedLibraryView;
-  /** 지운 항목을 검색 결과에서도 뺍니다. 검색 결과에서 고른 게시물의 주소도 여기서 찾습니다. */
-  librarySearch: Pick<ReturnType<typeof useSavedLibrarySearch>, 'places' | 'posts'>;
   /** 편집을 시작하거나 끝낼 때 부릅니다. */
   onEditModeChange?: (isEditing: boolean) => void;
-  /** 로그인이 만료돼 장소를 지우지 못하면 부릅니다. */
-  onAuthenticationRequired?: () => void;
 };
 
-/** 보관함 편집을 시작하고 끝내고, 고른 장소나 게시물을 지웁니다. */
+/** 보관함 편집을 시작하고 끝내고, 지울 장소나 게시물을 고릅니다. */
 export function useSavedBoxEdit({
   libraryView,
-  librarySearch,
   onEditModeChange,
-  onAuthenticationRequired,
 }: UseSavedBoxEditOptions) {
-  const posthog = usePostHog();
   const analytics = useScreenAnalytics('saved');
   const [isEditing, setIsEditing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
     () => new Set(),
-  );
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<SavedPlacesApiError | null>(
-    null,
   );
 
   useEffect(() => {
@@ -106,7 +83,7 @@ export function useSavedBoxEdit({
     changeEditing(true);
   };
 
-  /** 버튼을 누르지 않고 편집을 끝냅니다(탭을 바꿀 때). */
+  /** 버튼을 누르지 않고 편집을 끝냅니다(탭을 바꾸거나 고른 항목을 지웠을 때). */
   const finishEditing = () => changeEditing(false);
 
   const toggleSelection = (id: string) => {
@@ -122,93 +99,12 @@ export function useSavedBoxEdit({
     });
   };
 
-  const deleteSelectedPosts = async () => {
-    if (isDeleting || selectedIds.size === 0) return;
-    const count = selectedIds.size;
-    // 검색 결과에서 고른 게시물은 보관함에서 아직 받지 않은 페이지에 있을 수 있어 둘 다 봅니다.
-    const loadedPosts = [...(getSavedPostsState().items ?? []), ...librarySearch.posts.items];
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      await deleteSavedPostsInStore(
-        [...selectedIds].map(
-          id => loadedPosts.find(reel => reel.id === id) ?? { id, instagram_url: null },
-        ),
-      );
-      trackActionFinished(posthog, 'saved_posts_delete', 'success', { count });
-      librarySearch.posts.remove(selectedIds);
-      changeEditing(false);
-    } catch (nextError) {
-      trackActionFinished(posthog, 'saved_posts_delete', 'failure', {
-        count,
-        failure_type: (nextError as SavedPlacesApiError).errorCode ?? 'unknown',
-      });
-      setDeleteError(nextError as SavedPlacesApiError);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const deleteSelectedPlaces = async () => {
-    // 게시물 탭에서 불리면(게시물 삭제 오류의 재시도) 아무것도 하지 않습니다. 장소와 게시물이 선택 상태(`selectedIds`)를 같이 써서, 그대로 두면 게시물 ID로 장소를 지우게 됩니다.
-    if (libraryView !== 'places' || isDeleting || selectedIds.size === 0) {
-      return;
-    }
-
-    const deleteCount = selectedIds.size;
-    const savedPlaceIds = (getSavedPlacesState().items ?? [])
-      .filter(item => selectedIds.has(item.place.id))
-      .map(item => item.id);
-    if (savedPlaceIds.length !== selectedIds.size) {
-      setDeleteError({
-        status: 400,
-        errorCode: 'COMMON400_001',
-        message: '요청 내용을 확인해주세요.',
-        retryable: false,
-      });
-      return;
-    }
-
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      await deleteSavedPlacesInStore(savedPlaceIds);
-      trackActionFinished(posthog, 'saved_places_delete', 'success', {
-        count: deleteCount,
-      });
-      const deletedIds = new Set(savedPlaceIds);
-      librarySearch.places.remove(place =>
-        deletedIds.has(place.savedPlaceId ?? ''),
-      );
-      changeEditing(false);
-    } catch (nextError) {
-      const apiError = nextError as SavedPlacesApiError;
-      trackActionFinished(posthog, 'saved_places_delete', 'failure', {
-        count: deleteCount,
-        failure_type: apiError.errorCode,
-      });
-      setDeleteError(apiError);
-      if (
-        apiError.errorCode === 'AUTH401_001' ||
-        apiError.errorCode === 'AUTH401_002'
-      ) {
-        onAuthenticationRequired?.();
-      }
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
   return {
     isEditing,
     selectedIds,
-    isDeleting,
-    deleteError,
     toggleEditing,
     startEditingByLongPress,
     finishEditing,
     toggleSelection,
-    deleteSelectedPlaces,
-    deleteSelectedPosts,
   };
 }

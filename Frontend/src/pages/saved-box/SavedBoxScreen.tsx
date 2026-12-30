@@ -75,6 +75,7 @@ import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
 import { getEmptyResult } from './emptyResult';
 import { useRecentSearches } from './useRecentSearches';
+import { useSavedBoxDelete } from './useSavedBoxDelete';
 import { useSavedBoxEdit } from './useSavedBoxEdit';
 import { useSavedLibrarySearch } from './useSavedLibrarySearch';
 import { useShareProgress } from './useShareProgress';
@@ -178,20 +179,19 @@ export function SavedBoxScreen({
   const {
     isEditing,
     selectedIds,
-    isDeleting,
-    deleteError,
     toggleEditing,
     startEditingByLongPress,
     finishEditing,
     toggleSelection,
-    deleteSelectedPlaces,
-    deleteSelectedPosts,
-  } = useSavedBoxEdit({
-    libraryView,
-    librarySearch,
-    onEditModeChange,
-    onAuthenticationRequired,
-  });
+  } = useSavedBoxEdit({ libraryView, onEditModeChange });
+  const { isDeleting, deleteError, confirmDelete, retryDelete } =
+    useSavedBoxDelete({
+      libraryView,
+      selectedIds,
+      librarySearch,
+      onDeleted: finishEditing,
+      onAuthenticationRequired,
+    });
 
   const scrollViewRef = useRef<ScrollView>(null);
   const hasCapturedViewRef = useRef(false);
@@ -347,28 +347,6 @@ export function SavedBoxScreen({
     setLibraryView(next);
   };
 
-  const confirmDeleteSelectedPosts = () => {
-    if (isDeleting || selectedIds.size === 0) return;
-    const count = selectedIds.size;
-    analytics.button('post_delete_selected', {count});
-    analytics.modal('post_delete_confirm', {count});
-    showAlert(
-      '선택한 게시물을 삭제할까요?',
-      `선택한 ${count}개의 게시물이 보관함에서 삭제됩니다. 이 게시물에만 담긴 장소는 장소 보관함과 지도에서 사라져요.`,
-      [
-        {
-          text: '취소',
-          style: 'cancel',
-          onPress: () => analytics.button('post_delete_confirm_cancel', {count}),
-        },
-        {text: '삭제', style: 'destructive', onPress: () => {
-          analytics.button('post_delete_confirm_ok', {count});
-          deleteSelectedPosts().catch(() => undefined);
-        }},
-      ],
-    );
-  };
-
   const handleOpenHistory = useCallback(() => {
     analytics.button('open_history');
     onOpenHistory?.();
@@ -403,34 +381,6 @@ export function SavedBoxScreen({
     },
     [analytics, handleOpenHistory, handleOpenReel, onOpenFailedReel],
   );
-
-  const confirmDeleteSelectedPlaces = () => {
-    if (isDeleting || selectedIds.size === 0) {
-      return;
-    }
-
-    const count = selectedIds.size;
-    analytics.button('delete_selected', {count});
-    analytics.modal('delete_confirm', {count});
-    showAlert(
-      '선택한 장소의 북마크를 해제할까요?',
-      `선택한 ${count}곳이 장소 보관함과 지도에서 사라져요. 해당 게시물에서 다시 북마크할 수 있어요.`,
-      [
-        {
-          text: '취소',
-          style: 'cancel',
-          onPress: () => analytics.button('delete_confirm_cancel', {count}),
-        },
-        {
-          text: '북마크 해제',
-          onPress: () => {
-            analytics.button('delete_confirm_ok', {count});
-            deleteSelectedPlaces().catch(() => undefined);
-          },
-        },
-      ],
-    );
-  };
 
   const openPlaceDetail = useCallback(
     (
@@ -603,15 +553,7 @@ export function SavedBoxScreen({
         <ErrorBanner
           message={deleteError.message}
           numberOfLines={2}
-          onRetry={
-            deleteError.retryable
-              ? () => {
-                  analytics.button('retry_delete');
-                  // 게시물 삭제가 실패해도 장소 삭제를 부르는 버그가 있다. 별도 버그 PR에서 고친다(#758).
-                  deleteSelectedPlaces();
-                }
-              : undefined
-          }
+          onRetry={deleteError.retryable ? retryDelete : undefined}
           style={
             showsLibrary && !placesError && styles.bannerBelowHeader
           }
@@ -772,11 +714,7 @@ export function SavedBoxScreen({
           kind={libraryView}
           selectedCount={selectedIds.size}
           onCancel={toggleEditing}
-          onDelete={
-            libraryView === 'posts'
-              ? confirmDeleteSelectedPosts
-              : confirmDeleteSelectedPlaces
-          }
+          onDelete={confirmDelete}
           isDeleting={isDeleting}
           bottomOffset={bottomActionOffset}
         />

@@ -1,5 +1,5 @@
 // 보관함 편집 모드: 장소·게시물이 편집 상태(`isEditing`, `selectedIds`)를 같이 쓰게 바꾼 뒤(5단계) 탭별로 맞게 동작하는지 확인한다.
-// 특히 게시물 삭제가 실패한 뒤 배너의 "재시도"가 장소 삭제로 이어지지 않는지 본다(삭제 함수의 탭 조건).
+// 특히 삭제가 실패한 뒤 배너의 "재시도"가 확인을 받은 항목만 다시 지우는지 본다.
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 
@@ -182,35 +182,79 @@ async function deletePlace(screen: ReactTestRenderer.ReactTestRenderer, placeId 
   await pressAlertButton('북마크 해제');
 }
 
-test('게시물 삭제가 실패한 뒤 "재시도"를 눌러도 장소 삭제를 부르지 않고, 편집과 선택은 남는다', async () => {
-  jest.mocked(deleteSavedMedia).mockRejectedValue({
-    status: 500,
-    errorCode: 'COMMON500',
-    message: '삭제하지 못했어요.',
-    retryable: true,
-  });
-  const screen = await renderScreen('posts');
+const DELETE_ERROR = {
+  status: 500,
+  errorCode: 'COMMON500',
+  message: '삭제하지 못했어요.',
+  retryable: true,
+};
 
+/** 길게 눌러 편집을 시작하고 게시물 하나를 골라 삭제까지 누릅니다. */
+async function deletePost(screen: ReactTestRenderer.ReactTestRenderer) {
   await run(() => screen.root.findByType(PostGrid).props.onLongPressReel());
   await run(() => screen.root.findByType(PostGrid).props.onToggleReelSelection(reel.id));
   await run(() => screen.root.findByType(EditActionBar).props.onDelete());
   await pressAlertButton('삭제');
+}
 
-  expect(deleteSavedMedia).toHaveBeenCalledWith([reel.id]);
+test('게시물 삭제가 실패한 뒤 "재시도"를 누르면 장소가 아니라 그 게시물을 다시 지운다', async () => {
+  jest.mocked(deleteSavedMedia).mockRejectedValueOnce(DELETE_ERROR).mockResolvedValueOnce(undefined);
+  const screen = await renderScreen('posts');
+  await deletePost(screen);
+
+  // 실패하면 편집과 선택은 남는다.
+  expect(screen.root.findByType(EditActionBar).props.selectedCount).toBe(1);
+  expect(screen.root.findByType(PostGrid).props.selectedReelIds).toEqual(new Set([reel.id]));
   const banner = screen.root.findByType(ErrorBanner);
   expect(banner.props.message).toBe('삭제하지 못했어요.');
+  mockCapture.mockClear();
 
   await run(() => banner.props.onRetry());
 
+  expect(pressedButtons()).toEqual(['retry_delete']);
+  expect(jest.mocked(deleteSavedMedia).mock.calls).toEqual([[[reel.id]], [[reel.id]]]);
   expect(deleteSavedPlaces).not.toHaveBeenCalled();
-  // ID가 겹치지 않아도 재시도가 장소 삭제로 넘어가면 "요청 내용을 확인해주세요." 오류로 바뀐다. 처음 오류가 그대로여야 한다.
-  const bannerAfterRetry = screen.root.findByType(ErrorBanner);
-  expect(bannerAfterRetry.props.message).toBe('삭제하지 못했어요.');
-  expect(bannerAfterRetry.props.onRetry).toBeDefined();
-  const bar = screen.root.findByType(EditActionBar);
-  expect(bar.props.kind).toBe('posts');
-  expect(bar.props.selectedCount).toBe(1);
-  expect(screen.root.findByType(PostGrid).props.selectedReelIds).toEqual(new Set([reel.id]));
+  expect(screen.root.findAllByType(ErrorBanner)).toHaveLength(0);
+  expect(screen.root.findAllByType(EditActionBar)).toHaveLength(0);
+});
+
+test('게시물 삭제가 실패한 뒤 장소를 골라도, "재시도"는 확인을 받은 게시물만 다시 지운다', async () => {
+  jest.mocked(deleteSavedMedia).mockRejectedValueOnce(DELETE_ERROR).mockResolvedValueOnce(undefined);
+  const screen = await renderScreen('posts');
+  await deletePost(screen);
+  await changeView(screen, 'places');
+  await run(() => screen.root.findByType(PlaceGrid).props.onLongPressPlace());
+  await run(() => screen.root.findByType(PlaceGrid).props.onTogglePlaceSelection(SHARED_ID));
+
+  await run(() => screen.root.findByType(ErrorBanner).props.onRetry());
+
+  expect(deleteSavedMedia).toHaveBeenCalledTimes(2);
+  expect(deleteSavedPlaces).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['places', '북마크 해제', ['delete_selected', 'delete_confirm_ok'], 'delete_confirm', 'saved_places_delete'],
+  ['posts', '삭제', ['post_delete_selected', 'post_delete_confirm_ok'], 'post_delete_confirm', 'saved_posts_delete'],
+] as const)('%s 탭의 삭제는 탭별 분석 이름으로 남는다', async (view, confirm, buttons, modal, action) => {
+  jest.mocked(deleteSavedMedia).mockResolvedValue(undefined);
+  const screen = await renderScreen(view);
+  await run(() => screen.root.findAllByType(SavedPlacesViewToggle)[0].props.onPressEdit());
+  await run(() => {
+    if (view === 'places') screen.root.findByType(PlaceGrid).props.onTogglePlaceSelection(SHARED_ID);
+    else screen.root.findByType(PostGrid).props.onToggleReelSelection(SHARED_ID);
+  });
+  mockCapture.mockClear();
+
+  await run(() => screen.root.findByType(EditActionBar).props.onDelete());
+  await pressAlertButton(confirm);
+
+  expect(pressedButtons()).toEqual(buttons);
+  const events = mockCapture.mock.calls.filter(([name]) => name !== 'button_pressed');
+  expect(JSON.stringify(events)).toContain(`"${modal}"`);
+  expect(events).toContainEqual([
+    'action_finished',
+    expect.objectContaining({action_name: action, count: 1}),
+  ]);
 });
 
 test('편집 중에 탭을 바꾸면 하단 버튼이 사라지고, 편집이 끝났다고 한 번 알린다', async () => {

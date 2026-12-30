@@ -33,14 +33,14 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 앱을 켤 때 읽는 기기 캐시: `startupCache`, `hasPostsFromCacheRef` | store가 앱을 켤 때 넣음 | 화면이 따로 들고 있으면, 서버 응답이 오기 전에 지운 장소가 화면에 남는다 |
 | 공유 완료 뒤 여러 번 다시 받기: `completedRefreshIds`, `COMPLETED_SAVE_REFRESH_DELAYS_MS` | 지움 | store가 폴러를 구독해 새 완료를 보면 한 번 받는다 |
 | 공유 진행 추적: `processingReelId`, `processingReel`, `sharedReels`, 3초 폴링, 스크린 리더 안내, `saveLink` | 훅 `useShareProgress`로 빼고 Screen에서 부름(2번) | 서버 호출이 있고 상태 3개와 ref 8개가 엮여 있다. `saveLink` 안에서만 쓰던 `saveRequestIdRef`를 없앴다. 3초 폴링은 없애고 최근 공유 구독(5초)이 받은 결과로 상태를 확인한다. 스크린 리더 안내는 `useShareAnnouncements`로 빼서 남은 ref가 없다. 최근 공유 줄과 "보관함이 비었는지" 판단이 결과를 같이 쓴다 |
-| 편집과 삭제: `isEditing`, `selectedIds`, `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수 | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기, 삭제 오류 배너가 같이 쓴다. 인자는 `libraryView`, `librarySearch`, `onEditModeChange`, `onAuthenticationRequired` 4개다 |
+| 편집: `isEditing`, `selectedIds` | 훅 `useSavedBoxEdit`로 빼고 Screen에서 부름(2번) | 토글의 편집 버튼, 그리드, 아래쪽 버튼, 뒤로가기가 같이 쓴다 |
+| 삭제: `isDeleting`, `deleteError`, 장소와 게시물 삭제 함수, 삭제 확인창 | 훅 `useSavedBoxDelete`로 빼고 Screen에서 부름(2번) | 서버 호출이 있다. 아래쪽 버튼과 삭제 오류 배너가 같이 쓴다. 확인을 받은 항목을 기억해 두어야 다시 시도할 때 같은 항목을 지울 수 있어, 확인창도 훅에 둔다 |
 | 최근 검색어: `recentSearches`, `isRecentSearchesHydrated`와 effect 2개 | 훅 `useRecentSearches`로 빼고 Screen에서 부름(2번) | 상태와 effect 네 개가 엮여 있다. 헤더의 검색과 최근 검색어 누르기가 함께 부르는 `submitSearch`가 검색어를 더한다 |
 | 빈 결과 안내 고르기 `emptyResult` | 순수 함수 | 상태 없이 계산만 한다. 54줄이고 값 14개를 본다 |
 | 방금 저장한 공유를 최근 공유 앞에 끼우기 `recentRowReels`, 같은 공유 목록인지 보는 `isSameHistoryReels` | 순수 함수. `useShareProgress`가 부름 | 상태 없이 계산만 한다 |
 | `ReelProcessingStatus` 객체 만들기(6곳) | 순수 함수 | 같은 다섯 칸을 여섯 번 적었다 |
 | 오류 배너를 띄울지 | Screen에 둠 | 상태 하나다. 배너, 헤더 위치, 화면 조회 분석이 같이 쓴다 |
 | `libraryView`, `isSearchOpen`, `selectedCategory`, 당겨서 새로고침, 뒤로가기 | Screen에 둠 | 배치 상태다 |
-| 삭제 확인창 | Screen에 둠 | 화면의 확인창 흐름이다. 확인을 누르면 훅의 삭제 함수를 부른다(#827과 같음) |
 | `AUTH401_001`이 나면 로그인 화면으로 보내기, 시작 성능 기록 | Screen에 둠 | store에는 화면 이동이 없고, 성능은 화면에 그려진 때를 잰다 |
 
 ### 다른 컴포넌트
@@ -60,7 +60,6 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
   - 분석 이벤트 이름, 그리고 #829 "고려 사항"과 결정 기록에 적은 것을 뺀 나머지 동작
   - 장소 상세와 지도의 북마크(`usePlaceBookmark`), 릴스 상세의 장소 저장(`saveMediaPlace`)이 store를 거치지 않는 것 → 각 화면에 기준 2를 적용할 때
   - `React.memo`와 `useCallback`을 새로 넣기 → 넣는 조건이 아직 "정하지 않은 것"이다
-  - 게시물 삭제가 실패했을 때 재시도가 장소 삭제를 부르는 버그 → 별도 PR(#758). `deleteSelectedPlaces`와 `deleteSelectedPosts`를 하나로 합치면 함께 고쳐진다
   - Library를 Saved-box로 바꾸는 이름 정리 → 기준 3
 
 ## 계획
@@ -156,3 +155,5 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 - 2026-12-30 · `useSavedLibrarySearch`가 돌려주는 값 15개를 `query`, `search`, `clear`, `places`, `posts` 5개로 묶고 `reelCursor`를 뺌(포도 결정) · 장소와 게시물이 결과, 불러오는 중, 오류, 다시 시도, 지운 항목 빼기를 똑같이 갖고 있어 같은 이름(`items`, `isLoading`, `error`, `retry`, `remove`)으로 맞췄다. `reelCursor`는 테스트만 읽었다. 상태는 나누거나 합치지 않았다
 - 2026-12-30 · `useSavedBoxEdit`의 `useCallback` 5개 가운데 `changeEditing`과 `toggleEditing`만 남김(포도 결정) · 검색 훅과 같은 기준이다. 뒤로가기 effect가 `toggleEditing`에, `toggleEditing`이 `changeEditing`에 의존한다. `toggleEditing`을 풀면 편집 중에 effect 실행과 App 렌더가 되풀이되는 것을 테스트로 확인했다. `finishEditing`에 의존하던 `SavedBoxScreen`의 `handleChangeLibraryView`도 일반 함수로 바꿨다. 돌려주는 값 10개는 모두 Screen이 쓰고 겹치는 값이 없어 그대로 둔다
 - 2026-12-30 · `SavedBoxScreen`의 props를 13개에서 9개로 줄임(포도 결정) · `onRequireLogin`은 `onAuthenticationRequired`와 같은 `requestLogin`을 받아 하나로 합쳤다. `places`는 12-28에 기준 3에서 보기로 했는데 앞당겨 지웠다. 테스트는 `getSavedPlaces`의 가짜 응답으로 장소를 넣는다. 비회원에게 장소가 있는 경우는 앱에서 생기지 않아 그 테스트도 지웠다. `initialScrollOffset`과 `onScrollOffsetChange`는 상세에 다녀올 때 위치를 되돌리려고 #160에서 넣었는데, 지금은 상세가 위에 떠도 보관함이 사라지지 않는다. 12-28에 `App.tsx`에 더한 `refreshCount`도 함께 지웠다. 로그인 화면에 갔다가 로그인하지 않고 돌아오면 맨 위에서 시작한다
+- 2026-12-30 · `useSavedBoxEdit`에서 삭제를 `useSavedBoxDelete`로 나누고 삭제 확인창도 옮김(포도 결정) · 고르기와 지우기 두 가지 일을 하면서 값 10개를 돌려주고 있었다. 이제 6개와 4개다. 장소와 게시물에 따로 있던 확인창과 삭제 함수는 하나로 합치고, 문구와 분석 이벤트 이름만 탭별로 둔다. 확인창은 #827처럼 Screen에 두기로 했던 것을 바꿨다
+- 2026-12-30 · 삭제 오류의 "재시도"가 확인을 받은 항목만 다시 지우게 함(포도 결정) · 별도 PR로 고치려던 버그(#758)다. 게시물 삭제가 실패하면 장소 삭제를 불러 아무 일도 일어나지 않았다. 지우지 못한 탭과 ID를 오류와 함께 기억한다. 전에는 실패한 뒤 장소를 더 고르고 재시도를 누르면 확인을 받지 않은 장소까지 지웠다
