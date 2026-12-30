@@ -45,7 +45,8 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 | 제보: `reported`, 공유가 바뀌면 맞추는 effect, `reportHistoryReel` 호출과 실패 시 되돌리기 | `HistoryFailureActionsSection` | 훅 `useHistoryReport` | 서버 호출이 있다 | `HistoryFailureActionsSection` (1번) |
 | 재시도 중 표시: `retrying` | `HistoryFailureActionsSection` | 컴포넌트에 둠 | 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다 | `HistoryFailureActionsSection` |
 | 상세 조회: `useHistoryReelDetail` | `HistoryFailureDetailSection` | 그대로 | 이미 훅이고 그 Section에서 부른다(1번) | `HistoryFailureDetailSection` |
-| 실패 상세의 화면 높이(`containerHeight`)와 `compactScale` 계산, 상세 열림 분석 effect | `HistoryFailureDetailSection` | 컴포넌트에 둠 | 보여지는 상태와 effect 1개다. `compactScale`은 이 화면 여백에만 쓰는 숫자 계산이라 함수로 빼도 읽을 곳만 멀어진다 | |
+| 실패 상세의 화면 높이(`containerHeight`), 상세 열림 분석 effect | `HistoryFailureDetailSection` | 컴포넌트에 둠 | 보여지는 상태와 effect 1개다 | |
+| 화면 높이에 맞춰 사진과 여백을 줄이는 비율(`compactScale`) 계산 | `HistoryFailureDetailSection` 렌더 중 | 순수 함수 | 상태 없이 계산만 한다(12/30에 바꾼 판단) | `HistoryFailureDetailSection` 안 |
 | 처리 중 배지 깜빡임 | `HistoryItem` | 컴포넌트에 둠 | 보여지는 상태다(기준 1 보완, #798) | |
 
 store(3번)는 쓰지 않는다. 첫 페이지는 이미 앱 공용 폴러(`recent-shares-poller`)가 마지막 응답을 들고 하단 탭 배지, 진행 화면, 지도, 보관함과 나눈다. 히스토리의 `reels`는 그 첫 페이지에 더 보기 페이지, 재시도로 접수된 공유, 제보함 표시를 더한 것이고 히스토리만 쓴다.
@@ -100,6 +101,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-30 · 스크롤 복원 effect가 카드 노출 계산 effect보다 먼저 돌게 됨(전에는 뒤) · 훅 두 개로 나누면서 순서가 바뀌었다. 복원은 다음 프레임에 스크롤만 옮기고 노출 계산은 타이머만 걸어 서로의 결과를 읽지 않는다. 둘이 함께 읽는 `scrollOffsetRef`를 정하는 effect는 지금도 맨 먼저 돈다
 - 2026-12-30 · 제보 확인창과 `retrying`은 `HistoryFailureActionsSection`에 두고 요청과 되돌리기만 `useHistoryReport`로 옮김 · 확인창은 여는 컴포넌트가 갖는다(기준 1). `retrying`은 상태 1개이고 서버 호출은 부모가 준 `onRetry`가 한다
 - 2026-12-30 · Screen에서 `useHistoryReels`와 `useHistoryRetry`를 뒤로가기 effect 아래에서 부름 · 위에서 부르면 폴링 구독과 첫 불러오기가 `initialFailureReel` 맞추기와 뒤로가기 effect보다 먼저 돈다. 서로 읽는 값은 없지만 고치기 전 순서를 지킨다
+- 2026-12-30 · 실패 상세의 `compactScale` 계산을 순수 함수 `getFailureDetailScale`로 뺌(포도 결정, 12/21 판단을 바꿈) · 릴스 상세에서 비슷한 계산을 `getPostImageFrame`으로 뺀 것과 맞춘다(#827)
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 상세 조회와 제보를 릴스 상세의 훅(#827)과 합칠지
@@ -107,5 +109,4 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 훅 파일을 `hooks/` 폴더에 모을지. 이번에는 Screen 옆에 뒀다
 
 ## 이번 범위 밖에서 정할 것
-- 실패 상세의 `compactScale` 계산을 순수 함수로 뺄지. 12/21 표에서는 그대로 두기로 했지만 릴스 상세는 12/28에 비슷한 계산을 뺐다(`getPostImageFrame`)
 - `HistoryFailureActionsSection`의 `trackButton`, `trackModal` props를 없애고 분석 함수를 직접 부를지. 릴스 상세는 그렇게 바꿨다(#827)

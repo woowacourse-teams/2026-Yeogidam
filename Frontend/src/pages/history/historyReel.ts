@@ -19,6 +19,17 @@ export function hasResolvedHistoryTitle(reel: HistoryReel) {
   return getHistoryTitle(reel) !== '저장한 콘텐츠';
 }
 
+/**
+ * 실패 상세의 사진 크기와 여백에 곱하는 비율. 화면이 낮으면 0.5까지 줄이고, 높이를 재기 전에는 줄이지 않는다.
+ * `bottomPadding`은 하단 네비게이션에 가리지 않게 띄운 아래 여백이다.
+ */
+export function getFailureDetailScale(containerHeight: number, bottomPadding: number) {
+  if (containerHeight === 0) return 1;
+  // 84는 HistoryHeader의 높이.
+  const availableBodyHeight = Math.max(0, containerHeight - 84 - bottomPadding);
+  return Math.max(0.5, Math.min(1, (availableBodyHeight - 187) / 337));
+}
+
 /** 처리 중이면서 썸네일이나 제목을 아직 받지 못한 공유인지. 카드를 스켈레톤으로 그린다. */
 export function isHistoryMetadataPending(reel: HistoryReel) {
   const processing = reel.processing_status === 'PENDING' || reel.processing_status === 'PROCESSING';

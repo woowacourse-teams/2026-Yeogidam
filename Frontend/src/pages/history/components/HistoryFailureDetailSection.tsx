@@ -14,7 +14,7 @@ import {
 import {getHistoryReelDetail} from '../../../entities/content/history-api';
 import type {HistoryReel, HistoryReelDetail} from '../../../entities/content/types';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {thumbnail} from '../historyReel';
+import {getFailureDetailScale, thumbnail} from '../historyReel';
 import {HistoryFailureActionsSection} from './HistoryFailureActionsSection';
 import {HistoryHeader} from './HistoryHeader';
 
@@ -116,14 +116,7 @@ export function HistoryFailureDetailSection({
     getBottomNavigationBarOffset(bottomInset) +
     (Platform.OS === 'android' ? 48 : 24);
   const [containerHeight, setContainerHeight] = useState(0);
-  const availableBodyHeight = Math.max(
-    0,
-    containerHeight - 84 - detailBottomPadding,
-  );
-  const compactScale =
-    containerHeight === 0
-      ? 1
-      : Math.max(0.5, Math.min(1, (availableBodyHeight - 187) / 337));
+  const compactScale = getFailureDetailScale(containerHeight, detailBottomPadding);
   useEffect(() => {
     trackHistoryContentDetailViewed(posthog, reel.id, 'failed');
   }, [posthog, reel.id]);
