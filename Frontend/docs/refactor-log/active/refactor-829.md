@@ -115,6 +115,7 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/saved-box/SavedBoxScreen.tsx
 
 - `useSavedLibrarySearch`의 `places`와 `filterPlacesByKeyword`: 비회원이 기기 안에서 장소를 찾을 때만 쓰는데, 비회원의 장소는 늘 비어 있다
 - Android 뒤로가기: `HistoryScreen.tsx`와 `MapScreen.tsx`에도 `useNestedBack`과 같은 effect가 있다. 함께 쓰려면 분석에 남기는 화면 이름을 받게 하고 공통 폴더로 옮긴다
+- `App.tsx`가 히스토리를 탭으로 다루는 것: #573에서 하단 탭에서 빠지고 보관함의 "전체보기"로 들어가게 됐는데 `MainScreen`과 `MAIN_TAB_KEYS`에는 남아 있다. 탭에서 빼고 약관(`myPageOverlay`)처럼 보관함 위에 여는 화면으로 바꾼다. 다시 열 때 보던 위치를 지킬지, 페이드로 열지는 그때 정한다. 값을 읽는 곳이 없는 `historyReturnScreenRef`도 함께 지운다. `SavedBoxScreen`의 `onOpenHistory`는 남는다
 - 삭제 확인창의 자리: 보관함은 훅 `useSavedBoxDelete`에, 릴스 상세(#827)는 Screen에 있다
 - 장소 상세와 지도의 북마크(`usePlaceBookmark`): store를 거치지 않고 서버에 저장하고 지운다. 시간 초과(`CLIENT000_002`) 뒤 확인하는 코드도 `deleteSavedPlacesInStore`와 따로 있다
 - 완료된 공유의 장소 수: 하단 탭 바의 분석 이벤트, `RecentSharesSection`의 `useExtractedPlaceCounts`, `useShareProgress`의 스크린 리더 안내가 `getHistoryReelPlaceCount`를 각각 부른다. 공유 하나가 완료되면 같은 요청이 세 번 나간다(기준 커밋에서도 같다)
