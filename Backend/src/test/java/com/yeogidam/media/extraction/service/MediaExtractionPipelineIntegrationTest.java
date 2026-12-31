@@ -552,11 +552,11 @@ class MediaExtractionPipelineIntegrationTest extends IntegrationTestSupport {
     }
 
     private static PlaceSearchHint hint(String name) {
-        return new PlaceSearchHint(name, null, List.of(), List.of(), null, null);
+        return new PlaceSearchHint(name, List.of(), List.of(), List.of(), null);
     }
 
     private static PlaceSearchHint overseasHint(String name, String countryCode) {
-        return new PlaceSearchHint(name, null, List.of(), List.of(), null, countryCode);
+        return new PlaceSearchHint(name, List.of(), List.of(), List.of(), countryCode);
     }
 
     private static Place googlePlace(String googlePlaceId, String name, String countryCode) {

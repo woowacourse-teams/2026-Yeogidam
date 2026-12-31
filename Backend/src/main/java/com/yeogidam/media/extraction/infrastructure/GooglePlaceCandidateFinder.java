@@ -23,12 +23,15 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Google Places API (New)의 Text Search로 장소 단서의 후보를 찾는다. 해외 검색과 국내 보조 검색이 함께 쓴다.
- * 원문 nameInCaption, 보정한 nameSearchHint 순으로 '장소명 + 주소나 지역'을 먼저 찾고, 모두 비면 장소명만 찾는다.
+ * 원문 nameInCaption, 첫 번째 searchNames 순으로 '장소명 + 주소나 지역'을 먼저 찾고, 모두 비면 장소명만 찾는다.
  * 캡션에 주소가 있으면 카카오 검색처럼 캡션 주소로 찾은 결과만 믿고 장소명만으로는 다시 찾지 않는다.
  * 결과의 나라가 찾는 나라와 다르면 버려서, 같은 이름의 다른 나라 가게가 붙지 않게 한다. 도시나 행정구역 같은 지역 결과도 버린다.
  * 후보 가운데 무엇을 붙일지는 부르는 검색기가 정한다.
  */
 final class GooglePlaceCandidateFinder {
+
+    // Google 검색은 호출마다 비용이 들어 원문 외에는 가장 그럴듯한 이름 하나만 더 찾는다.
+    private static final int MAX_SEARCH_NAMES = 1;
 
     // Google place ID는 길이 상한이 정해져 있지 않아서, places.external_place_id(VARCHAR(255))를 넘는 ID는 버린다.
     private static final int MAX_EXTERNAL_ID_LENGTH = 255;
@@ -71,9 +74,9 @@ final class GooglePlaceCandidateFinder {
     static List<String> searchNames(PlaceSearchHint hint) {
         List<String> names = new ArrayList<>();
         names.add(hint.nameInCaption().strip());
-        if (hint.nameSearchHint() != null) {
-            names.add(hint.nameSearchHint().strip());
-        }
+        hint.searchNames().stream()
+                .limit(MAX_SEARCH_NAMES)
+                .forEach(names::add);
         return names.stream()
                 .distinct()
                 .toList();

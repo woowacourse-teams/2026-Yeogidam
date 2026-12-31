@@ -5,6 +5,7 @@ import static com.yeogidam.media.extraction.infrastructure.FakeGoogleServer.plac
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.yeogidam.media.extraction.config.GooglePlacesProperties;
+import com.yeogidam.media.extraction.config.KakaoLocalProperties;
 import com.yeogidam.media.extraction.domain.LocationHint;
 import com.yeogidam.media.extraction.domain.LocationHint.Basis;
 import com.yeogidam.media.extraction.domain.LocationHint.Type;
@@ -22,18 +23,24 @@ import org.springframework.web.client.RestClient;
 class GoogleDomesticPlaceSearcherTest {
 
     private FakeGoogleServer googleServer;
+    private FakeKakaoServer kakaoServer;
     private GoogleDomesticPlaceSearcher searcher;
 
     @BeforeEach
     void setUp() throws IOException {
         googleServer = new FakeGoogleServer();
+        kakaoServer = new FakeKakaoServer();
+        KakaoLocalClient kakaoClient = new KakaoLocalClient(
+                RestClient.create(), new KakaoLocalProperties("test-kakao-key"), kakaoServer.endpoint());
         searcher = new GoogleDomesticPlaceSearcher(new GooglePlacesClient(
-                RestClient.create(), new GooglePlacesProperties("test-google-key"), googleServer.endpoint()));
+                RestClient.create(), new GooglePlacesProperties("test-google-key"), googleServer.endpoint()),
+                new SearchAreaFinder(kakaoClient));
     }
 
     @AfterEach
     void tearDown() {
         googleServer.close();
+        kakaoServer.close();
     }
 
     @Test
@@ -114,7 +121,7 @@ class GoogleDomesticPlaceSearcherTest {
 
         // when
         List<Place> result = searcher.search(new PlaceSearchHint(
-                "Onaejjim", "오내찜", List.of(), List.of(region("평택")), null, "KR"));
+                "Onaejjim", List.of("오내찜"), List.of(), List.of(region("평택")), "KR"));
 
         // then
         assertThat(result).extracting(place -> place.externalSource().placeId()).containsExactly("ChIJ-onaejjim");
@@ -160,8 +167,36 @@ class GoogleDomesticPlaceSearcherTest {
         assertThat(result).isEmpty();
     }
 
+    @Test
+    void 캡션_지역_밖의_같은_이름_가게는_넣지_않는다() {
+        // given
+        kakaoServer.respondToAddress("일산", "126.77", "37.66");
+        googleServer.respondWith("아토빈티지 일산", places(
+                place("ChIJ-atto", "아토빈티지", "부산광역시 부산진구 전포동 1", "KR", "clothing_store")));
+
+        // when
+        List<Place> result = searcher.search(hint("아토빈티지", "KR", "일산"));
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void 위치_단서를_확인하지_못하면_그_장소만_넣지_않는다() {
+        // given
+        kakaoServer.respondWithStatus(500);
+        googleServer.respondWith("아토빈티지 일산", places(
+                place("ChIJ-atto", "아토빈티지", "부산광역시 부산진구 전포동 1", "KR", "clothing_store")));
+
+        // when
+        List<Place> result = searcher.search(hint("아토빈티지", "KR", "일산"));
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
     private PlaceSearchHint hint(String name, String countryCode, String region) {
-        return new PlaceSearchHint(name, null, List.of(), List.of(region(region)), null, countryCode);
+        return new PlaceSearchHint(name, List.of(), List.of(), List.of(region(region)), countryCode);
     }
 
     private LocationHint region(String value) {

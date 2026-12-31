@@ -30,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 class GeminiMediaExtractionTest {
 
+    private static final String CAPTION = "친구들과 나들이";
+
     private final JsonMapper mapper = JsonMapper.builder().build();
     private HttpServer server;
     private URI baseUri;
@@ -76,7 +78,7 @@ class GeminiMediaExtractionTest {
     @Test
     void 모든_원본을_순서대로_업로드하고_캡션과_미디어_전용_프롬프트를_전달한_뒤_파일을_삭제한다() {
         // when
-        var hints = extractor.extractFile("친구들과 나들이", new InstagramUrl("https://www.instagram.com/p/post/"));
+        var hints = extractor.extractFile(CAPTION, new InstagramUrl("https://www.instagram.com/p/post/"));
 
         // then
         JsonNode request = mapper.readTree(requestBody);
@@ -88,18 +90,21 @@ class GeminiMediaExtractionTest {
         assertThat(request.path("contents").path(0).path("role").asString()).isEqualTo("user");
         JsonNode contents = request.path("contents").path(0).path("parts");
         assertThat(contents.size()).isEqualTo(3);
-        assertThat(contents.path(0).path("text").asString()).isEqualTo("친구들과 나들이");
+        assertThat(mapper.readTree(contents.path(0).path("text").asString()).path("body").asString())
+                .isEqualTo("친구들과 나들이");
         assertThat(contents.path(1).path("fileData").path("fileUri").asString()).isEqualTo(baseUri + "/files/1");
         assertThat(contents.path(1).path("fileData").path("mimeType").asString()).isEqualTo("image/jpeg");
         assertThat(contents.path(2).path("fileData").path("mimeType").asString()).isEqualTo("video/mp4");
         assertThat(request.path("generationConfig").path("responseMimeType").asString())
                 .isEqualTo("application/json");
         assertThat(request.path("generationConfig").has("mediaResolution")).isFalse();
+        assertThat(request.path("generationConfig").path("thinkingConfig").path("thinkingLevel").asString())
+                .isEqualTo("HIGH");
         assertThat(request.path("generationConfig").path("responseJsonSchema").path("properties").has("places"))
                 .isTrue();
         assertThat(request.path("systemInstruction").path("parts").path(0).path("text").asString())
-                .contains("제공되지 않았거나 확인할 수 없는 데이터는 분석했다고 가정하지 않는다",
-                        "주소 또는 지역 정보를 확인한 출처", "메뉴명만으로 상호명이나 주소를 추측하지 않는다");
+                .contains("## 사진과 영상까지 읽는 단계의 규칙", "사진 위에 적은 글자, 음성")
+                .doesNotContain("## 캡션만 읽는 단계의 규칙");
         assertThat(deleted).containsExactly("files/1", "files/2");
         assertThat(downloader.files).allSatisfy(file -> assertThat(Files.exists(file.path())).isFalse());
     }
@@ -110,7 +115,7 @@ class GeminiMediaExtractionTest {
         analysisStatus = 503;
 
         // when & then
-        assertThatThrownBy(() -> extractor.extractFile("나들이", new InstagramUrl("https://www.instagram.com/p/post/")))
+        assertThatThrownBy(() -> extractor.extractFile(CAPTION, new InstagramUrl("https://www.instagram.com/p/post/")))
                 .isInstanceOf(ExtractionFailedException.class)
                 .extracting(exception -> ((ExtractionFailedException) exception).reason())
                 .isEqualTo(ExtractionFailureReason.PROCESSING_FAILED);
@@ -128,7 +133,7 @@ class GeminiMediaExtractionTest {
                 """;
 
         // when
-        var hints = extractor.extractFile("나들이", new InstagramUrl("https://www.instagram.com/p/post/"));
+        var hints = extractor.extractFile(CAPTION, new InstagramUrl("https://www.instagram.com/p/post/"));
 
         // then
         assertThat(hints.places()).isEmpty();
@@ -143,7 +148,7 @@ class GeminiMediaExtractionTest {
                 """;
 
         // when & then
-        assertThatThrownBy(() -> extractor.extractFile("나들이", new InstagramUrl("https://www.instagram.com/p/post/")))
+        assertThatThrownBy(() -> extractor.extractFile(CAPTION, new InstagramUrl("https://www.instagram.com/p/post/")))
                 .isInstanceOf(ExtractionFailedException.class)
                 .extracting(exception -> ((ExtractionFailedException) exception).reason())
                 .isEqualTo(ExtractionFailureReason.PROCESSING_FAILED);
@@ -157,7 +162,7 @@ class GeminiMediaExtractionTest {
         uploadState = "FAILED";
 
         // when & then
-        assertThatThrownBy(() -> extractor.extractFile("나들이", new InstagramUrl("https://www.instagram.com/p/post/")))
+        assertThatThrownBy(() -> extractor.extractFile(CAPTION, new InstagramUrl("https://www.instagram.com/p/post/")))
                 .isInstanceOf(ExtractionFailedException.class);
         assertThat(requestBody).isNull();
         assertThat(deleted).containsExactly("files/1");
@@ -170,7 +175,7 @@ class GeminiMediaExtractionTest {
         failSecondUpload = true;
 
         // when & then
-        assertThatThrownBy(() -> extractor.extractFile("나들이", new InstagramUrl("https://www.instagram.com/p/post/")))
+        assertThatThrownBy(() -> extractor.extractFile(CAPTION, new InstagramUrl("https://www.instagram.com/p/post/")))
                 .isInstanceOf(ExtractionFailedException.class);
         assertThat(deleted).containsExactly("files/2", "files/1");
         assertThat(requestBody).isNull();

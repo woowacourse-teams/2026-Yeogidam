@@ -67,7 +67,8 @@ media:
     # 추출 방식이 바뀌면 올린다. 이전 버전에서 실패한 게시물은 다시 공유하거나 재시도할 때 실패 사유와 관계없이 다시 추출한다.
     # 2: 해외 장소를 Google Places로 찾는다(#679).
     # 3: 국내 단서도 카카오가 0건이면 Google Places에서 한 번 더 찾는다(#679).
-    pipeline-version: 3
+    # 4: 프롬프트를 다시 쓰고, 찾은 가게의 이름과 위치를 확인한 뒤 붙인다(#820).
+    pipeline-version: 4
     executor:
       metadata:
         core-size: ${EXTRACTION_METADATA_CORE_POOL_SIZE:8}

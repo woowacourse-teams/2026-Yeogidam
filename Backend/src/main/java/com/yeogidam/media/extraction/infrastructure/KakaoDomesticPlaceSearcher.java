@@ -1,73 +1,48 @@
 package com.yeogidam.media.extraction.infrastructure;
 
-import com.yeogidam.media.extraction.config.KakaoLocalProperties;
-import com.yeogidam.media.extraction.domain.ExtractionFailureReason;
 import com.yeogidam.media.extraction.domain.LocationHint;
 import com.yeogidam.media.extraction.domain.LocationHint.Basis;
 import com.yeogidam.media.extraction.domain.LocationHint.Type;
 import com.yeogidam.media.extraction.domain.PlaceSearchHint;
-import com.yeogidam.media.extraction.exception.ExtractionFailedException;
 import com.yeogidam.media.extraction.service.DomesticPlaceSearcher;
-import com.yeogidam.place.domain.Address;
 import com.yeogidam.place.domain.Coordinate;
 import com.yeogidam.place.domain.Place;
-import com.yeogidam.place.domain.PlaceExternalSource;
-import com.yeogidam.place.domain.PlaceName;
-import com.yeogidam.place.domain.PlaceProfile;
-import com.yeogidam.place.domain.PlaceThumbnail;
-import java.math.BigDecimal;
-import java.net.URI;
-import java.text.Normalizer;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.util.UriComponentsBuilder;
-import tools.jackson.databind.JsonNode;
 
 /**
- * 원문 nameInCaption으로 먼저 검색하고 결과가 없으면 nameSearchHint(오타 등을 Gemini가 보정한 이름)로 검색한다.
- * 각 이름의 주소 반경, 지역, 이름만 검색을 마친 뒤 다음 이름을 시도한다.
- * 캡션 주소가 있으면 카카오 주소 검색으로 좌표를 얻어 그 반경 안에서만 찾고, 반경 안에 없으면 찾지 못한 것으로 둔다.
- * 지역이나 이름만으로 다시 찾으면 카카오가 다른 지점을 돌려주기 때문이다. 영상, 이미지에서 읽은 주소와 추론 주소는 단서일 뿐이라
- * 반경 안에서 먼저 찾되, 없으면 지역을 캡션, 영상, 이미지, 추론 주소(읍, 면, 동 우선, 없으면 구, 군, 그다음 시)와
- * 영상, 이미지, 추론, 캡션 지역 순으로 골라 '장소명 + 지역'으로 검색하고, 장소 목록이 비어 있으면 검색명만으로 다시 검색해
- * 첫 번째 유효 장소를 반환한다.
+ * 원문 nameInCaption으로 먼저 검색하고, 맞는 가게가 없으면 searchNames(같은 장소의 다른 이름), 원문을 줄인 이름 순으로 검색한다.
+ * 위치 단서가 가리키는 곳(SearchArea)을 먼저 알아 두고, DomesticPlaceMatcher로 이름과 위치를 확인해 단서가 말하는 가게만 붙인다.
+ * 캡션 주소를 알면 그 근처에서만 찾는다. 그 주소가 여러 도시에 있으면 근처 대신 이름으로 찾아 주소가 같은 가게를 고른다. 그 밖에는 이름마다 주소 근처, '이름 + 지역', 지역 근처, 이름만 순으로 찾는다.
+ * 그래도 없으면 Gemini가 이름에 지역이나 주소를 붙여 만든 검색어(searchQueries)로 찾는다.
+ * 이름으로 못 찾으면 주소만으로 찾아 이름이 비슷한 가게를 고른다.
+ * 영상, 이미지에서 읽거나 추론한 위치는 틀릴 수 있어, 모든 검색에서 그 안의 가게가 없으면 모아 둔 결과에서 밖의 가게도 받는다.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class KakaoDomesticPlaceSearcher implements DomesticPlaceSearcher {
 
-    private static final URI API_ENDPOINT = URI.create("https://dapi.kakao.com/v2/local/search/keyword.json");
-
-    private static final int PAGE_SIZE = 15;
-
-    // 주소 좌표를 기준으로 같은 이름의 장소를 찾는 반경. 같은 도시 안의 다른 지점(골든셋에서 4.8km 밖 지점이 붙은 일이 있었다)은
-    // 거르고 같은 동네 안에서는 넉넉한 값이다.
-    private static final int NEARBY_RADIUS_METERS = 3_000;
-
-    // 주소 뒤에 붙은 층, 호수, 건물명 때문에 주소 검색이 비면 끝 낱말을 하나씩 떼고 다시 찾는 최대 횟수
-    private static final int ADDRESS_TRIM_ATTEMPTS = 3;
+    // 이름마다 카카오를 다시 부르므로 Gemini가 준 이름은 앞의 3개만 찾는다
+    private static final int MAX_SEARCH_NAMES = 3;
+    // 지역이 여럿이면 이름마다 근처 검색이 지역 수만큼 늘어나므로 앞의 2곳만 찾는다
+    private static final int MAX_NEARBY_CENTERS = 2;
+    private static final Pattern NAME_SEPARATOR = Pattern.compile("[|&+/(]");
 
     private static final List<Basis> ADDRESS_BASES = List.of(
             Basis.CAPTION, Basis.VIDEO, Basis.IMAGE, Basis.INFERRED);
     private static final List<Basis> REGION_BASES = List.of(
             Basis.VIDEO, Basis.IMAGE, Basis.INFERRED, Basis.CAPTION);
-
-    // 근처를 먼저 찾되 없으면 지역과 이름으로 다시 찾는 주소의 출처. Gemini가 영상 속 지명을 틀리게 적거나
-    // 동 이름이 겹치는 다른 구로 좌표가 잡히는 일이 있어(골든셋 C005), 캡션 주소처럼 반경 안에만 묶지 않는다.
-    private static final List<Basis> SOFT_ADDRESS_BASES = List.of(Basis.VIDEO, Basis.IMAGE, Basis.INFERRED);
 
     private static final Pattern LOCAL_REGION =
             Pattern.compile("(?<!\\S)([가-힣0-9]+(?:읍|면|동))(?=\\s|$)");
@@ -75,137 +50,106 @@ public class KakaoDomesticPlaceSearcher implements DomesticPlaceSearcher {
     private static final Pattern ADMINISTRATIVE_REGION =
             Pattern.compile("(?<!\\S)([가-힣]+(?:구|군|시))(?=\\s|$)");
 
-    private final RestClient restClient;
-    private final KakaoLocalProperties properties;
-    private final URI apiEndpoint;
-
-    @Autowired
-    public KakaoDomesticPlaceSearcher(
-            @Qualifier("kakaoLocalRestClient") RestClient restClient,
-            KakaoLocalProperties properties
-    ) {
-        this(restClient, properties, API_ENDPOINT);
-    }
+    private final KakaoLocalClient client;
+    private final SearchAreaFinder areaFinder;
 
     @Override
     public List<Place> search(PlaceSearchHint hint) {
-        Coordinate captionAnchor = anchorCoordinate(hint.locationHints(), Basis.CAPTION);
-        if (captionAnchor != null) {
-            // 캡션에 적힌 주소는 사실이라 그 근처만 믿는다. 근처에 없는 가게를 지역이나 이름만으로 찾으면 다른 지점이 붙는다.
-            return searchNearCaptionAddress(hint, captionAnchor);
-        }
-        return searchByNames(hint, softAnchor(hint.locationHints()));
-    }
-
-    private List<Place> searchNearCaptionAddress(PlaceSearchHint hint, Coordinate anchor) {
-        for (String searchName : getSearchNames(hint)) {
-            List<Place> nearby = searchNearby(searchName, anchor);
-            if (!nearby.isEmpty()) {
-                return nearby;
+        SearchArea area = areaFinder.find(hint);
+        DomesticPlaceMatcher matcher = new DomesticPlaceMatcher(hint, area);
+        List<List<Place>> searched = new ArrayList<>();
+        for (Supplier<List<Place>> search : searches(hint, area)) {
+            searched.add(search.get());
+            // 지점이 여럿인 브랜드인지는 앞선 검색 결과까지 함께 봐야 안다
+            Optional<Place> matched = matcher.findMatch(allOf(searched));
+            if (matched.isPresent()) {
+                return List.of(matched.get());
             }
         }
-        return List.of();
+        return matcher.findByShortName(allOf(searched))
+                .or(() -> searchAtAddress(area, matcher))
+                .or(() -> matcher.findOutsideArea(allOf(searched)))
+                .map(List::of)
+                .orElseGet(() -> nothingMatched(hint, searched));
     }
 
-    private List<Place> searchByNames(PlaceSearchHint hint, Coordinate softAnchor) {
-        for (String searchName : getSearchNames(hint)) {
-            List<Place> places = searchByName(searchName, hint.locationHints(), softAnchor);
-            if (!places.isEmpty()) {
-                return places;
-            }
+    // 앞의 검색에서 찾으면 뒤의 검색은 부르지 않도록 부를 순서만 정해 둔다.
+    private List<Supplier<List<Place>>> searches(PlaceSearchHint hint, SearchArea area) {
+        List<String> names = getSearchNames(hint);
+        Stream<Supplier<List<Place>>> byNames = names.stream()
+                .flatMap(name -> searchesByName(name, hint.locationHints(), area));
+        Stream<Supplier<List<Place>>> bySuggestedQueries = suggestedQueries(hint, names, area).stream()
+                .map(query -> () -> client.searchPlaces(query));
+        return Stream.concat(byNames, bySuggestedQueries)
+                .toList();
+    }
+
+    private List<String> suggestedQueries(PlaceSearchHint hint, List<String> names, SearchArea area) {
+        SuggestedQueries queries = new SuggestedQueries(hint.nameInCaption(), hint.searchQueries());
+        if (area.isOnlyNearby()) {
+            // 이름은 주소 근처에서만 찾았으므로 이미 찾아본 검색어가 없다. 근처 밖의 결과는 DomesticPlaceMatcher가 버린다.
+            return queries.excluding(List.of());
         }
-        return List.of();
+        return queries.excluding(names.stream()
+                .flatMap(name -> searchQueries(name, hint.locationHints()).stream())
+                .toList());
     }
 
-    private List<Place> searchByName(
-            String searchName,
+    private Stream<Supplier<List<Place>>> searchesByName(
+            String name,
             List<LocationHint> locationHints,
-            Coordinate softAnchor
+            SearchArea area
     ) {
-        if (softAnchor != null) {
-            // 영상, 이미지에서 읽거나 프로필 등에서 추론한 주소는 단서일 뿐이라, 근처에 없으면 지역과 이름으로 다시 찾는다.
-            List<Place> nearby = searchNearby(searchName, softAnchor);
-            if (!nearby.isEmpty()) {
-                return nearby;
-            }
+        Stream<Supplier<List<Place>>> nearby = nearbyCenters(area).stream()
+                .limit(MAX_NEARBY_CENTERS)
+                .map(center -> () -> searchNear(name, center));
+        if (area.isOnlyNearby()) {
+            // 캡션에 적힌 주소는 사실이라 그 근처만 믿는다. 근처에 없는 가게를 지역이나 이름만으로 찾으면 다른 지점이 붙는다.
+            return nearby;
         }
-        return searchKeywords(searchName, locationHints);
+        List<String> queries = searchQueries(name, locationHints);
+        Stream<Supplier<List<Place>>> byRegion = queries.stream()
+                .limit(queries.size() - 1L)
+                .map(query -> () -> client.searchPlaces(query));
+        Stream<Supplier<List<Place>>> byName = Stream.of(() -> client.searchPlaces(name));
+        if (area.hasAddress()) {
+            return Stream.of(nearby, byRegion, byName).flatMap(Function.identity());
+        }
+        return Stream.of(byRegion, nearby, byName).flatMap(Function.identity());
     }
 
-    private List<Place> searchKeywords(String searchName, List<LocationHint> locationHints) {
-        for (String query : searchQueries(searchName, locationHints)) {
-            JsonNode response = requestPage(query);
-            List<Place> places = readPlaces(response.path("documents"));
-
-            if (!places.isEmpty()) {
-                return List.of(places.getFirst());
-            }
-        }
-
-        return List.of();
-    }
-
-    private List<Place> searchNearby(String searchName, Coordinate anchor) {
-        JsonNode response = requestNearby(searchName, anchor);
-        List<Place> places = readPlaces(response.path("documents"));
-        if (places.isEmpty()) {
+    // 주소가 여러 도시에 있으면 앞의 몇 곳만 찾아봐야 엉뚱한 도시일 때가 많다
+    private List<Coordinate> nearbyCenters(SearchArea area) {
+        if (area.hasScatteredAddress()) {
             return List.of();
         }
-        return List.of(places.getFirst());
+        return area.centers();
     }
 
-    private Coordinate softAnchor(List<LocationHint> locationHints) {
-        for (Basis basis : SOFT_ADDRESS_BASES) {
-            Coordinate coordinate = anchorCoordinate(locationHints, basis);
-            if (coordinate != null) {
-                return coordinate;
-            }
-        }
-        return null;
+    private List<Place> searchNear(String name, Coordinate center) {
+        return client.searchPlacesNear(name, center, SearchArea.RADIUS_METERS);
     }
 
-    private Coordinate anchorCoordinate(List<LocationHint> locationHints, Basis basis) {
-        for (LocationHint location : locationHints) {
-            if (location.type() != Type.ADDRESS || location.basis() != basis) {
-                continue;
-            }
-            Coordinate coordinate = geocode(location.value());
-            if (coordinate != null) {
-                return coordinate;
-            }
-        }
-        return null;
+    // 캡션의 이름이 등록된 이름과 많이 다르면 이름으로는 나오지 않는다. 같은 주소의 가게를 모두 보고 이름이 비슷한 곳을 찾는다.
+    private Optional<Place> searchAtAddress(SearchArea area, DomesticPlaceMatcher matcher) {
+        return area.findSpotAddress()
+                .map(client::searchPlaces)
+                .flatMap(matcher::findAtAddress);
     }
 
-    private Coordinate geocode(String address) {
-        String query = address.strip();
-        for (int attempt = 0; attempt <= ADDRESS_TRIM_ATTEMPTS && !query.isBlank(); attempt++) {
-            Coordinate coordinate = readCoordinate(requestAddress(query).path("documents"));
-            if (coordinate != null) {
-                return coordinate;
-            }
-            query = withoutLastWord(query);
-        }
-        return null;
+    private List<Place> allOf(List<List<Place>> searched) {
+        return searched.stream()
+                .flatMap(List::stream)
+                .toList();
     }
 
-    private String withoutLastWord(String query) {
-        int lastSpace = query.lastIndexOf(' ');
-        if (lastSpace < 0) {
-            return "";
-        }
-        return query.substring(0, lastSpace).strip();
-    }
-
-    private Coordinate readCoordinate(JsonNode documents) {
-        for (JsonNode document : documents) {
-            String latitude = optional(document, "y");
-            String longitude = optional(document, "x");
-            if (latitude != null && longitude != null) {
-                return new Coordinate(new BigDecimal(latitude), new BigDecimal(longitude));
-            }
-        }
-        return null;
+    private List<Place> nothingMatched(PlaceSearchHint hint, List<List<Place>> searched) {
+        searched.stream()
+                .filter(candidates -> !candidates.isEmpty())
+                .findFirst()
+                .ifPresent(candidates -> log.info("카카오 검색 결과에 이름과 위치가 맞는 장소가 없습니다. 단서={}, 첫 결과={}",
+                        hint.nameInCaption(), candidates.getFirst().profile().name().value()));
+        return List.of();
     }
 
     private List<String> searchQueries(String searchName, List<LocationHint> locationHints) {
@@ -225,12 +169,20 @@ public class KakaoDomesticPlaceSearcher implements DomesticPlaceSearcher {
     private List<String> getSearchNames(PlaceSearchHint hint) {
         List<String> names = new ArrayList<>();
         names.add(hint.nameInCaption().strip());
-        if (hint.nameSearchHint() != null) {
-            names.add(hint.nameSearchHint().strip());
-        }
+        hint.searchNames().stream()
+                .limit(MAX_SEARCH_NAMES)
+                .forEach(names::add);
+        names.add(shortenedName(hint.nameInCaption()));
         return names.stream()
+                .filter(name -> !name.isBlank())
                 .distinct()
                 .toList();
+    }
+
+    // 카카오는 지점 이름이나 "&", "|" 뒤의 이름이 등록된 이름과 다르면 0건을 준다. 그 부분을 떼고 찾고, 맞는 가게인지는 원문 이름으로 확인한다.
+    private String shortenedName(String name) {
+        String withoutBranch = new ComparableName(name).withoutBranch().original();
+        return NAME_SEPARATOR.split(withoutBranch, -1)[0].strip();
     }
 
     private List<String> regionCandidates(List<LocationHint> locationHints) {
@@ -319,127 +271,7 @@ public class KakaoDomesticPlaceSearcher implements DomesticPlaceSearcher {
         return district == null ? city : district;
     }
 
-    private JsonNode requestPage(String query) {
-        URI uri = UriComponentsBuilder.fromUri(apiEndpoint)
-                .queryParam("query", query)
-                .queryParam("size", PAGE_SIZE)
-                .queryParam("page", 1)
-                .build()
-                .encode()
-                .toUri();
-        return request(uri);
-    }
-
-    // 좌표 반경 안으로 결과를 좁힌다. 같은 이름의 다른 도시 지점이 먼저 오는 일을 막는다.
-    // 정렬은 카카오 기본값(정확도)을 둔다. 거리순으로 바꾸면 같은 건물의 다른 가게가 앞에 오는 일이 있었다.
-    private JsonNode requestNearby(String query, Coordinate anchor) {
-        URI uri = UriComponentsBuilder.fromUri(apiEndpoint)
-                .queryParam("query", query)
-                .queryParam("x", anchor.longitude().toPlainString())
-                .queryParam("y", anchor.latitude().toPlainString())
-                .queryParam("radius", NEARBY_RADIUS_METERS)
-                .queryParam("size", PAGE_SIZE)
-                .queryParam("page", 1)
-                .build()
-                .encode()
-                .toUri();
-        return request(uri);
-    }
-
-    // 주소 검색은 키워드 검색과 같은 경로 아래의 address.json이다.
-    private JsonNode requestAddress(String address) {
-        URI uri = UriComponentsBuilder.fromUri(apiEndpoint.resolve("address.json"))
-                .queryParam("query", address)
-                .queryParam("size", 1)
-                .build()
-                .encode()
-                .toUri();
-        return request(uri);
-    }
-
-    private JsonNode request(URI uri) {
-        try {
-            JsonNode response = restClient.get()
-                    .uri(uri)
-                    .header("Authorization", "KakaoAK " + properties.apiKey())
-                    .retrieve()
-                    .body(JsonNode.class);
-            if (response == null || !response.path("documents").isArray()) {
-                throw new ExtractionFailedException(ExtractionFailureReason.PROCESSING_FAILED);
-            }
-            return response;
-        } catch (RestClientException exception) {
-            throw new ExtractionFailedException(ExtractionFailureReason.PROCESSING_FAILED, exception);
-        }
-    }
-
-    private List<Place> readPlaces(JsonNode documents) {
-        Map<String, Place> places = new LinkedHashMap<>();
-
-        for (JsonNode document : documents) {
-            readPlace(document)
-                    .ifPresent(place -> places.putIfAbsent(place.externalSource().placeId(), place));
-        }
-        if (!documents.isEmpty() && places.isEmpty()) {
-            throw new ExtractionFailedException(ExtractionFailureReason.PROCESSING_FAILED);
-        }
-        return List.copyOf(places.values());
-    }
-
-    private Optional<Place> readPlace(JsonNode document) {
-        try {
-            PlaceExternalSource externalSource = PlaceExternalSource.kakao(required(document, "id"), optional(document, "place_url"));
-
-            PlaceProfile profile =
-                    new PlaceProfile(
-                            new PlaceName(
-                                    required(document, "place_name")
-                            ),
-                            new Address(
-                                    required(document, "address_name"),
-                                    optional(document, "road_address_name")
-                            ),
-                            new Coordinate(
-                                    new BigDecimal(
-                                            required(document, "y")
-                                    ),
-                                    new BigDecimal(
-                                            required(document, "x")
-                                    )
-                            ),
-                            optional(document, "category_name"),
-                            optional(document, "phone"),
-                            new PlaceThumbnail(null, null)
-                    );
-            return Optional.of(new Place(null, externalSource, profile));
-        } catch (IllegalArgumentException exception) {
-            return Optional.empty();
-        }
-    }
-
-    private String required(JsonNode document, String field) {
-        String value = optional(document, field);
-
-        if (value == null) {
-            throw new IllegalArgumentException("카카오 장소 검색 결과의 필수 필드가 비어 있습니다: " + field);
-        }
-        return value;
-    }
-
-    private String optional(JsonNode document, String field) {
-        String value = document.path(field).asString();
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value;
-    }
-
     private String normalize(String value) {
-        if (value == null) {
-            return "";
-        }
-        return Normalizer.normalize(value, Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[\\p{Z}\\p{P}\\p{S}\\s]", "");
+        return GooglePlaceCandidateFinder.normalize(value);
     }
 }

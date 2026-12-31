@@ -13,6 +13,8 @@ import com.yeogidam.media.extraction.infrastructure.GoogleDomesticPlaceSearcher;
 import com.yeogidam.media.extraction.infrastructure.GoogleOverseasPlaceSearcher;
 import com.yeogidam.media.extraction.infrastructure.GooglePlacesClient;
 import com.yeogidam.media.extraction.infrastructure.KakaoDomesticPlaceSearcher;
+import com.yeogidam.media.extraction.infrastructure.KakaoLocalClient;
+import com.yeogidam.media.extraction.infrastructure.SearchAreaFinder;
 import com.yeogidam.media.extraction.service.PlaceSearchRouter;
 import com.yeogidam.media.instagram.config.InstagramConfig;
 import com.yeogidam.media.instagram.domain.InstagramUrl;
@@ -97,11 +99,14 @@ class OverseasGoldenSetEvalTest {
         GooglePlacesProperties googleProperties = new GooglePlacesProperties(env.get("GOOGLE_PLACES_API_KEY"));
         GooglePlacesClient googlePlacesClient = new GooglePlacesClient(
                 config.googlePlacesRestClient(RestClient.builder()), googleProperties);
+        KakaoLocalClient kakaoLocalClient = new KakaoLocalClient(
+                config.kakaoLocalRestClient(RestClient.builder()),
+                new KakaoLocalProperties(env.get("KAKAO_CLIENT_ID")));
+        SearchAreaFinder areaFinder = new SearchAreaFinder(kakaoLocalClient);
         PlaceSearchRouter router = new PlaceSearchRouter(
-                new KakaoDomesticPlaceSearcher(config.kakaoLocalRestClient(RestClient.builder()),
-                        new KakaoLocalProperties(env.get("KAKAO_CLIENT_ID"))),
+                new KakaoDomesticPlaceSearcher(kakaoLocalClient, areaFinder),
                 new GoogleOverseasPlaceSearcher(googlePlacesClient),
-                new GoogleDomesticPlaceSearcher(googlePlacesClient));
+                new GoogleDomesticPlaceSearcher(googlePlacesClient, areaFinder));
         System.out.println("Google Places 키: " + (googleProperties.enabled() ? "있음" : "없음(해외 단서와 카카오가 못 찾은 국내 단서는 찾지 못한 것으로 끝남)"));
 
         List<OverseasCase> cases = readCases();
@@ -419,7 +424,7 @@ class OverseasGoldenSetEvalTest {
     record HintView(String name, String searchName, String countryCode) {
 
         static HintView of(PlaceSearchHint hint) {
-            return new HintView(hint.nameInCaption(), hint.nameSearchHint(), hint.countryCode());
+            return new HintView(hint.nameInCaption(), String.join(", ", hint.searchNames()), hint.countryCode());
         }
 
         boolean isDomestic() {
