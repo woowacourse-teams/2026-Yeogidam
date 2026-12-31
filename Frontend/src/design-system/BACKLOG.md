@@ -55,7 +55,7 @@ README에 역할이 없어서 가장 가까운 토큰으로 바꾼 값입니다.
 | `#efeff5`, `#eeeff5`                      | 릴스 처리 중 진행 바 트랙·스켈레톤                  | `bg.toggle`                                                                          |
 | `#34c759`                                 | 히스토리 "성공" 배지 테두리·글자                    | `status.success.marker` (초록 → 보라. README에서 success는 "최근 공유 전용")         |
 | `#1a1a2e` 20%                             | 히스토리 화면 아래 홈 인디케이터 모양 막대          | `text.primary` (투명도 그대로)                                                       |
-| `#1a1a2e` 15%                             | 지도 시트 손잡이 (`BottomSheetFrame`)               | `text.primary` (투명도 그대로)                                                       |
+| `#1a1a2e` 15%                             | 지도 시트 손잡이 (`MapBottomSheet`)                 | `text.primary` (투명도 그대로)                                                       |
 | 장소 주소 9                               | 히스토리 성공 상세의 장소 카드 주소                 | `caption2` 11 (Figma 최소 크기)                                                      |
 | `#f5f3ee`                                 | 마이페이지 프로필 아래 굵은 구분 띠                 | `bg.highlight` (베이지 → 연보라)                                                     |
 | `#d6d8e2`, `#9ca3af`                      | 마이페이지 비활성 버튼 바탕 (프로필 저장, 회원탈퇴) | `border.default` (README에 비활성 버튼 규칙 없음)                                    |

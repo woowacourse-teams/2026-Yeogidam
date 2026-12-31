@@ -1,4 +1,4 @@
-import {getPlaceResultEmptyState} from '../src/pages/map/components/SavedPlaceList';
+import {getPlaceResultEmptyState} from '../src/pages/map/components/PlaceList';
 
 // 저장 장소를 다 불러왔고 지도 영역도 아는, 장소가 있는 장소 탭에서 시작합니다.
 const base = {

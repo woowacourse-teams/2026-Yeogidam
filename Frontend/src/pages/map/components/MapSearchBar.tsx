@@ -4,25 +4,28 @@ import { StyleSheet, View } from 'react-native';
 import { SEARCH_BAR_TOP_GAP, SearchBar } from '../../../components/SearchBar';
 import type { SearchKeywordStore } from '../searchKeywordStore';
 
-type MapSearchBarProps = Omit<React.ComponentProps<typeof SearchBar>, 'value'> & {
+type MapSearchBarProps = Omit<
+  React.ComponentProps<typeof SearchBar>,
+  'value'
+> & {
   keywordStore: SearchKeywordStore;
   /** 상태 표시줄 높이입니다. 검색창은 그 아래 SEARCH_BAR_TOP_GAP만큼 띄워 둡니다. */
   topInset: number;
-  /** 검색을 지운 상태를 보여 주는 뒤로 가기 미리보기에서는 빈 검색창을 그립니다. */
-  clearsSearch?: boolean;
 };
 
 /** 검색어를 직접 구독해 입력할 때 검색창만 다시 그립니다. */
 export function MapSearchBar({
   keywordStore,
   topInset,
-  clearsSearch = false,
   ...props
 }: MapSearchBarProps) {
-  const keyword = useSyncExternalStore(keywordStore.subscribe, keywordStore.get);
+  const keyword = useSyncExternalStore(
+    keywordStore.subscribe,
+    keywordStore.get,
+  );
   return (
     <View style={[styles.overlay, { top: topInset + SEARCH_BAR_TOP_GAP }]}>
-      <SearchBar {...props} value={clearsSearch ? '' : keyword} />
+      <SearchBar {...props} value={keyword} />
     </View>
   );
 }

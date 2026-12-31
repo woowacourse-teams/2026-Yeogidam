@@ -15,7 +15,7 @@ import type {RecentSharesSnapshot} from '../src/entities/content/recent-shares-p
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
 import {MapScreen} from '../src/pages/map/MapScreen';
-import {MapSheetStackSection} from '../src/pages/map/components/MapSheetStackSection';
+import {MapBottomSheet} from '../src/pages/map/components/MapBottomSheet';
 import {recordRenderMetric} from '../test-utils/renderMetrics';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -67,29 +67,10 @@ jest.mock('../src/lib/location-permission', () => ({
   checkLocationPermission: jest.fn(() => Promise.resolve(false)),
   ensureLocationPermission: jest.fn(() => Promise.resolve(false)),
 }));
-// 실제 시트처럼 지도와, 뒤로 가기 미리보기·지금 화면 두 페이지를 그립니다.
-jest.mock('../src/pages/map/components/MapSheetStackSection', () => {
-  const page = {
-    isDetail: false,
-    isExpanded: false,
-    place: null,
-    sheetHeight: 300,
-    sheetBottomOffset: 0,
-    sheetVisibleHeight: 300,
-    translateY: 0,
-  };
-  return {
-    COLLAPSED_SHEET_HEIGHT: 100,
-    LIST_TOP_GAP: 0,
-    MapSheetStackSection: jest.fn(({renderMap, renderPage}) => (
-      <>
-        {renderMap?.(page)}
-        {renderPage(null, {...page, isBackPreview: true})}
-        {renderPage(null, page)}
-      </>
-    )),
-  };
-});
+// 지도·검색창은 MapScreen이 직접 그리므로, 시트(MapBottomSheet)는 몇 번 그려지는지만 셉니다.
+jest.mock('../src/pages/map/components/MapBottomSheet', () => ({
+  MapBottomSheet: jest.fn(() => null),
+}));
 jest.mock('../spec/GoogleMapNativeComponent', () => jest.fn(() => null));
 
 const poller = jest.requireMock('../src/entities/content/recent-shares-poller') as {
@@ -171,7 +152,7 @@ test(`장소 ${PLACE_COUNT}곳이 그대로일 때 공유 완료를 감지해 �
   await emit([completedReel('reel-old')]);
   await wait(AFTER_COMPLETION_MS);
   const fetchesBefore = jest.mocked(getSavedPlaces).mock.calls.length;
-  jest.mocked(MapSheetStackSection).mockClear();
+  jest.mocked(MapBottomSheet).mockClear();
   jest.mocked(GoogleMapNativeComponent).mockClear();
   profile.commits = 0;
 
@@ -183,7 +164,7 @@ test(`장소 ${PLACE_COUNT}곳이 그대로일 때 공유 완료를 감지해 �
 
   const fetches = jest.mocked(getSavedPlaces).mock.calls.length - fetchesBefore;
   recordRenderMetric('map.savedPlacesPoll.commits', '지도 폴링 2번(변화 없음·새 완료) 중 React 커밋', profile.commits);
-  recordRenderMetric('map.savedPlacesPoll.sheetRenders', '지도 폴링 2번(변화 없음·새 완료) 중 바텀시트 렌더', jest.mocked(MapSheetStackSection).mock.calls.length);
+  recordRenderMetric('map.savedPlacesPoll.sheetRenders', '지도 폴링 2번(변화 없음·새 완료) 중 바텀시트 렌더', jest.mocked(MapBottomSheet).mock.calls.length);
   recordRenderMetric('map.savedPlacesPoll.mapRenders', '지도 폴링 2번(변화 없음·새 완료) 중 지도 렌더', jest.mocked(GoogleMapNativeComponent).mock.calls.length);
   recordRenderMetric('map.savedPlacesPoll.fetches', '지도 폴링 2번(변화 없음·새 완료) 중 저장 장소 요청', fetches);
 

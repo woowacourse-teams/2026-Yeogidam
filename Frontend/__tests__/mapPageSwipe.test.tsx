@@ -5,20 +5,34 @@ import {
   FlatList,
   PanResponder,
   Text,
-  View,
   type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { Place } from '../src/entities/place/types';
 import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
+import { MapBottomSheet } from '../src/pages/map/components/MapBottomSheet';
+import type { SheetListControl } from '../src/pages/map/components/SheetList';
+import { FolderDetailSection } from '../src/pages/map/components/FolderDetailSection';
+import type { FolderListItem } from '../src/pages/map/components/FolderListSection';
+import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderToggle';
+import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
+import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
+import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
 import {
-  MapSheetStackSection,
-  type MapPageState,
-} from '../src/pages/map/components/MapSheetStackSection';
+  getMapSheetLayout,
+  SHEET_CORNER_RADIUS,
+} from '../src/pages/map/mapSheetLayout';
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 import * as placeBookmark from '../src/pages/place-detail/usePlaceBookmark';
 import * as infoApi from '../src/entities/info/api';
+import {
+  findPlaceDetailLayer,
+  getMapLayerKeys,
+  type MapLayer,
+  type MapPlaceDetailLayer,
+  type SheetSnapIndex,
+} from '../src/pages/map/mapPages';
 
 jest.mock('posthog-react-native', () => ({ usePostHog: () => null }));
 jest.mock('../src/components/SearchBar', () => ({
@@ -33,8 +47,8 @@ jest.mock(
   () => ({ PlaceDetailActionSheet: () => null }),
 );
 // 폴더 페이지는 어느 화면에 무엇이 그려지는지만 보도록 글자로 바꿉니다.
-jest.mock('../src/pages/map/components/BottomSheetViewToggle', () => ({
-  BottomSheetViewToggle: () => {
+jest.mock('../src/pages/map/components/PlaceFolderToggle', () => ({
+  PlaceFolderToggle: () => {
     const { Text: MockText } = require('react-native');
     return <MockText>폴더 목록</MockText>;
   },
@@ -62,30 +76,162 @@ const place: Place = {
   fullAddress: '서울 광진구',
 };
 const places = [place];
-const guestReelsByPlace = { one: [] };
-const renderPage = (sheet: React.ReactNode, page: MapPageState) => (
-  <View testID={`map-frame-${page.isDetail ? 'detail' : 'list'}`}>
-    <Text>지도 배경</Text>
-    <Text>검색창</Text>
-    {sheet}
-    <Text>하단 메뉴</Text>
-  </View>
-);
+const defaultGuestReelsByPlace = { one: [] as [] };
+const valueOf = (value: Animated.Value) =>
+  (value as unknown as { __getValue: () => number }).__getValue();
+type SheetControls = {
+  openPlace: (target: Place) => void;
+  setSnapIndex: (snapIndex: SheetSnapIndex) => void;
+  translateY: Animated.Value;
+};
+// MapScreen처럼 열린 장소 상세, 시트 높이 단계와 위치 값을 들고
+// 시트(MapBottomSheet) 안에 스택과 목록 · 폴더 상세 · 장소 상세를 그립니다.
+function ControlledSheet({
+  initialSnapIndex = 1,
+  controls,
+  onCloseFolder,
+  guestReelsByPlace = defaultGuestReelsByPlace,
+  sheetView,
+  onChangeSheetView,
+  openedFolder = null,
+}: {
+  initialSnapIndex?: SheetSnapIndex;
+  controls?: { current: SheetControls | null };
+  onCloseFolder?: () => void;
+  /** null이면 회원입니다(시드 게시물을 넘기지 않습니다). */
+  guestReelsByPlace?: Record<string, []> | null;
+  sheetView?: PlaceFolderView;
+  onChangeSheetView?: (view: PlaceFolderView) => void;
+  openedFolder?: FolderListItem | null;
+}) {
+  const [snapIndex, setSnapIndex] = React.useState(initialSnapIndex);
+  const [placeLayers, setPlaceLayers] = React.useState<MapLayer[]>([]);
+  const openedPlace = findPlaceDetailLayer(placeLayers);
+  const [translateY] = React.useState(() => new Animated.Value(0));
+  const listScroll = useSheetListScrollMemory();
+  // 화면 높이 800, 하단 탭 80인 화면입니다.
+  const layout = getMapSheetLayout({
+    pageHeight: 800,
+    topInset: 0,
+    bottomTabOffset: 80,
+    detailBottomOffset: 0,
+    isDetail: openedPlace !== null,
+  });
+  const openPlace = (
+    target: Place,
+    viewContext: MapPlaceDetailLayer['viewContext'] = null,
+  ) => {
+    setPlaceLayers([{ kind: 'placeDetail', place: target, viewContext }]);
+    setSnapIndex(1);
+  };
+  // MapScreen처럼 맨 위 페이지를 닫습니다: 장소 상세가 있으면 그것을, 없으면 폴더 상세를.
+  // 높이 단계는 바꾸지 않습니다(지금 높이 그대로).
+  const popLayer = () => {
+    if (openedPlace) {
+      setPlaceLayers([]);
+      return;
+    }
+    onCloseFolder?.();
+  };
+  if (controls) controls.current = { openPlace, setSnapIndex, translateY };
+  // 폴더는 테스트가 openedFolder로 열고 닫으므로 그 값으로 폴더 상세 레이어를 깝니다.
+  const layerKeys = getMapLayerKeys([
+    ...(openedFolder
+      ? [{ kind: 'folderDetail' as const, folderId: openedFolder.id }]
+      : []),
+    ...placeLayers,
+  ]);
+  const selectPlace = (target: Place) => {
+    listScroll.rememberBeforeOpen();
+    openPlace(target);
+  };
+  return (
+    <MapBottomSheet
+      layout={layout}
+      translateY={translateY}
+      snapIndex={snapIndex}
+      onSnapChange={setSnapIndex}
+      hasDetail={openedPlace !== null}
+    >
+      {sheet => {
+        const renderListPage = (preview = false) => {
+          const showsBackFolder = preview && openedFolder !== null;
+          const listControl: SheetListControl = {
+            scrollEnabled: snapIndex !== 2,
+            bottomPadding: 92 + layout.snapOffsets[snapIndex],
+            onRowPressIn: sheet.onInteractivePressIn,
+            scrollMemoryProps: listScroll.getScrollMemoryProps(preview),
+          };
+          return !showsBackFolder && openedFolder ? (
+            <FolderDetailSection
+              folder={openedFolder}
+              places={places}
+              onSelectPlace={selectPlace}
+              onDeleted={() => undefined}
+              listControl={listControl}
+              emptyState={{ kind: 'noSavedPlaces', category: null }}
+            />
+          ) : (
+            <PlaceFolderList
+              sheetView={sheetView}
+              onChangeSheetView={onChangeSheetView}
+              showsFolders={showsBackFolder || sheetView === 'folders'}
+              places={places}
+              emptyState={{ kind: 'noSavedPlaces', category: null }}
+              onSelectPlace={selectPlace}
+              onOpenFolder={() => undefined}
+              listControl={listControl}
+            />
+          );
+        };
+        return (
+          <SwipeBackStack
+            activeKey={layerKeys.activeKey}
+            backKey={layerKeys.backKey}
+            onSwipeStart={sheet.redraw}
+            transitionKey={snapIndex}
+            onBack={popLayer}
+            enabled
+            appearance="sheet"
+            topCornerRadius={SHEET_CORNER_RADIUS}
+            screens={[
+              {
+                key: 'placeFolderList',
+                content: renderListPage(openedFolder !== null),
+              },
+              ...(openedFolder
+                ? [{ key: 'folderDetail', content: renderListPage() }]
+                : []),
+              ...(openedPlace
+                ? [
+                    {
+                      key: 'placeDetail',
+                      content: (
+                        <PlaceDetailSection
+                          place={openedPlace.place}
+                          viewContext={openedPlace.viewContext}
+                          guestReelsByPlace={guestReelsByPlace ?? undefined}
+                          onBack={popLayer}
+                          detailBottomOffset={0}
+                          sheet={sheet.detail}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        );
+      }}
+    </MapBottomSheet>
+  );
+}
 async function render(
-  overrides: Partial<React.ComponentProps<typeof MapSheetStackSection>> = {},
+  overrides: React.ComponentProps<typeof ControlledSheet> = {},
 ) {
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
-    renderer = TestRenderer.create(
-      <MapSheetStackSection
-        pageHeight={800}
-        bottomTabOffset={80}
-        places={places}
-        guestReelsByPlace={guestReelsByPlace}
-        renderPage={renderPage}
-        {...overrides}
-      />,
-    );
+    renderer = TestRenderer.create(<ControlledSheet {...overrides} />);
   });
   return renderer;
 }
@@ -113,59 +259,32 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('핀 상세 진입과 복귀 중 공유 지도는 한 인스턴스를 유지한다', async () => {
-  const mount = jest.fn();
-  const unmount = jest.fn();
-  function NativeMap({ selectedId }: { selectedId: string | null }) {
-    React.useEffect(() => {
-      mount();
-      return () => unmount();
-    }, []);
-    return <View testID="shared-map" accessibilityLabel={selectedId ?? ''} />;
-  }
-  const renderer = await render({
-    renderMap: page => <NativeMap selectedId={page.place?.id ?? null} />,
-  });
-  const map = renderer.root.findByType(NativeMap);
-  expect(
-    renderer.root.findByType(SwipeBackStack).findAllByType(NativeMap),
-  ).toHaveLength(0);
-  for (let entry = 0; entry < 2; entry += 1) {
-    await openDetail(renderer);
-    expect(renderer.root.findByType(NativeMap)).toBe(map);
-    expect(map.props.selectedId).toBe(place.id);
-    await act(async () =>
-      renderer.root.findByType(SwipeBackStack).props.onBack(),
-    );
-    expect(renderer.root.findByType(NativeMap)).toBe(map);
-    expect(map.props.selectedId).toBeNull();
-  }
-  expect(mount).toHaveBeenCalledTimes(1);
-  expect(unmount).not.toHaveBeenCalled();
-  await act(async () => renderer.unmount());
-  expect(unmount).toHaveBeenCalledTimes(1);
-});
-
-test('스와이프 레이어가 지도·검색창·시트·하단 메뉴 전체를 포함하고 목록 인스턴스를 유지한다', async () => {
+test('시트 틀은 하나이고 스택은 그 안에서 내용만 쌓으며 목록 인스턴스를 유지한다', async () => {
   const renderer = await render();
   const originalList = renderer.root.findByType(FlatList);
   await openDetail(renderer);
-  const stack = renderer.root.findByType(SwipeBackStack);
-  expect(stack.props.activeKey).toBe('detail');
-  expect(stack.props.backKey).toBe('list');
-  const foreground = renderer.root.findByProps({
-    testID: 'back-screen-detail',
-  });
-  expect(foreground.findByProps({ testID: 'map-frame-detail' })).toBeDefined();
+  const frames = renderer.root.findAllByType(MapBottomSheet);
+  expect(frames).toHaveLength(1);
+  const stack = frames[0].findByType(SwipeBackStack);
+  expect(stack.props.activeKey).toBe('placeDetail');
+  expect(stack.props.backKey).toBe('placeFolderList');
+  // 손잡이는 틀에 있어 스와이프해도 밀리지 않습니다.
   expect(
-    foreground.findAllByType(Text).map(node => node.props.children),
-  ).toEqual(expect.arrayContaining(['지도 배경', '검색창', '하단 메뉴']));
+    stack.findAllByProps({ accessibilityLabel: '검색 결과 펼치기' }),
+  ).toHaveLength(0);
+  expect(
+    renderer.root
+      .findByProps({ testID: 'back-screen-placeDetail' })
+      .findAllByType(PlaceDetailContent),
+  ).toHaveLength(1);
   await act(async () => stack.props.onBack());
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
+  );
   expect(renderer.root.findByType(FlatList)).toBe(originalList);
   await openDetail(renderer);
   expect(
-    renderer.root.findByProps({ testID: 'back-screen-detail' }).props
+    renderer.root.findByProps({ testID: 'back-screen-placeDetail' }).props
       .pointerEvents,
   ).toBe('auto');
   await act(async () => renderer.unmount());
@@ -175,15 +294,8 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
   function FolderFlow() {
     const [opened, setOpened] = React.useState(true);
     return (
-      <MapSheetStackSection
-        pageHeight={800}
-        bottomTabOffset={80}
-        places={places}
-        guestReelsByPlace={guestReelsByPlace}
-        renderPage={renderPage}
-        pageBackAvailable={opened}
-        pageBackStateKey={opened ? 'folder-one' : ''}
-        onPageBack={() => setOpened(false)}
+      <ControlledSheet
+        onCloseFolder={() => setOpened(false)}
         sheetView="folders"
         onChangeSheetView={() => undefined}
         openedFolder={
@@ -200,9 +312,11 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
   });
 
   const stack = renderer.root.findByType(SwipeBackStack);
-  expect(stack.props.activeKey).toBe('folder-detail');
-  expect(stack.props.backKey).toBe('list');
-  const listScreen = renderer.root.findByProps({ testID: 'back-screen-list' });
+  expect(stack.props.activeKey).toBe('folderDetail');
+  expect(stack.props.backKey).toBe('placeFolderList');
+  const listScreen = renderer.root.findByProps({
+    testID: 'back-screen-placeFolderList',
+  });
   expect(
     listScreen.findAllByType(Text).map(node => node.props.children),
   ).toContain('폴더 목록 내용');
@@ -210,103 +324,71 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
     listScreen.findAllByType(Text).map(node => node.props.children),
   ).not.toContain('폴더 상세');
 
-  const detailHandle = renderer.root
-    .findByProps({ testID: 'back-screen-folder-detail' })
-    .findByProps({ accessibilityLabel: '검색 결과 펼치기' });
-  await act(async () => detailHandle.props.onPress());
-  expect(renderer.root.findByType(SwipeBackStack).props.backKey).toBe(
-    'state-back',
-  );
-  const heightPreview = renderer.root.findByProps({
-    testID: 'back-screen-state-back',
+  const detailHandle = renderer.root.findByProps({
+    accessibilityLabel: '검색 결과 펼치기',
   });
+  await act(async () => detailHandle.props.onPress());
+  // 높이만 바뀌는 뒤로가기는 없으므로, 펼쳐도 뒤에는 목록이 깔립니다.
+  expect(renderer.root.findByType(SwipeBackStack).props.backKey).toBe(
+    'placeFolderList',
+  );
   expect(
-    heightPreview.findAllByType(Text).map(node => node.props.children),
-  ).toContain('폴더 상세');
-  await act(async () =>
-    renderer.root.findByType(SwipeBackStack).props.onBack(),
-  );
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
-    'folder-detail',
-  );
+    renderer.root.findAllByProps({ testID: 'back-screen-state-back' }),
+  ).toHaveLength(0);
 
   await openDetail(renderer);
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
-    'detail',
+    'placeDetail',
   );
   expect(renderer.root.findByType(SwipeBackStack).props.backKey).toBe(
-    'folder-detail',
+    'folderDetail',
   );
   await act(async () =>
     renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
-    'folder-detail',
+    'folderDetail',
   );
 
   await act(async () =>
     renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
-  expect(renderer.root.findByProps({ testID: 'back-screen-list' })).toBe(
-    listScreen,
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
   );
   expect(
-    renderer.root.findAllByProps({ testID: 'back-screen-folder-detail' }),
+    renderer.root.findByProps({ testID: 'back-screen-placeFolderList' }),
+  ).toBe(listScreen);
+  expect(
+    renderer.root.findAllByProps({ testID: 'back-screen-folderDetail' }),
   ).toHaveLength(0);
   await act(async () => renderer.unmount());
 });
 
-test('중간 높이에서 펼친 상세의 첫 뒤로가기는 기존 <와 동일하게 시트 높이만 복원한다', async () => {
+test('펼친 상세에서 뒤로가기하면 높이를 거치지 않고 바로 닫힌다', async () => {
   const renderer = await render();
   await openDetail(renderer);
-  if (renderer.root.findByType(SwipeBackStack).props.backKey === 'state-back') {
-    await act(async () =>
-      renderer.root.findByType(PlaceDetailContent).props.onBack(),
-    );
-  }
-  const detailFrame = renderer.root.findByProps({ testID: 'map-frame-detail' });
-  const handle = detailFrame.findByProps({
+  const handle = renderer.root.findByProps({
     accessibilityLabel: '검색 결과 펼치기',
   });
   await act(async () => handle.props.onPress());
   const expandedStack = renderer.root.findByType(SwipeBackStack);
   expect(expandedStack.props.enabled).toBe(true);
-  expect(expandedStack.props.backKey).toBe('state-back');
-  const preview = renderer.root.findByProps({
-    testID: 'back-screen-state-back',
-  });
-  expect(preview.findByProps({ testID: 'map-frame-detail' })).toBeDefined();
-  expect(preview.findAllByType(Text).map(node => node.props.children)).toEqual(
-    expect.arrayContaining(['지도 배경', '검색창', '하단 메뉴']),
-  );
-  const detail = renderer.root
-    .findByProps({ testID: 'back-screen-detail' })
-    .findByType(PlaceDetailContent);
-  const oldTransition = expandedStack.props.transitionKey;
-  await act(async () => expandedStack.props.onBack());
-  expect(renderer.root.findByType(SwipeBackStack).props.transitionKey).not.toBe(
-    oldTransition,
-  );
+  expect(expandedStack.props.activeKey).toBe('placeDetail');
+  expect(expandedStack.props.backKey).toBe('placeFolderList');
   expect(
-    renderer.root
-      .findByProps({ testID: 'back-screen-detail' })
-      .findByType(PlaceDetailContent),
-  ).toBe(detail);
+    renderer.root.findAllByProps({ testID: 'back-screen-state-back' }),
+  ).toHaveLength(0);
+  await act(async () => expandedStack.props.onBack());
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
-    'detail',
+    'placeFolderList',
   );
-  expect(renderer.root.findByType(SwipeBackStack).props.enabled).toBe(true);
-  await act(async () =>
-    renderer.root.findByType(SwipeBackStack).props.onBack(),
-  );
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
   await act(async () => renderer.unmount());
 });
 
 test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카테고리 칩 아래에서 멈춘다', async () => {
   const create = jest.spyOn(PanResponder, 'create');
-  // 시트가 자기 위치 값을 만들므로, 모든 Animated.Value의 setValue를 엿봅니다.
+  // 시트 위치 값은 감싸개가 만들므로, 모든 Animated.Value의 setValue를 엿봅니다.
   const setValue = jest.spyOn(Animated.Value.prototype, 'setValue');
   const renderer = await render();
   const handlers = create.mock.calls[0][0];
@@ -322,56 +404,43 @@ test('목록을 끝까지 드래그해도 전체 페이지가 되지 않고 카�
   expect(setValue).toHaveBeenLastCalledWith(listTop);
   await act(async () => handlers.onPanResponderTerminate?.(event, pan));
   const stack = renderer.root.findByType(SwipeBackStack);
-  expect(stack.props.transitionKey).toBe('0:');
-  expect(stack.props.backKey).toBe('state-back');
-  expect(stack.props.gestureRegion.top).toBe(listTop);
+  expect(stack.props.transitionKey).toBe(0);
+  // 쌓인 페이지가 없으면 목록에서 스와이프해도 할 일이 없습니다.
+  expect(stack.props.backKey).toBeNull();
   await act(async () => renderer.unmount());
 });
 
-test('접힌 목록에서 마커 상세를 열어도 뒤 목록은 복귀 높이에 고정되고 복귀 후 내려가지 않는다', async () => {
-  const renderer = await render();
-  const props = renderer.root.findByType(MapSheetStackSection)
-    .props as React.ComponentProps<typeof MapSheetStackSection>;
-  await act(async () =>
-    renderer.update(<MapSheetStackSection {...props} collapseSignal={1} />),
-  );
-  const getListTranslation = () => {
-    const stack = renderer.root.findByType(SwipeBackStack);
-    const frame = stack.props.screens.find(
-      (screen: { key: string }) => screen.key === 'list',
-    ).content;
-    // renderPage가 받은 시트(BottomSheetFrame)의 위치 값입니다.
-    const sheet = frame.props.children[2];
-    return sheet.props.translateY;
-  };
-  const listTranslation = getListTranslation();
-  expect(listTranslation.__getValue()).toBe(585);
-  await act(async () =>
-    renderer.update(
-      <MapSheetStackSection
-        {...props}
-        collapseSignal={1}
-        openPlace={place}
-        openPlaceSignal={1}
-      />,
-    ),
-  );
+test('상세를 닫으면 목록은 지금 높이 그대로 보이고, 접힌 상세를 닫으면 하단 탭 높이만큼 올라간다', async () => {
+  const controls: { current: SheetControls | null } = { current: null };
+  const renderer = await render({ initialSnapIndex: 2, controls });
+  const sheetY = () => valueOf(controls.current!.translateY);
+  // 접힌 목록: 800 - 하단 탭 80 - 접힌 높이(손잡이 44 + 91)
+  expect(sheetY()).toBe(585);
+  // 지도에서 핀을 누른 것처럼 MapScreen 쪽에서 상세를 엽니다. 상세는 중간 높이로 열립니다.
+  await act(async () => controls.current?.openPlace(place));
   expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
-    'detail',
+    'placeDetail',
   );
-  // Check the native node, not only the numeric destination passed to render.
-  expect(getListTranslation()).toBe(listTranslation);
-  expect(listTranslation.__getValue()).toBe(585);
-  const springsBeforeBack = jest.mocked(Animated.spring).mock.calls.length;
+  const middle = sheetY();
+  expect(middle).toBeCloseTo(800 * 0.42);
+  // 상세를 연 높이(접힘)로 돌아가지 않고 지금 높이(중간) 그대로 목록을 보여 줍니다.
   await act(async () =>
     renderer.root.findByType(SwipeBackStack).props.onBack(),
   );
-  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe('list');
-  expect(getListTranslation()).toBe(listTranslation);
-  expect(listTranslation.__getValue()).toBe(585);
-  expect(jest.mocked(Animated.spring).mock.calls.length).toBe(
-    springsBeforeBack,
+  expect(renderer.root.findByType(SwipeBackStack).props.activeKey).toBe(
+    'placeFolderList',
   );
+  expect(sheetY()).toBe(middle);
+
+  await act(async () => controls.current?.openPlace(place));
+  await act(async () => controls.current?.setSnapIndex(2));
+  // 접힌 상세: 하단 탭이 숨어 화면 바닥 위로 접힌 높이만큼 보입니다.
+  expect(sheetY()).toBe(800 - 135);
+  await act(async () =>
+    renderer.root.findByType(SwipeBackStack).props.onBack(),
+  );
+  // 목록은 하단 탭 위로 보여야 하므로 탭 높이만큼 올라갑니다.
+  expect(sheetY()).toBe(585);
   await act(async () => renderer.unmount());
 });
 
@@ -386,7 +455,7 @@ test('장소 상세의 북마크 해제 버튼은 안내 창 없이 바로 해�
   });
   jest.spyOn(infoApi, 'getPlaceReels').mockResolvedValue([]);
   // 회원: 시드 게시물을 넘기지 않습니다.
-  const renderer = await render({ guestReelsByPlace: undefined });
+  const renderer = await render({ guestReelsByPlace: null });
   await openDetail(renderer);
   const detail = renderer.root.findAllByType(PlaceDetailContent)[0];
   expect(detail.props.onPressDelete).toBeDefined();

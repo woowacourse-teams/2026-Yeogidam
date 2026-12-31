@@ -6,7 +6,7 @@ import {
   PlaceListRow,
 } from '../../../components/place/PlaceListRow';
 import type { Place } from '../../../entities/place/types';
-import type { RenderBottomSheetList } from './BottomSheetList';
+import { SheetList, type SheetListControl } from './SheetList';
 
 /**
  * 장소 목록이 비었을 때 왜 비었는지입니다. MapScreen이 이유와 순서를 정합니다.
@@ -71,66 +71,69 @@ export function getPlaceResultEmptyState({
 }
 
 // 저장한 장소를 한 줄씩 보여 주고, 없으면 왜 없는지 안내합니다.
-// 장소 탭과 열린 폴더가 같이 씁니다. 스크롤·여백·스크롤 기억은 시트가 건넨 renderList가 맡습니다.
-export function SavedPlaceList({
+// 장소 탭과 열린 폴더가 같이 씁니다. 스크롤·여백·스크롤 기억은 시트 목록 틀(SheetList)이 시트 값으로 맡습니다.
+export function PlaceList({
   places,
   onSelectPlace,
-  renderList,
+  listControl,
   emptyState,
 }: {
   places: readonly Place[];
-  // 장소를 누르면 시트가 상세를 엽니다. position은 1부터 셉니다.
+  // 장소를 누르면 MapScreen이 상세를 엽니다. position은 1부터 셉니다.
   onSelectPlace: (place: Place, position: number) => void;
-  // 시트가 건네는 목록 틀입니다. 시트 상태(스크롤·여백·스크롤 기억)는 시트가 채워 두어, 여기서는 데이터와 줄 모양만 줍니다.
-  renderList: RenderBottomSheetList;
+  // 시트 목록 틀(SheetList)에 넘길 시트 값(스크롤·여백·스크롤 기억)입니다. 여기서는 데이터와 줄 모양만 줍니다.
+  listControl: SheetListControl;
   // 목록이 비었을 때 왜 비었는지입니다. 이 값대로 안내합니다.
   emptyState: PlaceResultEmptyState;
 }) {
-  return renderList({
-    data: places,
-    keyExtractor: place => place.id,
-    getItemLayout: (_, index) => ({
-      length: PLACE_LIST_ROW_HEIGHT,
-      offset: PLACE_LIST_ROW_HEIGHT * index,
-      index,
-    }),
-    contentContainerStyle: styles.list,
-    // 상세에서 돌아올 때 스크롤 위치를 되살립니다. 장소 탭과 열린 폴더는 동시에 그려지지 않습니다.
-    remembersScroll: true,
-    renderItem: ({ item: place, index, onRowPressIn }) => (
-      <PlaceListRow
-        accessibilityRole="button"
-        accessibilityLabel={`${place.name} 상세 보기`}
-        address={place.fullAddress || place.address}
-        category={place.category}
-        image={place.image}
-        name={place.name}
-        onPress={() => onSelectPlace(place, index + 1)}
-        onPressIn={onRowPressIn}
-      />
-    ),
-    ListEmptyComponent: (
-      <View style={styles.emptyResult}>
-        {emptyState.kind === 'areaUpdating' ? (
-          <Text style={styles.emptyResultText}>
-            현재 지도 영역을 확인하고 있어요.
-          </Text>
-        ) : emptyState.kind === 'loading' ? (
-          <Text style={styles.emptyResultText}>
-            저장한 장소를 불러오고 있어요.
-          </Text>
-        ) : emptyState.kind === 'loadFailed' ? (
-          <Text style={styles.emptyResultText}>
-            저장한 장소를 불러오지 못했어요.
-          </Text>
-        ) : (
-          <FadeInOnChange key={JSON.stringify(emptyState)}>
-            <PlaceResultEmptyMessage emptyState={emptyState} />
-          </FadeInOnChange>
-        )}
-      </View>
-    ),
-  });
+  return (
+    <SheetList
+      control={listControl}
+      data={places}
+      keyExtractor={place => place.id}
+      getItemLayout={(_, index) => ({
+        length: PLACE_LIST_ROW_HEIGHT,
+        offset: PLACE_LIST_ROW_HEIGHT * index,
+        index,
+      })}
+      contentContainerStyle={styles.list}
+      // 상세에서 돌아올 때 스크롤 위치를 되살립니다. 장소 탭과 열린 폴더는 동시에 그려지지 않습니다.
+      remembersScroll={true}
+      renderItem={({ item: place, index, onRowPressIn }) => (
+        <PlaceListRow
+          accessibilityRole="button"
+          accessibilityLabel={`${place.name} 상세 보기`}
+          address={place.fullAddress || place.address}
+          category={place.category}
+          image={place.image}
+          name={place.name}
+          onPress={() => onSelectPlace(place, index + 1)}
+          onPressIn={onRowPressIn}
+        />
+      )}
+      ListEmptyComponent={
+        <View style={styles.emptyResult}>
+          {emptyState.kind === 'areaUpdating' ? (
+            <Text style={styles.emptyResultText}>
+              현재 지도 영역을 확인하고 있어요.
+            </Text>
+          ) : emptyState.kind === 'loading' ? (
+            <Text style={styles.emptyResultText}>
+              저장한 장소를 불러오고 있어요.
+            </Text>
+          ) : emptyState.kind === 'loadFailed' ? (
+            <Text style={styles.emptyResultText}>
+              저장한 장소를 불러오지 못했어요.
+            </Text>
+          ) : (
+            <FadeInOnChange key={JSON.stringify(emptyState)}>
+              <PlaceResultEmptyMessage emptyState={emptyState} />
+            </FadeInOnChange>
+          )}
+        </View>
+      }
+    />
+  );
 }
 
 /** 빈 안내가 바뀔 때 새 안내를 서서히 보여 줘, 칩을 넘길 때 그림이 툭 바뀌지 않게 합니다. */

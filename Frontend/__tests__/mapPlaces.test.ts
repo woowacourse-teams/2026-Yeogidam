@@ -1,6 +1,5 @@
 import type { PlaceFolder } from '../src/lib/usePlaceFolders';
 import {
-  getBackPlaceList,
   getCameraFitPointsJson,
   getFolderScopedPlaces,
   getPinColorByPlaceId,
@@ -123,38 +122,6 @@ test('isInVisibleBounds는 좌표가 없으면 범위 밖으로 본다', () => {
   expect(isInVisibleBounds({ ...inCafe, latitude: undefined }, bounds)).toBe(
     false,
   );
-});
-
-describe('getBackPlaceList', () => {
-  const far = place('far', [], 35, 129);
-  const candidates = [inCafe, far];
-
-  test('지도 범위 안의 장소만 남긴다', () => {
-    expect(
-      getBackPlaceList(candidates, {
-        screenReaderEnabled: false,
-        visibleBounds: bounds,
-      }),
-    ).toEqual([inCafe]);
-  });
-
-  test('getPlaceList와 달리 범위를 모르면 모두 보여 준다', () => {
-    expect(
-      getBackPlaceList(candidates, {
-        screenReaderEnabled: false,
-        visibleBounds: null,
-      }),
-    ).toEqual(candidates);
-  });
-
-  test('스크린 리더에서는 범위와 상관없이 모두 보여 준다', () => {
-    expect(
-      getBackPlaceList(candidates, {
-        screenReaderEnabled: true,
-        visibleBounds: bounds,
-      }),
-    ).toEqual(candidates);
-  });
 });
 
 describe('getCameraFitPointsJson', () => {
