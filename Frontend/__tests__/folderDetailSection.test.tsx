@@ -44,7 +44,13 @@ async function render(
   await act(async () => {
     renderer = TestRenderer.create(
       <FolderDetailSection
-        folder={{id: 'f1', name: '카페 모음', color: '#F07B3F', count}}
+        folder={{
+          id: 'f1',
+          name: '카페 모음',
+          color: '#F07B3F',
+          // 담긴 장소 수(count)만큼 보관함 항목 id를 채웁니다.
+          savedPlaceIds: Array.from({length: count}, (_, index) => `saved-${index}`),
+        }}
         places={count === 0 ? [] : places}
         onSelectPlace={onSelectPlace}
         onDeleted={jest.fn()}

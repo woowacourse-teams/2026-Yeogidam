@@ -9,6 +9,7 @@ import {AccessibilityInfo, View} from 'react-native';
 import GoogleMapNativeComponent from '../spec/GoogleMapNativeComponent';
 import {SearchBar} from '../src/components/SearchBar';
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {MapScreen} from '../src/pages/map/MapScreen';
 import {MapBottomSheet} from '../src/pages/map/components/MapBottomSheet';
 import {recordRenderMetric} from '../test-utils/renderMetrics';
@@ -82,6 +83,7 @@ const savedPlaces = Array.from({length: PLACE_COUNT}, (_, index) => ({
 })) as Awaited<ReturnType<typeof getSavedPlaces>>;
 
 beforeEach(() => {
+  resetSavedLibraryForTesting();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
 });

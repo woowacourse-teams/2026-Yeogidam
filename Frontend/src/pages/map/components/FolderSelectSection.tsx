@@ -12,7 +12,11 @@ import {
 } from '../../../analytics/uiEvents';
 import { getNextFolderColor } from '../../../entities/folder/color';
 import type { Place } from '../../../entities/place/types';
-import { MAX_FOLDER_COUNT, usePlaceFolders } from '../../../lib/usePlaceFolders';
+import {
+  MAX_FOLDER_COUNT,
+  toFolderListItem,
+  usePlaceFolders,
+} from '../../../lib/usePlaceFolders';
 import { FolderSelectRow } from './FolderSelectRow';
 import { FolderNameDialog } from './FolderNameDialog';
 
@@ -39,17 +43,8 @@ export function FolderSelectSection({
   // 이 시트는 비회원에게 그리지 않으므로 늘 켭니다. 목록은 여는 화면이 이미 받아 두어 다시 요청하지 않습니다.
   const { folders, getPlaceFolderIds, setPlaceFolderIds, createFolder } =
     usePlaceFolders(true, { refresh: false });
-  // 개수는 폴더에 담긴 장소 수로 셉니다. (#765 7단계 결정: 지도와 장소 상세가 같은 기준으로 센다)
-  const folderListItems = useMemo(
-    () =>
-      folders.map(folder => ({
-        id: folder.id,
-        name: folder.name,
-        color: folder.color,
-        count: folder.savedPlaceIds.length,
-      })),
-    [folders],
-  );
+  // 개수는 폴더에 담긴 장소 수로 셉니다(toFolderListItem). (#765 7단계 결정: 지도와 장소 상세가 같은 기준으로 센다)
+  const folderListItems = useMemo(() => folders.map(toFolderListItem), [folders]);
   const selectedFolderIds = place ? getPlaceFolderIds(place) : NO_FOLDER_IDS;
   const [selected, setSelected] = useState<string[]>(selectedFolderIds);
   const [isCreating, setIsCreating] = useState(false);

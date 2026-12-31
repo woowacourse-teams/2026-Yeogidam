@@ -3,6 +3,7 @@ import {
   findPlaceDetailLayer,
   getMapBackAction,
   getMapLayerKeys,
+  removeLayer,
   type MapLayer,
 } from '../src/pages/map/mapPages';
 import type { Place } from '../src/entities/place/types';
@@ -51,6 +52,16 @@ test('레이어에서 열린 폴더와 장소 상세를 꺼낸다', () => {
 
 const noSearch = { hasActiveSearch: false, isSearchFocused: false };
 const activeSearch = { hasActiveSearch: true, isSearchFocused: true };
+
+test('한 종류의 페이지만 빼고 나머지 순서는 그대로 둔다', () => {
+  const layers = [folderDetail, placeDetail];
+  expect(removeLayer(layers, 'placeDetail')).toEqual([folderDetail]);
+  expect(removeLayer(layers, 'folderDetail')).toEqual([placeDetail]);
+  // 없는 종류를 빼면 그대로입니다.
+  expect(removeLayer([folderDetail], 'placeDetail')).toEqual([folderDetail]);
+  // 받은 배열은 바꾸지 않습니다(상태를 그대로 넘겨도 됩니다).
+  expect(layers).toEqual([folderDetail, placeDetail]);
+});
 
 test('뒤로가기는 맨 위 페이지부터 닫는다', () => {
   expect(getMapBackAction([folderDetail, placeDetail], activeSearch)).toBe(

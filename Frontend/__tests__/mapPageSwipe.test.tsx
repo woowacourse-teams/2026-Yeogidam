@@ -14,11 +14,11 @@ import { SwipeBackStack } from '../src/components/navigation/SwipeBackStack';
 import { MapBottomSheet } from '../src/pages/map/components/MapBottomSheet';
 import type { SheetListControl } from '../src/pages/map/components/SheetList';
 import { FolderDetailSection } from '../src/pages/map/components/FolderDetailSection';
-import type { FolderListItem } from '../src/pages/map/components/FolderListSection';
+import type { PlaceFolder } from '../src/lib/usePlaceFolders';
 import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderToggle';
 import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
 import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
-import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
+import { useSheetListScrollMemory } from '../src/pages/map/hooks/useSheetListScrollMemory';
 import {
   getMapSheetLayout,
   SHEET_CORNER_RADIUS,
@@ -26,6 +26,7 @@ import {
 import { PlaceDetailContent } from '../src/pages/place-detail/components/PlaceDetailContent';
 import * as placeBookmark from '../src/pages/place-detail/usePlaceBookmark';
 import * as infoApi from '../src/entities/info/api';
+import { resetSessionForTesting, setSession } from '../src/lib/auth/session';
 import {
   findPlaceDetailLayer,
   getMapLayerKeys,
@@ -76,7 +77,6 @@ const place: Place = {
   fullAddress: '서울 광진구',
 };
 const places = [place];
-const defaultGuestReelsByPlace = { one: [] as [] };
 const valueOf = (value: Animated.Value) =>
   (value as unknown as { __getValue: () => number }).__getValue();
 type SheetControls = {
@@ -90,7 +90,6 @@ function ControlledSheet({
   initialSnapIndex = 1,
   controls,
   onCloseFolder,
-  guestReelsByPlace = defaultGuestReelsByPlace,
   sheetView,
   onChangeSheetView,
   openedFolder = null,
@@ -98,11 +97,9 @@ function ControlledSheet({
   initialSnapIndex?: SheetSnapIndex;
   controls?: { current: SheetControls | null };
   onCloseFolder?: () => void;
-  /** null이면 회원입니다(시드 게시물을 넘기지 않습니다). */
-  guestReelsByPlace?: Record<string, []> | null;
   sheetView?: PlaceFolderView;
   onChangeSheetView?: (view: PlaceFolderView) => void;
-  openedFolder?: FolderListItem | null;
+  openedFolder?: PlaceFolder | null;
 }) {
   const [snapIndex, setSnapIndex] = React.useState(initialSnapIndex);
   const [placeLayers, setPlaceLayers] = React.useState<MapLayer[]>([]);
@@ -210,7 +207,6 @@ function ControlledSheet({
                         <PlaceDetailSection
                           place={openedPlace.place}
                           viewContext={openedPlace.viewContext}
-                          guestReelsByPlace={guestReelsByPlace ?? undefined}
                           onBack={popLayer}
                           detailBottomOffset={0}
                           sheet={sheet.detail}
@@ -226,6 +222,8 @@ function ControlledSheet({
     </MapBottomSheet>
   );
 }
+// 테스트가 끝나면 언마운트합니다. 남아 있으면 다음 테스트의 세션 변경에 다시 그려집니다.
+const mountedRenderers: TestRenderer.ReactTestRenderer[] = [];
 async function render(
   overrides: React.ComponentProps<typeof ControlledSheet> = {},
 ) {
@@ -233,6 +231,7 @@ async function render(
   await act(async () => {
     renderer = TestRenderer.create(<ControlledSheet {...overrides} />);
   });
+  mountedRenderers.push(renderer);
   return renderer;
 }
 async function openDetail(renderer: TestRenderer.ReactTestRenderer) {
@@ -242,7 +241,10 @@ async function openDetail(renderer: TestRenderer.ReactTestRenderer) {
       .props.onPress(),
   );
 }
-beforeEach(() => {
+beforeEach(async () => {
+  // 따로 정하지 않으면 비회원입니다(장소 상세가 서버에 묻지 않음).
+  resetSessionForTesting();
+  await setSession({ status: 'guest' });
   jest.useFakeTimers();
   jest.spyOn(Animated, 'spring').mockImplementation((value, config) => ({
     start: callback => {
@@ -254,6 +256,9 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  act(() => {
+    mountedRenderers.splice(0).forEach(renderer => renderer.unmount());
+  });
   jest.clearAllTimers();
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -300,7 +305,12 @@ test('폴더 상세 뒤로 스와이프는 실제 폴더 목록 화면으로 돌
         onChangeSheetView={() => undefined}
         openedFolder={
           opened
-            ? { id: 'folder-one', name: '폴더', color: '#F07B3F', count: 1 }
+            ? {
+                id: 'folder-one',
+                name: '폴더',
+                color: '#F07B3F',
+                savedPlaceIds: ['saved-one'],
+              }
             : null
         }
       />
@@ -454,8 +464,8 @@ test('장소 상세의 북마크 해제 버튼은 안내 창 없이 바로 해�
     notice: null,
   });
   jest.spyOn(infoApi, 'getPlaceReels').mockResolvedValue([]);
-  // 회원: 시드 게시물을 넘기지 않습니다.
-  const renderer = await render({ guestReelsByPlace: null });
+  await act(async () => setSession({ status: 'member', memberId: 'member-1' }));
+  const renderer = await render();
   await openDetail(renderer);
   const detail = renderer.root.findAllByType(PlaceDetailContent)[0];
   expect(detail.props.onPressDelete).toBeDefined();

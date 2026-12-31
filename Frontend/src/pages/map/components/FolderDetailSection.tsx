@@ -4,7 +4,10 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import type { Place } from '../../../entities/place/types';
 import { FolderDetailHeader } from './FolderDetailHeader';
-import type { FolderListItem } from './FolderListSection';
+import {
+  toFolderListItem,
+  type PlaceFolder,
+} from '../../../lib/usePlaceFolders';
 import { FolderMenuSection } from './FolderMenuSection';
 import type { SheetListControl } from './SheetList';
 import { PlaceList, type PlaceResultEmptyState } from './PlaceList';
@@ -20,8 +23,8 @@ export function FolderDetailSection({
   listControl,
   emptyState,
 }: {
-  // 열린 폴더입니다. count는 폴더에 담긴 장소 수입니다.
-  folder: FolderListItem;
+  // 열린 폴더입니다. 그릴 모양(이름 · 색 · 담긴 장소 수)은 이 Section이 만듭니다.
+  folder: PlaceFolder;
   // 이 폴더에서 보여 줄 장소입니다(카테고리·검색으로 거른 뒤).
   places: readonly Place[];
   // 장소를 누르면 MapScreen이 상세를 엽니다. position은 1부터 셉니다.
@@ -35,6 +38,7 @@ export function FolderDetailSection({
   emptyState: PlaceResultEmptyState;
 }) {
   const analytics = useScreenAnalytics('map');
+  const item = toFolderListItem(folder);
   // 🤝 FolderDetailHeader(⋯로 메뉴 엶) · FolderMenuSection(메뉴 열림)
   // — ⋯ 버튼은 FolderDetailHeader 안에 있지만 메뉴는 그 밖에 형제로 뜬다. 둘을 함께 그리는 이 Section이
   //   가장 가까운 공통 부모라 여기에 둔다. (전에는 MapScreen의 folderActionId였다)
@@ -42,23 +46,23 @@ export function FolderDetailSection({
 
   // 폴더가 비었는지는 이 Section이 정합니다. 단, 불러오는 중·실패면 개수를 아직 몰라 비었다고 하지 않습니다.
   const isFolderEmpty =
-    folder.count === 0 &&
+    item.count === 0 &&
     emptyState.kind !== 'loading' &&
     emptyState.kind !== 'loadFailed';
 
   return (
     <>
       <FolderDetailHeader
-        name={folder.name}
-        color={folder.color}
-        count={folder.count}
+        name={item.name}
+        color={item.color}
+        count={item.count}
         onMore={() => {
           analytics.button('folder_actions');
           setIsMenuOpen(true);
         }}
       />
       <FolderMenuSection
-        folder={isMenuOpen ? folder : null}
+        folder={isMenuOpen ? item : null}
         onClose={() => setIsMenuOpen(false)}
         onDeleted={onDeleted}
       />
