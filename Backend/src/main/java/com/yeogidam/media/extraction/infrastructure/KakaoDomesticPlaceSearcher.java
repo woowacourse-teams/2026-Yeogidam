@@ -68,7 +68,7 @@ public class KakaoDomesticPlaceSearcher implements DomesticPlaceSearcher {
         }
         return matcher.findByShortName(allOf(searched))
                 .or(() -> searchAtAddress(area, matcher))
-                .or(() -> firstOutsideArea(searched, matcher))
+                .or(() -> matcher.findOutsideArea(allOf(searched)))
                 .map(List::of)
                 .orElseGet(() -> nothingMatched(hint, searched));
     }
@@ -141,13 +141,6 @@ public class KakaoDomesticPlaceSearcher implements DomesticPlaceSearcher {
         return searched.stream()
                 .flatMap(List::stream)
                 .toList();
-    }
-
-    private Optional<Place> firstOutsideArea(List<List<Place>> searched, DomesticPlaceMatcher matcher) {
-        return searched.stream()
-                .map(matcher::findOutsideArea)
-                .flatMap(Optional::stream)
-                .findFirst();
     }
 
     private List<Place> nothingMatched(PlaceSearchHint hint, List<List<Place>> searched) {

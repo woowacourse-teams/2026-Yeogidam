@@ -833,6 +833,25 @@ class KakaoDomesticPlaceSearcherTest {
     }
 
     @Test
+    void 지역_밖의_지점이_검색마다_하나씩_나와도_모아서_여럿이면_붙이지_않는다() {
+        // given
+        kakaoServer.respondToAddress("성수동", "127.04", "37.54");
+        kakaoServer.respondWith("신라식당 성수동", documents(
+                documentAt("100", "신라식당 부산점", "부산 부산진구 전포동 1", "129.06", "35.15")));
+        kakaoServer.respondWith("신라식당", documents(
+                documentAt("200", "신라식당 대구점", "대구 중구 남일동 1", "128.59", "35.87"),
+                documentAt("100", "신라식당 부산점", "부산 부산진구 전포동 1", "129.06", "35.15")));
+        PlaceSearchHint hint = new PlaceSearchHint("신라식당", List.of(), List.of(),
+                List.of(new LocationHint(Type.REGION, "성수동", Basis.VIDEO)), null);
+
+        // when
+        List<Place> result = searcher().search(hint);
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
     void 건물_이름으로_적힌_캡션_주소는_키워드_검색으로_위치를_찾는다() {
         // given
         String address = "광명역어반브릭스 2층 249호";
