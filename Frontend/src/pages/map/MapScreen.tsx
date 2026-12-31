@@ -83,10 +83,10 @@ import {
   getSheetCameraBottomInset,
   SHEET_CORNER_RADIUS,
 } from './mapSheetLayout';
-import { useMapCamera } from './useMapCamera';
-import { useMapCurrentLocation } from './useMapCurrentLocation';
-import { useMapSearch } from './useMapSearch';
-import { useSheetListScrollMemory } from './useSheetListScrollMemory';
+import { useMapCamera } from './hooks/useMapCamera';
+import { useMapCurrentLocation } from './hooks/useMapCurrentLocation';
+import { useMapSearch } from './hooks/useMapSearch';
+import { useSheetListScrollMemory } from './hooks/useSheetListScrollMemory';
 import { MapView, type MapCamera } from './components/MapView';
 import { CurrentLocationButton } from './components/CurrentLocationButton';
 import { MapMessage } from './components/MapMessage';

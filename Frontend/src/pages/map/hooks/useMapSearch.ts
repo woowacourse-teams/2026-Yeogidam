@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
-import { searchSavedPlaces } from '../../entities/info/api';
-import type { Place } from '../../entities/place/types';
+import { searchSavedPlaces } from '../../../entities/info/api';
+import type { Place } from '../../../entities/place/types';
 import {
   filterPlacesByKeyword,
   isAuthenticationError,
   pickSearchedPlaces,
-} from './mapSearch';
-import { createSearchKeywordStore } from './searchKeywordStore';
+} from '../mapSearch';
+import { createSearchKeywordStore } from '../searchKeywordStore';
 
 type UseMapSearchOptions = {
   /** 검색할 장소입니다. 서버 결과 가운데 이 안에 있는 장소만 고릅니다(지금 연 폴더 안, 좌표 있는 장소). */

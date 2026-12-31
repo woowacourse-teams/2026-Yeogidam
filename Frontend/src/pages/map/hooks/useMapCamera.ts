@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 
-import { ONBOARDING_MAP_CENTER } from '../../entities/onboarding/data';
-import type { Place } from '../../entities/place/types';
-import type { MapCamera, MapVisibleBounds } from './components/MapView';
+import { ONBOARDING_MAP_CENTER } from '../../../entities/onboarding/data';
+import type { Place } from '../../../entities/place/types';
+import type { MapCamera, MapVisibleBounds } from '../components/MapView';
 
 const DEFAULT_MAP_CENTER = { latitude: 37.5448, longitude: 127.0557 };
 const DEFAULT_ZOOM_LEVEL = 14;

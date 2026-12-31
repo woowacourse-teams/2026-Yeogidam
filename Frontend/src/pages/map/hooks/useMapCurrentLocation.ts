@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { useScreenAnalytics } from '../../analytics/uiEvents';
+import type { useScreenAnalytics } from '../../../analytics/uiEvents';
 import {
   checkLocationPermission,
   ensureLocationPermission,
   subscribeLocationPermission,
-} from '../../lib/location-permission';
+} from '../../../lib/location-permission';
 
 type UseMapCurrentLocationOptions = {
   isGuest: boolean;

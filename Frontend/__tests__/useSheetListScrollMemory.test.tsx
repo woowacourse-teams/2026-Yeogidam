@@ -2,7 +2,7 @@ import React from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
+import { useSheetListScrollMemory } from '../src/pages/map/hooks/useSheetListScrollMemory';
 
 type Memory = ReturnType<typeof useSheetListScrollMemory>;
 

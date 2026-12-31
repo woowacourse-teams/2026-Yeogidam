@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { FlatList } from 'react-native';
 
-import type { SheetListControl } from './components/SheetList';
+import type { SheetListControl } from '../components/SheetList';
 
 // 시트 목록(장소 탭 목록 · 열린 폴더의 장소 목록)의 스크롤 위치를 기억합니다.
 // 장소를 열면 지도 범위가 바뀌어 목록 내용이 바뀌므로, 상세에서 돌아왔을 때 연 순간의 위치로 되살립니다.

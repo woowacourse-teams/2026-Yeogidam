@@ -18,7 +18,7 @@ import type { PlaceFolder } from '../src/lib/usePlaceFolders';
 import type { PlaceFolderView } from '../src/pages/map/components/PlaceFolderToggle';
 import { PlaceDetailSection } from '../src/pages/map/components/PlaceDetailSection';
 import { PlaceFolderList } from '../src/pages/map/components/PlaceFolderList';
-import { useSheetListScrollMemory } from '../src/pages/map/useSheetListScrollMemory';
+import { useSheetListScrollMemory } from '../src/pages/map/hooks/useSheetListScrollMemory';
 import {
   getMapSheetLayout,
   SHEET_CORNER_RADIUS,
