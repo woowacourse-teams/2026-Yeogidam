@@ -6,8 +6,8 @@ import {colors} from '@design-system/tokens';
 import {SavedPlacesGuideNotice} from './SavedPlacesGuideNotice';
 
 type SavedPlacesEmptyStateProps = {
-  onLogin?: () => void;
-  onOpenGuide?: () => void;
+  onLogin: () => void;
+  onOpenGuide: () => void;
 };
 
 /**
@@ -55,7 +55,7 @@ export function SavedPlacesEmptyState({
           로그인하기
         </Text>
       </Pressable>
-      {guideTopOffset !== null && onOpenGuide ? (
+      {guideTopOffset !== null ? (
         <SavedPlacesGuideNotice
           topOffset={guideTopOffset}
           onOpenGuide={onOpenGuide}

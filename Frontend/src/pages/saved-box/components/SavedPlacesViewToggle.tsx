@@ -10,8 +10,8 @@ export type SavedLibraryView = 'places' | 'posts';
 type SavedPlacesViewToggleProps = {
   view: SavedLibraryView;
   onChangeView: (view: SavedLibraryView) => void;
-  /** 현재 보기의 편집 상태. undefined면 편집 버튼을 그리지 않습니다. */
-  isEditing?: boolean;
+  isEditing: boolean;
+  /** 없으면 편집 버튼을 그리지 않습니다. */
   onPressEdit?: () => void;
 };
 
@@ -52,7 +52,7 @@ export function SavedPlacesViewToggle({
           );
         })}
       </View>
-      {isEditing !== undefined && onPressEdit ? (
+      {onPressEdit ? (
         <Pressable
           accessibilityLabel={isEditing ? '보관함 편집 취소' : '보관함 편집'}
           accessibilityRole="button"

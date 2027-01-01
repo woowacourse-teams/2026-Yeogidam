@@ -6,7 +6,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { Text } from '@design-system/Text';
 import { colors } from '@design-system/tokens';
 import type { HistoryReel } from '../entities/content/types';
-import { getPlaceholderGradient } from '../pages/saved-box/components/libraryTheme';
 
 export const RING_SIZE = 56;
 const RING_WIDTH = 2;
@@ -23,6 +22,17 @@ const RING_COLORS = {
   labelProcessing: colors.primary[600],
   labelDone: colors.status.success.marker,
 } as const;
+
+/** 썸네일이 없는 공유에 돌아가며 쓰는 그라디언트. primary 단계 3쌍을 번갈아 씁니다. */
+const PLACEHOLDER_GRADIENTS: readonly [string, string][] = [
+  [colors.primary[300], colors.primary[100]],
+  [colors.primary[200], colors.primary[50]],
+  [colors.primary[400], colors.primary[200]],
+];
+
+function getPlaceholderGradient(index: number): [string, string] {
+  return PLACEHOLDER_GRADIENTS[index % PLACEHOLDER_GRADIENTS.length];
+}
 
 export type ShareStatus = 'processing' | 'pending' | 'done' | 'failed';
 

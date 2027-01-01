@@ -62,7 +62,7 @@ export function EditActionBar({
         pressed && styles.actionPressed,
       ]}
     >
-      <View key="saved-places-delete-action-content" style={styles.content}>
+      <View style={styles.content}>
         <Text variant="body1Strong">{label}</Text>
         {hasSelection ? (
           <View style={styles.countBadge}>

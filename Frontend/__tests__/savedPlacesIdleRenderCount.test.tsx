@@ -6,11 +6,13 @@ import {clearRecentShares, subscribeRecentShares} from '../src/entities/content/
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(
@@ -98,6 +100,7 @@ async function tick(ms: number) {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   clearRecentShares();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest.mocked(getSavedMedia).mockReset().mockResolvedValue({reels: [], nextCursor: null});
@@ -120,14 +123,14 @@ async function renderSettledScreen(view: 'places' | 'posts') {
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <Profiler id="SavedBoxScreen" onRender={() => { profile.commits += 1; }}>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
       </Profiler>,
     );
   });
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesViewToggle).props.onChangeView(view);
   });
-  // 첫 목록을 받은 뒤 최근 완료 1건을 확인하는 다시 읽기(약 10초)가 끝날 때까지 기다립니다.
+  // 첫 공유 목록에 완료된 공유가 있으면 store가 장소와 게시물을 한 번 다시 받습니다. 그 요청이 끝날 때까지 기다립니다.
   for (let elapsed = 0; elapsed < SETTLE_MS; elapsed += 1000) {
     await tick(1000);
   }

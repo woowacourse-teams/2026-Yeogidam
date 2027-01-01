@@ -8,9 +8,12 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {showAlert} from '../src/lib/app-alert';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 import type {HistoryReel} from '../src/entities/content/types';
+import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -46,7 +49,10 @@ jest.mock('../src/entities/content/history-api', () => ({
 jest.mock('../src/lib/app-alert', () => ({showAlert: jest.fn()}));
 
 const LINK = 'https://www.instagram.com/reel/abc/';
-const places = [{id: '1', name: 'A', address: 'a', fullAddress: 'a'}];
+// 서버에 저장된 장소. id는 보관함에서의 ID, place.id는 장소 ID다.
+const savedPlaces = [
+  {id: 'saved-1', createdAt: '2026-11-08T00:00:00Z', place: {id: '1', name: 'A', latitude: 37.5, longitude: 127, categoryCode: 'CAFE'}},
+] as Awaited<ReturnType<typeof getSavedPlaces>>;
 
 const serverReel = (id: string): HistoryReel => ({
   id,
@@ -72,7 +78,7 @@ async function renderAndSave() {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
+      <SavedBoxScreen {...savedBoxScreenProps} />,
     );
   });
   // 사용자처럼 최근 공유 줄의 "+ 링크 추가"를 눌러 입력창을 연 뒤 저장합니다.
@@ -94,6 +100,8 @@ const rowReels = (renderer: ReactTestRenderer.ReactTestRenderer) =>
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
+  jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest.mocked(getHistoryReels).mockReset();
   jest.mocked(showAlert).mockReset();
   jest.mocked(getHistoryReelPlaceCount).mockReset();
@@ -109,7 +117,9 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
   const reel = {...serverReel('8'), processing_status: 'COMPLETED' as const};
   const props = {
     reels: [reel],
+    onPressReel: jest.fn(),
     onPressViewAll: jest.fn(),
+    onRequireLogin: jest.fn(),
     onSaveLink: jest.fn(),
   };
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -131,18 +141,21 @@ test('최근 공유는 완료 항목의 추출 장소 수를 한 번만 조회�
 test('최근 공유 장소 수 조회 실패 시 완료 항목은 계속 표시하고 재요청하지 않는다', async () => {
   jest.mocked(getHistoryReelPlaceCount).mockRejectedValue(new Error('network'));
   const reel = {...serverReel('8'), processing_status: 'COMPLETED' as const};
+  const props = {
+    reels: [reel],
+    onPressReel: jest.fn(),
+    onPressViewAll: jest.fn(),
+    onRequireLogin: jest.fn(),
+    onSaveLink: jest.fn(),
+  };
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
-    renderer = ReactTestRenderer.create(
-      <RecentSharesSection reels={[reel]} onPressViewAll={jest.fn()} onSaveLink={jest.fn()} />,
-    );
+    renderer = ReactTestRenderer.create(<RecentSharesSection {...props} />);
   });
 
   expect(renderer.root.findAllByType(Text).map(node => node.props.children)).toContain('완료');
   await ReactTestRenderer.act(async () => {
-    renderer.update(
-      <RecentSharesSection reels={[{...reel}]} onPressViewAll={jest.fn()} onSaveLink={jest.fn()} />,
-    );
+    renderer.update(<RecentSharesSection {...props} reels={[{...reel}]} />);
   });
   expect(getHistoryReelPlaceCount).toHaveBeenCalledTimes(1);
   await ReactTestRenderer.act(async () => renderer.unmount());
@@ -175,7 +188,7 @@ test('서버 목록에 같은 항목이 오면 임시 항목과 겹치지 않는
   const renderer = await renderAndSave();
   expect(rowReels(renderer)).toHaveLength(1); // 임시 항목
 
-  await tick(3000); // 처리 중 폴링이 서버 목록을 가져온다
+  await tick(5000); // 공유 목록 폴링이 서버 목록을 가져온다
   const reels = rowReels(renderer);
   expect(reels).toHaveLength(1);
   expect(reels[0].instagram_thumbnail_url).toBe('https://cdn.example.com/8.jpg');
@@ -190,7 +203,7 @@ describe('기기에 남은 실패 공유', () => {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
+        <SavedBoxScreen {...savedBoxScreenProps} />,
       );
     });
     await tick(60_000); // 최근 공유 목록을 가져온다
@@ -242,11 +255,10 @@ describe('최근 공유 링 누르기', () => {
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
         <SavedBoxScreen
-          onOpenDetail={jest.fn()}
+          {...savedBoxScreenProps}
           onOpenHistory={onOpenHistory}
           onOpenFailedReel={onOpenFailedReel}
           onOpenReel={onOpenReel}
-          places={places as never}
         />,
       );
     });

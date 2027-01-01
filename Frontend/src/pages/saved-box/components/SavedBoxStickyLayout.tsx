@@ -27,7 +27,7 @@ export const SAVED_HEADER_HEIGHT = SEARCH_BAR_HEIGHT + SEARCH_BAR_TOP_GAP * 2;
 type SavedBoxStickyLayoutProps = {
   /** 검색 헤더입니다. 스크롤 내용 위에 떠 있고, 오류 띠가 없으면 내리면 숨고 올리면 나타납니다. */
   header: React.ReactNode;
-  /** 헤더 아래, 스크롤 영역 위에 놓이는 오류 띠입니다. 여백은 넘기는 쪽에서 정합니다. */
+  /** 헤더 아래, 스크롤 영역 위에 놓이는 오류 띠입니다. 헤더 높이만큼 내리는 여백은 넘기는 쪽에서 정합니다. */
   banners: React.ReactNode;
   /** 오류 띠가 있는지입니다. 있으면 헤더를 고정하지 않고, 스크롤 내용 위를 헤더 높이만큼 비우지 않습니다. */
   hasBanner: boolean;

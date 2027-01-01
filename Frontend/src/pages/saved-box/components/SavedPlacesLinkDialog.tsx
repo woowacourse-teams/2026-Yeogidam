@@ -19,10 +19,9 @@ type SavedPlacesLinkDialogProps = {
   onClose: () => void;
   onSubmit: () => void;
   /** 입력창이 완전히 닫힌 뒤 불립니다. iOS에서만 불러요. */
-  onDismiss?: () => void;
-  isSubmitting?: boolean;
-  errorMessage?: string | null;
-  submitLabel?: string;
+  onDismiss: () => void;
+  isSubmitting: boolean;
+  errorMessage: string | null;
 };
 
 export function SavedPlacesLinkDialog({
@@ -32,9 +31,8 @@ export function SavedPlacesLinkDialog({
   onClose,
   onSubmit,
   onDismiss,
-  isSubmitting = false,
-  errorMessage = null,
-  submitLabel = '저장',
+  isSubmitting,
+  errorMessage,
 }: SavedPlacesLinkDialogProps) {
   const handleBackdropPress = () => {
     if (Keyboard.isVisible()) {
@@ -89,7 +87,7 @@ export function SavedPlacesLinkDialog({
               {isSubmitting ? (
                 <ActivityIndicator color={colors.text.primary} />
               ) : (
-                <Text variant="body1Strong">{submitLabel}</Text>
+                <Text variant="body1Strong">저장</Text>
               )}
             </Pressable>
           </View>

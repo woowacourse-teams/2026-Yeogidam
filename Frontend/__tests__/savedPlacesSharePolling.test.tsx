@@ -9,6 +9,7 @@ import {clearRecentShares, subscribeRecentShares} from '../src/entities/content/
 import {deleteSavedMedia, getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {deleteSavedPlaces, getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {PostGrid} from '../src/pages/saved-box/components/PostGrid';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
@@ -16,9 +17,10 @@ import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlac
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {showAlert} from '../src/lib/app-alert';
 import {clearShareResult} from '../src/lib/share-intent';
-import {setSharedSaveState} from '../src/lib/reel-save-state';
+import {getSharedSaveState, setSharedSaveState} from '../src/lib/reel-save-state';
 import {announce, focusAccessibility} from '../src/lib/accessibility';
 import {RecentSharesSection} from '../src/pages/saved-box/components/RecentSharesSection';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('../src/lib/share-intent', () => ({
@@ -94,11 +96,13 @@ async function tick(ms: number) {
   });
 }
 
-async function render(onEditModeChange?: (isEditing: boolean) => void) {
+async function render(
+  props: Partial<React.ComponentProps<typeof SavedBoxScreen>> = {},
+) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onEditModeChange={onEditModeChange} onOpenDetail={jest.fn()} />,
+      <SavedBoxScreen {...savedBoxScreenProps} {...props} />,
     );
   });
   return renderer;
@@ -120,6 +124,7 @@ async function saveLink(renderer: ReactTestRenderer.ReactTestRenderer) {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   setSharedSaveState(null);
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue([]);
   jest.mocked(deleteSavedPlaces).mockReset().mockResolvedValue(undefined);
@@ -130,7 +135,8 @@ beforeEach(() => {
     reused: false,
   });
   clearRecentShares();
-  jest.mocked(getHistoryReels).mockReset();
+  jest.mocked(getHistoryReels).mockReset().mockResolvedValue({reels: [], nextCursor: null});
+  jest.mocked(clearShareResult).mockClear();
   jest.mocked(getSavedMedia).mockReset().mockResolvedValue({reels: [], nextCursor: null});
   jest.mocked(deleteSavedMedia).mockReset().mockResolvedValue(undefined);
   jest.mocked(showAlert).mockReset();
@@ -145,98 +151,76 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('인스타그램 공유가 완료되면 보관함이 열려 있어도 게시물 목록을 바로 다시 읽는다', async () => {
-  const onSharedResultConsumed = jest.mocked(clearShareResult);
-  onSharedResultConsumed.mockClear();
-  let renderer!: ReactTestRenderer.ReactTestRenderer;
+/** 공유 시트로 보낸 공유가 완료된 상태를 앱이 넘겨줍니다. */
+async function completeInstagramShare() {
   await ReactTestRenderer.act(async () => {
-    renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} />,
-    );
+    setSharedSaveState({
+      shareResultId: 'share-8',
+      source: 'instagram_share',
+      url: LINK,
+      status: 'COMPLETED',
+      reel: {
+        id: '8',
+        processing_status: 'COMPLETED',
+        failure_reason: null,
+        instagram_thumbnail_url: null,
+        created_at: new Date().toISOString(),
+      },
+    });
   });
-  const initialPostRequests = jest.mocked(getSavedMedia).mock.calls.length;
+}
+
+const recentReelIds = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+  renderer.root.findByType(RecentSharesSection).props.reels.map((reel: HistoryReel) => reel.id);
+
+const gridPostIds = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+  renderer.root.findByType(PostGrid).props.reels.map((reel: HistoryReel) => reel.id);
+
+test('인스타그램 공유가 완료되면 폴링을 기다리지 않고 장소와 게시물을 한 번 다시 읽고, 공유 결과를 지운다', async () => {
+  const renderer = await render();
+  jest.mocked(getSavedMedia).mockClear();
+  jest.mocked(getSavedPlaces).mockClear();
   jest.mocked(getSavedMedia).mockResolvedValue({
     reels: [historyReel('8', 'COMPLETED')],
     nextCursor: null,
   });
 
-  await ReactTestRenderer.act(async () => {
-    setSharedSaveState({
-      shareResultId: 'share-8',
-      source: 'instagram_share',
-      url: LINK,
-      status: 'COMPLETED',
-      reel: {
-        id: '8',
-        processing_status: 'COMPLETED',
-        failure_reason: null,
-        instagram_thumbnail_url: null,
-        created_at: new Date().toISOString(),
-      },
-    });
-  });
-  expect(jest.mocked(getSavedMedia).mock.calls.length).toBe(initialPostRequests + 1);
-  expect(renderer.root.findByType(PostGrid).props.reels.map(
-    (reel: HistoryReel) => reel.id,
-  )).toEqual(['8']);
+  await completeInstagramShare();
 
-  await tick(700);
-  expect(jest.mocked(getSavedMedia).mock.calls.length).toBe(initialPostRequests + 2);
-  expect(onSharedResultConsumed).toHaveBeenCalledWith('share-8');
+  expect(getSavedMedia).toHaveBeenCalledTimes(1);
+  expect(getSavedPlaces).toHaveBeenCalledTimes(1);
+  expect(gridPostIds(renderer)).toEqual(['8']);
+  expect(clearShareResult).toHaveBeenCalledWith('share-8');
+
+  await tick(5000);
+  expect(getSavedMedia).toHaveBeenCalledTimes(1);
+  expect(getSavedPlaces).toHaveBeenCalledTimes(1);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('인스타그램 공유의 게시물 반영이 두 번의 조회보다 늦어도 자동으로 갱신한다', async () => {
-  const onSharedResultConsumed = jest.mocked(clearShareResult);
-  onSharedResultConsumed.mockClear();
-  let renderer!: ReactTestRenderer.ReactTestRenderer;
-  await ReactTestRenderer.act(async () => {
-    renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} />,
-    );
+test('인스타그램 공유가 완료됐는데 저장 장소를 받지 못하면, 다음에 다시 확인하도록 공유 결과를 남긴다', async () => {
+  const renderer = await render();
+  jest.mocked(getSavedPlaces).mockRejectedValue({
+    status: null, errorCode: 'CLIENT000_001', message: '인터넷 연결을 확인해주세요.', retryable: true,
   });
-  jest.mocked(getSavedMedia)
-    .mockResolvedValueOnce({reels: [], nextCursor: null})
-    .mockResolvedValueOnce({reels: [], nextCursor: null})
-    .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
 
-  await ReactTestRenderer.act(async () => {
-    setSharedSaveState({
-      shareResultId: 'share-8',
-      source: 'instagram_share',
-      url: LINK,
-      status: 'COMPLETED',
-      reel: {
-        id: '8',
-        processing_status: 'COMPLETED',
-        failure_reason: null,
-        instagram_thumbnail_url: null,
-        created_at: new Date().toISOString(),
-      },
-    });
-  });
-  await tick(700);
-  expect(onSharedResultConsumed).not.toHaveBeenCalled();
+  await completeInstagramShare();
 
-  await tick(1500);
-  expect(renderer.root.findByType(PostGrid).props.reels.map(
-    (reel: HistoryReel) => reel.id,
-  )).toEqual(['8']);
-  expect(onSharedResultConsumed).toHaveBeenCalledWith('share-8');
+  expect(clearShareResult).not.toHaveBeenCalled();
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('히스토리의 처리 중 공유가 완료되면 보관함의 게시물과 장소를 갱신한다', async () => {
+test('히스토리의 처리 중 공유가 완료되면 보관함의 게시물과 장소를 한 번 갱신한다', async () => {
   jest.mocked(getHistoryReels)
     .mockResolvedValueOnce({reels: [historyReel('8', 'PROCESSING')], nextCursor: null})
-    .mockResolvedValueOnce({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
+    .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
   const renderer = await render();
   const subscription = subscribeRecentShares({intervalMs: 60_000, onResult: () => undefined});
   await ReactTestRenderer.act(async () => {
     await subscription.refresh();
   });
-  const postRequestsBeforeCompletion = jest.mocked(getSavedMedia).mock.calls.length;
-  const placeRequestsBeforeCompletion = jest.mocked(getSavedPlaces).mock.calls.length;
+  jest.mocked(getSavedMedia).mockClear();
+  jest.mocked(getSavedPlaces).mockClear();
   jest.mocked(getSavedMedia).mockResolvedValue({
     reels: [historyReel('8', 'COMPLETED')], nextCursor: null,
   });
@@ -244,16 +228,19 @@ test('히스토리의 처리 중 공유가 완료되면 보관함의 게시물�
   await ReactTestRenderer.act(async () => {
     await subscription.refresh();
   });
-  expect(jest.mocked(getSavedMedia).mock.calls.length).toBeGreaterThan(postRequestsBeforeCompletion);
-  expect(jest.mocked(getSavedPlaces).mock.calls.length).toBeGreaterThan(placeRequestsBeforeCompletion);
-  expect(renderer.root.findByType(PostGrid).props.reels.map(
-    (reel: HistoryReel) => reel.id,
-  )).toEqual(['8']);
+  await tick(0);
+  expect(gridPostIds(renderer)).toEqual(['8']);
+
+  // 같은 완료를 다시 받아도 더 읽지 않는다.
+  await tick(5000);
+  await tick(5000);
+  expect(getSavedMedia).toHaveBeenCalledTimes(1);
+  expect(getSavedPlaces).toHaveBeenCalledTimes(1);
   subscription.unsubscribe();
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('링크 저장 뒤 처리 상태는 공용 목록 폴링으로 확인하고, 완료되면 보관함을 다시 읽고 폴링을 멈춘다', async () => {
+test('링크 저장 뒤 처리 상태는 5초마다 공용 목록 폴링으로 확인하고, 완료되면 보관함을 다시 읽는다', async () => {
   jest
     .mocked(getHistoryReels)
     .mockResolvedValueOnce({reels: [historyReel('8', 'PROCESSING')], nextCursor: null})
@@ -265,72 +252,73 @@ test('링크 저장 뒤 처리 상태는 공용 목록 폴링으로 확인하고
   expect(saveContent).toHaveBeenCalledWith(LINK, 'url_input', expect.any(String));
 
   // 아직 처리 중이면 보관함을 다시 읽지 않는다.
-  await tick(3000);
+  await tick(5000);
   expect(getHistoryReels).toHaveBeenCalledTimes(1);
   expect(getHistoryReels).toHaveBeenCalledWith();
   expect(getSavedPlaces).toHaveBeenCalledTimes(savedPlacesCallsBefore);
 
   // 완료되면 저장된 장소를 바로 반영한다.
-  await tick(3000);
+  await tick(5000);
+  await tick(0);
   expect(getHistoryReels).toHaveBeenCalledTimes(2);
-  expect(jest.mocked(getSavedPlaces).mock.calls.length).toBeGreaterThan(savedPlacesCallsBefore);
+  expect(getSavedPlaces).toHaveBeenCalledTimes(savedPlacesCallsBefore + 1);
 
-  // 완료 뒤에는 이 화면이 구독을 끝내 더 읽지 않는다.
-  await tick(9000);
-  expect(getHistoryReels).toHaveBeenCalledTimes(2);
   // 상태 확인은 단건 조회 없이 목록 폴링으로만 한다.
   expect(getReelProcessingStatus).not.toHaveBeenCalledWith('8');
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('링크가 즉시 완료돼도 게시물 목록 반영이 늦으면 장소와 게시물을 다시 읽는다', async () => {
-  jest.mocked(saveContent).mockResolvedValue({reelId: '8', status: 'COMPLETED', reused: false});
-  jest.mocked(getSavedMedia)
-    .mockResolvedValueOnce({reels: [], nextCursor: null})
-    .mockResolvedValueOnce({reels: [], nextCursor: null})
-    .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
+test('저장 요청의 응답을 기다리는 동안에는 공유 목록을 더 자주 묻지 않고, 응답이 오면 받은 공유 ID로 보여 준다', async () => {
+  let respond!: (response: Awaited<ReturnType<typeof saveContent>>) => void;
+  jest.mocked(saveContent).mockReturnValue(new Promise(resolve => { respond = resolve; }));
   const renderer = await render();
-  const placesBeforeSave = jest.mocked(getSavedPlaces).mock.calls.length;
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByProps({accessibilityLabel: '링크 추가'}).props.onPress();
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedPlacesLinkDialog).props.onChangeValue(LINK);
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer.root.findByType(SavedPlacesLinkDialog).props.onSubmit();
+  });
 
-  await saveLink(renderer);
-  expect(jest.mocked(getSavedMedia).mock.calls.length).toBe(2);
-  await tick(700);
+  expect(recentReelIds(renderer)[0]).toMatch(/^manual-/);
+  await tick(4000);
+  expect(getHistoryReels).not.toHaveBeenCalled();
 
-  expect(renderer.root.findByType(PostGrid).props.reels.map(
-    (reel: HistoryReel) => reel.id,
-  )).toEqual(['8']);
-  expect(jest.mocked(getSavedPlaces).mock.calls.length).toBeGreaterThanOrEqual(placesBeforeSave + 2);
+  await ReactTestRenderer.act(async () =>
+    respond({reelId: '8', status: 'PROCESSING', reused: false}),
+  );
+  expect(recentReelIds(renderer)).toEqual(['8']);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('게시물이 먼저 반영돼도 저장 장소가 늦으면 장소를 다시 읽는다', async () => {
+test('링크가 바로 완료되면 폴링을 기다리지 않고 장소와 게시물을 다시 읽는다', async () => {
   jest.mocked(saveContent).mockResolvedValue({reelId: '8', status: 'COMPLETED', reused: false});
+  const renderer = await render();
   jest.mocked(getSavedMedia).mockResolvedValue({
     reels: [historyReel('8', 'COMPLETED')], nextCursor: null,
   });
-  jest.mocked(getSavedPlaces)
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([{
-      id: 'saved-1',
-      createdAt: '2026-11-08T00:00:00Z',
-      place: {id: 'place-1', name: '새 장소', latitude: 37.5, longitude: 127},
-    }] as Awaited<ReturnType<typeof getSavedPlaces>>);
-  const renderer = await render();
+  jest.mocked(getSavedPlaces).mockResolvedValue([{
+    id: 'saved-1',
+    createdAt: '2026-11-08T00:00:00Z',
+    place: {id: 'place-1', name: '새 장소', latitude: 37.5, longitude: 127},
+  }] as Awaited<ReturnType<typeof getSavedPlaces>>);
 
   await saveLink(renderer);
-  await tick(700);
+
+  expect(getHistoryReels).not.toHaveBeenCalled();
+  expect(gridPostIds(renderer)).toEqual(['8']);
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesViewToggle).props.onChangeView('places');
   });
-
   expect(renderer.root.findByType(PlaceGrid).props.places.map(
     (place: {id: string}) => place.id,
   )).toEqual(['place-1']);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('목록 조회가 연속으로 실패하면 세 번째에 처리 상태 확인을 멈춘다', async () => {
+test('공유 목록 조회가 연속으로 실패하거나 저장한 링크가 아직 없어도, 나중에 완료되면 공유 상태에 반영한다', async () => {
   // 실제 네트워크 실패는 다시 시도할 수 있는 ReelApiError로 온다.
   jest.mocked(getHistoryReels).mockRejectedValue(
     new ReelApiError({
@@ -342,28 +330,135 @@ test('목록 조회가 연속으로 실패하면 세 번째에 처리 상태 확
   const renderer = await render();
 
   await saveLink(renderer);
-  await tick(3000);
-  await tick(3000);
-  await tick(3000);
-  expect(getHistoryReels).toHaveBeenCalledTimes(3);
+  for (let i = 0; i < 3; i += 1) await tick(5000);
+  jest.mocked(getHistoryReels).mockResolvedValue({reels: [], nextCursor: null});
+  for (let i = 0; i < 3; i += 1) await tick(5000);
+  expect(getHistoryReels).toHaveBeenCalledTimes(6);
+  expect(getSharedSaveState()).toMatchObject({status: 'PROCESSING', reel: {id: '8'}});
 
-  await tick(9000);
-  expect(getHistoryReels).toHaveBeenCalledTimes(3);
+  jest.mocked(getHistoryReels).mockResolvedValue({
+    reels: [historyReel('8', 'COMPLETED')], nextCursor: null,
+  });
+  await tick(5000);
+  expect(getSharedSaveState()).toMatchObject({status: 'COMPLETED', reel: {id: '8'}});
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('링크를 저장하지 못하면 최근 공유에 실패한 항목을 남기지 않는다', async () => {
+  jest.mocked(saveContent).mockRejectedValue(
+    new ReelApiError({errorCode: 'REEL400_001', message: '링크를 확인해주세요.', retryable: false}),
+  );
+  const renderer = await render();
+
+  await saveLink(renderer);
+
+  expect(recentReelIds(renderer)).toEqual([]);
+  expect(getSharedSaveState()).toMatchObject({status: 'FAILED', source: 'url_input'});
+  await tick(4000);
+  expect(getHistoryReels).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+describe('공유 시트로 보낸 공유', () => {
+  const sharedState = (id: string) => ({
+    shareResultId: 'share-8',
+    source: 'instagram_share' as const,
+    url: LINK,
+    status: 'PROCESSING' as const,
+    reel: {
+      id,
+      processing_status: 'PROCESSING' as const,
+      failure_reason: null,
+      instagram_thumbnail_url: null,
+      created_at: '2026-10-16T00:00:00Z',
+    },
+  });
+  const share = (id: string) =>
+    ReactTestRenderer.act(async () => setSharedSaveState(sharedState(id)));
+
+  test('저장 요청의 응답이 오기 전에는 상태를 묻지 않고 최근 공유에 보여 준다', async () => {
+    const renderer = await render();
+
+    await share('share-8');
+
+    expect(recentReelIds(renderer)).toEqual(['share-8']);
+    await tick(4000);
+    expect(getReelProcessingStatus).not.toHaveBeenCalled();
+    expect(getHistoryReels).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('처리 중이라고 남아 있으면 서버에서 확인한 뒤 보여 주고, 90초가 지나 완료돼도 공유 결과를 지운다', async () => {
+    let respond!: (status: Awaited<ReturnType<typeof getReelProcessingStatus>>) => void;
+    jest.mocked(getReelProcessingStatus).mockReturnValue(
+      new Promise(resolve => { respond = resolve; }),
+    );
+    const renderer = await render();
+
+    await share('8');
+    expect(recentReelIds(renderer)).toEqual([]);
+
+    // 확인하는 동안 같은 결과를 다시 받아도 한 번만 묻는다.
+    await share('8');
+    expect(getReelProcessingStatus).toHaveBeenCalledTimes(1);
+
+    await ReactTestRenderer.act(async () =>
+      respond({...sharedState('8').reel, created_at: new Date().toISOString()}),
+    );
+    expect(recentReelIds(renderer)).toEqual(['8']);
+
+    jest.mocked(getHistoryReels).mockResolvedValue({
+      reels: [historyReel('8', 'PROCESSING')], nextCursor: null,
+    });
+    for (let elapsed = 0; elapsed < 95_000; elapsed += 5000) await tick(5000);
+    expect(clearShareResult).not.toHaveBeenCalled();
+    jest.mocked(getHistoryReels).mockResolvedValue({
+      reels: [historyReel('8', 'COMPLETED')], nextCursor: null,
+    });
+    await tick(5000);
+    expect(getSharedSaveState()).toBeNull();
+    expect(clearShareResult).toHaveBeenCalledWith('share-8');
+    expect(getReelProcessingStatus).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('서버에 없는 공유면 보여 주지 않고 공유 결과를 지운다', async () => {
+    const renderer = await render();
+
+    await share('8');
+
+    expect(recentReelIds(renderer)).toEqual([]);
+    expect(getSharedSaveState()).toBeNull();
+    expect(clearShareResult).toHaveBeenCalledWith('share-8');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('서버에서 확인하지 못하면 보여 주지 않고 공유 결과는 남긴다', async () => {
+    jest.mocked(getReelProcessingStatus).mockRejectedValue(
+      new ReelApiError({errorCode: 'CLIENT000_001', message: '인터넷 연결을 확인해주세요.', retryable: true}),
+    );
+    const renderer = await render();
+
+    await share('8');
+
+    expect(recentReelIds(renderer)).toEqual([]);
+    expect(getSharedSaveState()).not.toBeNull();
+    expect(clearShareResult).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 });
 
 test('빈 보관함에 복귀할 때 조회가 진행되거나 실패해도 최근 공유 줄이 있는 보관함 모양을 유지한다', async () => {
   const {SavedPlacesSkeleton} = require('../src/pages/saved-box/components/SavedPlacesSkeleton');
   const {SavedPlacesErrorState} = require('../src/pages/saved-box/components/SavedPlacesErrorState');
   const renderer = await render();
-  const onOpenDetail = renderer.root.findByType(SavedBoxScreen).props.onOpenDetail;
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedBoxScreen isActive={false} onOpenDetail={onOpenDetail} />);
+    renderer.update(<SavedBoxScreen {...savedBoxScreenProps} isActive={false} />);
   });
   let rejectQuery!: (error: unknown) => void;
   jest.mocked(getSavedPlaces).mockImplementationOnce(() => new Promise((_, reject) => { rejectQuery = reject; }));
   await ReactTestRenderer.act(async () => {
-    renderer.update(<SavedBoxScreen isActive onOpenDetail={onOpenDetail} />);
+    renderer.update(<SavedBoxScreen {...savedBoxScreenProps} />);
   });
   expect(renderer.root.findAllByType(SavedPlacesSkeleton)).toHaveLength(0);
   expect(renderer.root.findAllByType(RecentSharesSection)).toHaveLength(1);
@@ -405,12 +500,12 @@ test('게시물 썸네일에 추출된 장소 수를 표시하지 않는다', as
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
-test('게시물 편집에서 선택한 ID를 삭제 API로 보내고 목록을 갱신한다', async () => {
-  jest.mocked(getSavedMedia)
-    .mockResolvedValueOnce({reels: [historyReel('81', 'COMPLETED')], nextCursor: null})
-    .mockResolvedValue({reels: [], nextCursor: null});
+test('게시물 편집에서 선택한 ID를 삭제 API로 보내고 지운 것만 목록에서 뺀다', async () => {
+  jest.mocked(getSavedMedia).mockResolvedValue({
+    reels: [historyReel('81', 'COMPLETED'), historyReel('80', 'COMPLETED')], nextCursor: null,
+  });
   const onEditModeChange = jest.fn();
-  const renderer = await render(onEditModeChange);
+  const renderer = await render({onEditModeChange});
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(SavedPlacesViewToggle).props.onPressEdit();
     renderer.root.findByType(PostGrid).props.onToggleReelSelection('81');
@@ -425,7 +520,8 @@ test('게시물 편집에서 선택한 ID를 삭제 API로 보내고 목록을 �
   const buttons = jest.mocked(showAlert).mock.calls[0][2] ?? [];
   await ReactTestRenderer.act(async () => buttons[1]?.onPress?.());
   expect(deleteSavedMedia).toHaveBeenCalledWith(['81']);
-  expect(getSavedMedia).toHaveBeenCalledTimes(2);
+  expect(getSavedMedia).toHaveBeenCalledTimes(1);
+  expect(gridPostIds(renderer)).toEqual(['80']);
   expect(onEditModeChange).toHaveBeenCalledWith(false);
   expect(announce).toHaveBeenLastCalledWith('편집을 마쳤어요');
   await ReactTestRenderer.act(async () => renderer.unmount());
@@ -475,8 +571,8 @@ describe('장소 찾기 상태 안내', () => {
     expect(focusAccessibility).toHaveBeenCalledWith({current: expect.anything()}, 300);
     expect(announce).not.toHaveBeenCalled();
 
-    await tick(3000);
-    await tick(3000);
+    await tick(5000);
+    await tick(5000);
     expect(getHistoryReelPlaceCount).toHaveBeenCalledWith('8');
     expect(announce).toHaveBeenLastCalledWith('장소 3곳을 찾았어요.');
 
@@ -544,7 +640,7 @@ describe('장소 찾기 상태 안내', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  test('10초가 지나도 찾는 중이면 아직 찾고 있다고 한 번만 읽고, 끝나면 결과를 읽는다', async () => {
+  test('장소 찾기가 오래 걸려도 중간에는 읽지 않고, 끝나면 결과를 읽는다', async () => {
     jest
       .mocked(getHistoryReels)
       .mockResolvedValue({reels: [historyReel('8', 'PROCESSING')], nextCursor: null});
@@ -553,65 +649,15 @@ describe('장소 찾기 상태 안내', () => {
     await saveLink(renderer);
     jest.mocked(announce).mockClear();
 
-    await tick(6000);
+    for (let elapsed = 0; elapsed < 42_000; elapsed += 5000) await tick(5000);
     expect(announce).not.toHaveBeenCalled();
-    await tick(1000);
-    expect(announce).not.toHaveBeenCalled();
-    await tick(3000);
-    expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('아직 장소를 찾고 있어요.', {queue: true});
-
-    await tick(30_000);
-    expect(announce).toHaveBeenCalledTimes(1);
 
     jest
       .mocked(getHistoryReels)
       .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
     jest.mocked(getHistoryReelPlaceCount).mockResolvedValue(4);
-    await tick(3000);
+    await tick(5000);
     expect(announce).toHaveBeenLastCalledWith('장소 4곳을 찾았어요.');
-    await ReactTestRenderer.act(async () => renderer.unmount());
-  });
-
-  test('10초 전에 끝나면 아직 찾고 있다는 안내는 읽지 않는다', async () => {
-    jest
-      .mocked(getHistoryReels)
-      .mockResolvedValueOnce({reels: [historyReel('8', 'PROCESSING')], nextCursor: null})
-      .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
-    const renderer = await render();
-
-    await saveLink(renderer);
-    await tick(3000);
-    await tick(3000);
-    await tick(30_000);
-
-    expect(announce).not.toHaveBeenCalledWith('아직 장소를 찾고 있어요.', {queue: true});
-    await ReactTestRenderer.act(async () => renderer.unmount());
-  });
-
-  test('90초가 지나 상태 확인 폴링이 멈춘 뒤에 끝나도 최근 공유 목록에서 보고 결과를 읽는다', async () => {
-    jest
-      .mocked(getHistoryReels)
-      .mockResolvedValue({reels: [historyReel('8', 'PROCESSING')], nextCursor: null});
-    jest.mocked(getHistoryReelPlaceCount).mockResolvedValue(4);
-    const renderer = await render();
-
-    await saveLink(renderer);
-    for (let elapsed = 0; elapsed < 93_000; elapsed += 3000) await tick(3000);
-    const callsAfterTimeout = jest.mocked(getHistoryReels).mock.calls.length;
-    await tick(3000);
-    // 상태 확인 폴링은 멈추고, 최근 공유 줄의 느린 주기만 남는다.
-    expect(jest.mocked(getHistoryReels).mock.calls.length).toBe(callsAfterTimeout);
-
-    jest
-      .mocked(getHistoryReels)
-      .mockResolvedValue({reels: [historyReel('8', 'COMPLETED')], nextCursor: null});
-    await tick(60_000);
-
-    expect(announce).toHaveBeenLastCalledWith('장소 4곳을 찾았어요.');
-    expect(
-      jest.mocked(announce).mock.calls.filter(([message]) => message.startsWith('장소 4곳')),
-    ).toHaveLength(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
@@ -622,7 +668,7 @@ describe('장소 찾기 상태 안내', () => {
     const renderer = await render();
 
     await saveLink(renderer);
-    await tick(3000);
+    await tick(5000);
 
     expect(announce).toHaveBeenLastCalledWith('장소를 찾지 못했어요. 다시 시도해 주세요.');
     expect(getHistoryReelPlaceCount).not.toHaveBeenCalled();
@@ -641,7 +687,7 @@ describe('장소 찾기 상태 안내', () => {
     await ReactTestRenderer.act(async () => {
       renderer.root.findByType(SavedPlacesLinkDialog).props.onDismiss();
     });
-    await tick(3000);
+    await tick(5000);
 
     // 썸네일 label이 "완료"와 찾은 장소 수를 읽어 주므로 결과를 따로 알리지 않는다.
     expect(focusAccessibility).toHaveBeenCalledWith({current: expect.anything()}, 300);

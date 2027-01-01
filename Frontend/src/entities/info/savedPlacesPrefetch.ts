@@ -12,11 +12,11 @@ let savedPlacesPrefetch: {
 
 /**
  * 앱 시작 때 세션을 확인하자마자 저장 장소를 요청해, 스플래시와 API 대기 시간을 겹친다.
- * 결과는 저장 장소 화면이 첫 로드에서 한 번만 가져간다.
+ * 결과는 savedLibraryStore가 첫 요청에서 한 번만 가져간다.
  */
 export function prefetchSavedPlaces(): void {
   const promise = Promise.resolve().then(() => getSavedPlaces());
-  // 화면이 가져가기 전에 실패해도 처리되지 않은 rejection으로 남지 않게 한다.
+  // store가 가져가기 전에 실패해도 처리되지 않은 rejection으로 남지 않게 한다.
   promise.catch(() => undefined);
   savedPlacesPrefetch = {promise, startedAtMs: Date.now()};
 }

@@ -509,7 +509,7 @@ test('비회원 기능에서 연 로그인 화면은 X로 이전 화면에 돌�
   });
   expectScreenAs(renderer, SavedBoxScreen, 'guest');
   await ReactTestRenderer.act(async () => {
-    renderer.root.findByType(SavedBoxScreen).props.onRequireLogin();
+    renderer.root.findByType(SavedBoxScreen).props.onAuthenticationRequired();
   });
   expect(renderer.root.findAllByType(OnboardingScreen)).toHaveLength(0);
   expect(renderer.root.findAllByType(LoginScreen)).toHaveLength(1);

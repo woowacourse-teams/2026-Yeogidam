@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialIcons } from '@react-native-vector-icons/material-icons/static';
 import { Text } from '@design-system/Text';
@@ -6,10 +6,10 @@ import { colors } from '@design-system/tokens';
 import ShareStatusRing, {
   type ShareStatus,
 } from '../../../components/ShareStatusRing';
-import { getHistoryReelPlaceCount } from '../../../entities/content/history-api';
 import type { HistoryReel } from '../../../entities/content/types';
 import { useScreenAnalytics } from '../../../analytics/uiEvents';
 import { focusAccessibility } from '../../../lib/accessibility';
+import { useExtractedPlaceCounts } from '../hooks/useExtractedPlaceCounts';
 import { getRecentShareAccessibilityLabel } from '../shareStatusMessages';
 import { LinkDialogSection, type SaveLinkResult } from './LinkDialogSection';
 import { LIBRARY_GUTTER } from './libraryTheme';
@@ -19,10 +19,10 @@ type RecentSharesSectionProps = {
   reels: HistoryReel[];
   /** 오른쪽 위 "전체보기"를 눌렀을 때 히스토리 화면으로 이동합니다. */
   onPressViewAll: () => void;
-  onPressReel?: (reel: HistoryReel) => void;
+  onPressReel: (reel: HistoryReel) => void;
   /** 링크 입력창에서 저장을 누르면 부릅니다. 진행 카드와 공유 상태는 화면이 바꿉니다. */
   onSaveLink: (value: string) => Promise<SaveLinkResult>;
-  onRequireLogin?: () => void;
+  onRequireLogin: () => void;
 };
 
 // 입력창이 사라진 뒤에 포커스를 옮겨야 무시되지 않습니다. iOS는 입력창이 다 닫힌(onDismiss) 뒤에
@@ -52,47 +52,6 @@ function toShareStatus(status: HistoryReel['processing_status']): ShareStatus {
     default:
       return 'pending';
   }
-}
-
-/**
- * 공유 목록 응답에는 장소 수가 없어서, 완료된 공유마다 한 번만 장소 수를 읽어 캐시합니다.
- * 실패하면 다시 시도하지 않고 마커 없이 보여 줍니다(폴링마다 재요청하지 않기 위해).
- */
-function useExtractedPlaceCounts(reels: HistoryReel[]) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const requestedIds = useRef(new Set<string>());
-  const isMountedRef = useRef(true);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    reels
-      .filter(
-        reel =>
-          reel.processing_status === 'COMPLETED' &&
-          !requestedIds.current.has(reel.id),
-      )
-      .forEach(reel => {
-        requestedIds.current.add(reel.id);
-        (async () => {
-          try {
-            const count = await getHistoryReelPlaceCount(reel.id);
-            if (isMountedRef.current) {
-              setCounts(current => ({ ...current, [reel.id]: count }));
-            }
-          } catch {
-            // 개수를 못 읽어도 "완료"로 충분히 알 수 있습니다.
-          }
-        })();
-      });
-  }, [reels]);
-
-  return counts;
 }
 
 function getShareStatusLabel(status: ShareStatus) {
@@ -136,10 +95,10 @@ export function RecentSharesSection({
     analytics.modal('link_dialog');
     setIsDialogVisible(true);
   };
-  const hideDialog = useCallback(() => setIsDialogVisible(false), []);
-  const focusRecentShare = useCallback((reelId: string) => {
+  const hideDialog = () => setIsDialogVisible(false);
+  const focusRecentShare = (reelId: string) => {
     setFocusRequest({ reelId, requestId: Date.now() });
-  }, []);
+  };
 
   useEffect(() => {
     if (!focusRequest) return;
@@ -212,7 +171,7 @@ export function RecentSharesSection({
                 extractedCount,
               )}
               accessibilityRole="button"
-              onPress={() => onPressReel?.(reel)}
+              onPress={() => onPressReel(reel)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >
               <ShareStatusRing

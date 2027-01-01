@@ -464,7 +464,6 @@ function App() {
   // 보관함으로 이미 이동시킨 공유. 처리 단계가 바뀌어도 같은 공유로 다시 화면을 옮기지 않는다.
   const navigatedShareKeysRef = useRef<Set<string>>(new Set());
   const lastLoggedShareResultsRef = useRef<string | null>(null);
-  const savedPlacesScrollOffsetRef = useRef(0);
   const [currentProfile, setCurrentProfile] = useState<ProfileInfo | null>(
     null,
   );
@@ -975,7 +974,6 @@ function App() {
       setIsOnboardingVisible(false);
       setSelectedPlace(null);
       setSelectedPlaceViewContext(null);
-      savedPlacesScrollOffsetRef.current = 0;
       setHasPendingShareLogin(false);
       setIsLogoutPending(false);
       setPendingSocialProvider(null);
@@ -1644,7 +1642,6 @@ function App() {
             }
             isActive={currentScreen === 'saved' && myPageOverlay === null && reelDetail === null && detailLayers.length === 0}
             onNestedBackStateChange={reportSavedBackState}
-            initialScrollOffset={savedPlacesScrollOffsetRef.current}
             onAuthenticationRequired={requestLogin}
             onOpenGuide={() => setMyPageOverlay('guide')}
             onEditModeChange={setIsSavedPlacesEditing}
@@ -1657,10 +1654,6 @@ function App() {
             onOpenDetail={(place, context) =>
               openDetailFrom('saved', place, context)
             }
-            onScrollOffsetChange={offset => {
-              savedPlacesScrollOffsetRef.current = offset;
-            }}
-            onRequireLogin={requestLogin}
           />
         </AnalyticsScreenContext.Provider>
       );

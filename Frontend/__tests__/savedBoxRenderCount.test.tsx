@@ -20,12 +20,14 @@ import {clearRecentShares} from '../src/entities/content/recent-shares-poller';
 import {getSavedMedia} from '../src/entities/content/saved-media-api';
 import type {HistoryReel} from '../src/entities/content/types';
 import {getSavedPlaces} from '../src/entities/info/api';
+import {resetSavedLibraryForTesting} from '../src/entities/info/savedLibraryStore';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
 import {PlaceGrid} from '../src/pages/saved-box/components/PlaceGrid';
 import {SavedPlacesHeader} from '../src/pages/saved-box/components/SavedPlacesHeader';
 import {SavedPlacesLinkDialog} from '../src/pages/saved-box/components/SavedPlacesLinkDialog';
 import {SavedPlacesViewToggle} from '../src/pages/saved-box/components/SavedPlacesViewToggle';
 import {recordRenderMetric} from '../test-utils/renderMetrics';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock(
@@ -134,6 +136,7 @@ async function settle(ms = SETTLE_MS) {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSavedLibraryForTesting();
   clearRecentShares();
   jest.mocked(getSavedPlaces).mockReset().mockResolvedValue(savedPlaces);
   jest
@@ -157,7 +160,7 @@ async function renderScreen(view: 'places' | 'posts') {
   await act(async () => {
     renderer = ReactTestRenderer.create(
       <Profiler id="SavedBoxScreen" onRender={() => { profile.commits += 1; }}>
-        <SavedBoxScreen onOpenDetail={jest.fn()} />
+        <SavedBoxScreen {...savedBoxScreenProps} />
       </Profiler>,
     );
   });

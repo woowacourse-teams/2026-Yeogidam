@@ -2,6 +2,7 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import {ScrollView, View} from 'react-native';
 
+import {getSavedPlaces} from '../src/entities/info/api';
 import {
   BAR_HIDE_DOWN_DISTANCE,
   BAR_REVEAL_UP_DISTANCE,
@@ -10,6 +11,7 @@ import {
   type BarScrollState,
 } from '../src/pages/saved-box/components/SavedPlacesStickyBar';
 import {SavedBoxScreen} from '../src/pages/saved-box/SavedBoxScreen';
+import {savedBoxScreenProps} from '../test-utils/savedBoxScreenProps';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
 jest.mock('react-native-safe-area-context', () => ({
@@ -102,14 +104,17 @@ test('화면이 스크롤 이벤트를 받아도 오류 없이 동작한다', as
   const spy = jest.spyOn(console, 'error').mockImplementation((...args) => {
     errors.push(args);
   });
-  const places = [
-    {id: '1', name: 'A', address: 'a', fullAddress: 'a'},
-    {id: '2', name: 'B', address: 'b', fullAddress: 'b'},
-  ];
+  jest.mocked(getSavedPlaces).mockResolvedValue(
+    ['A', 'B'].map(name => ({
+      id: `saved-${name}`,
+      createdAt: '2026-11-08T00:00:00Z',
+      place: {id: name, name, latitude: 37.5, longitude: 127, categoryCode: 'CAFE'},
+    })) as Awaited<ReturnType<typeof getSavedPlaces>>,
+  );
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SavedBoxScreen onOpenDetail={jest.fn()} places={places as never} />,
+      <SavedBoxScreen {...savedBoxScreenProps} />,
     );
   });
   const placeholder = renderer.root.findAll(

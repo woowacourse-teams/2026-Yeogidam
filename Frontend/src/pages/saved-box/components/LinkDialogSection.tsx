@@ -23,7 +23,7 @@ type LinkDialogSectionProps = {
   onSaveLink: (value: string) => Promise<SaveLinkResult>;
   /** 방금 추가한 공유로 스크린 리더 포커스를 옮깁니다. */
   onFocusRecentShare: (reelId: string) => void;
-  onRequireLogin?: () => void;
+  onRequireLogin: () => void;
 };
 
 /**
@@ -77,7 +77,7 @@ export function LinkDialogSection({
       }
       if (result.requiresLogin) {
         onHide();
-        onRequireLogin?.();
+        onRequireLogin();
         return;
       }
 
