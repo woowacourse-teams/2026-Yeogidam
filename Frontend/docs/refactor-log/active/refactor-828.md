@@ -21,7 +21,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 - 받은 공유를 합치는 계산(폴링 첫 페이지 합치기, 더 보기 이어 붙이기, 방금 보낸 공유 만들기, 날짜로 묶기)이 `setState` 안이나 렌더 중간에 섞여 있어 따로 읽기 어렵다.
 
 ## 범위
-- 바꿀 것: `src/pages/history/` (Screen, `HistoryListSection`, `HistoryItem`, `HistoryFailureDetailSection`, `HistoryFailureActionsSection`, `historyReel.ts`, 새 훅 파일 `pages/history/use*.ts`)
+- 바꿀 것: `src/pages/history/` (Screen, `HistoryListSection`, `HistoryItem`, `HistoryFailureDetailSection`, `HistoryFailureActionsSection`, `historyReel.ts`, 새 훅 파일 `pages/history/hooks/use*.ts`)
 - 바꾸지 않을 것
   - 동작, 분석 이벤트, 렌더 수. `memo`와 `useCallback`을 새로 넣지 않는다(넣는 조건은 아직 정하지 않음)
   - `recent-shares-poller`(폴러) 자체와 그것을 쓰는 다른 화면 4곳
@@ -126,6 +126,7 @@ HistoryListSection의 useEffect | useEffect[(] | src/pages/history/components/Hi
 - 2026-12-31 · `useHistoryCardImpressions`를 `useHistoryCardVisibility`로 바꾸고 `onCardSeen`만 부르게 함 · 장소 수를 넣으면서 보인 카드 계산, 분석 이벤트, 장소 수 요청을 한 훅이 했다. 훅은 보인 카드만 알리고, 이벤트와 장소 수 요청은 `HistoryListSection`이 잇는다
 - 2026-12-31 · 히스토리와 실패 상세 아래에 그리던 회색 막대(`homeIndicator`)와 Figma 임시 이미지 주소를 지움 · 막대는 iOS 홈 표시를 흉내 낸 그림으로 이 두 화면에만 있었다. 이미지 주소는 404라 지금도 빈 자리로 보였고, 자리 크기는 그대로 둔다
 - 2026-12-31 · `useHistoryReels`의 `load`를 `loadFirstPage`, `refresh`, `loadNextPage`로 나눔(포도 결정) · 한 함수가 `nextCursor`와 `silent` 값에 따라 세 가지 일을 했다. 상태와 ref를 같이 써서 훅은 나누지 않는다. `useCallback`은 effect가 의존하는 `loadFirstPage`에만 있다. `refresh`는 `loading`을 건드리지 않는다. 전에는 끝날 때 `loading`을 껐는데, `loading`은 첫 불러오기를 기다리는 처음 값과 `loadFirstPage`만 켜고, `loadFirstPage`가 끝날 때 끈다. 테스트가 없던 동작 2개는 나누기 전 코드에서 먼저 통과시켰다
+- 2027-01-01 · 훅 5개를 `pages/history/hooks/`로 옮김(포도 결정) · 보관함(#829)과 훅 파일의 자리를 맞춘다. import 경로만 바뀌고 동작은 그대로다
 
 ## 기준 3에서 볼 것
 - 제보를 다른 화면의 제보와 합칠지(#834의 `reportedReelStore`), 실패 상세의 제보를 릴스 상세의 훅(#827)과 합칠지

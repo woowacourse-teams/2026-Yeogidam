@@ -8,7 +8,7 @@ import ReportIcon from '../../../assets/icons/actions/report.svg';
 import RetryIcon from '../../../assets/icons/actions/retry.svg';
 import type {HistoryReel} from '../../../entities/content/types';
 import {showAlert} from '../../../lib/app-alert';
-import {useHistoryReport} from '../useHistoryReport';
+import {useHistoryReport} from '../hooks/useHistoryReport';
 
 type HistoryFailureActionsSectionProps = {
   reel: HistoryReel;

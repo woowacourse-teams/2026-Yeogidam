@@ -6,12 +6,12 @@ import {
   toExtractionFailureType,
   trackExtractionRequestFinished,
   trackExtractionRequestStarted,
-} from '../../analytics/placeExtractionEvents';
-import {normalizeReelError} from '../../entities/content/errors';
-import {retryHistoryReelExtraction} from '../../entities/content/history-api';
-import type {HistoryReel} from '../../entities/content/types';
-import {showAlert} from '../../lib/app-alert';
-import {setLastSeenHistorySnapshot} from '../../lib/history-notification-storage';
+} from '../../../analytics/placeExtractionEvents';
+import {normalizeReelError} from '../../../entities/content/errors';
+import {retryHistoryReelExtraction} from '../../../entities/content/history-api';
+import type {HistoryReel} from '../../../entities/content/types';
+import {showAlert} from '../../../lib/app-alert';
+import {setLastSeenHistorySnapshot} from '../../../lib/history-notification-storage';
 
 /**
  * 서버가 재시도를 받지 않는 같은 분석 버전 실패(MEDIA400_016)를 처리 중으로 보여 주는 시간.

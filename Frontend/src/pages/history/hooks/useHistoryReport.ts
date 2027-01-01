@@ -1,10 +1,10 @@
 import {useEffect, useState} from 'react';
 import {usePostHog} from 'posthog-react-native';
 
-import {trackActionFinished} from '../../analytics/uiEvents';
-import {reportHistoryReel} from '../../entities/content/history-api';
-import type {HistoryReel} from '../../entities/content/types';
-import {showAlert} from '../../lib/app-alert';
+import {trackActionFinished} from '../../../analytics/uiEvents';
+import {reportHistoryReel} from '../../../entities/content/history-api';
+import type {HistoryReel} from '../../../entities/content/types';
+import {showAlert} from '../../../lib/app-alert';
 
 /** 실패한 공유를 제보한다. 응답을 기다리지 않고 제보한 것으로 바꾸고, 실패하면 되돌린다. */
 export function useHistoryReport(reel: HistoryReel, onReported: (reelId: string) => void) {

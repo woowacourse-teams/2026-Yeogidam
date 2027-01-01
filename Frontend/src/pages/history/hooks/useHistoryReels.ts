@@ -1,18 +1,18 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {usePostHog} from 'posthog-react-native';
 
-import {trackHistoryViewed} from '../../analytics/placeExtractionEvents';
-import {getHistoryReels} from '../../entities/content/history-api';
+import {trackHistoryViewed} from '../../../analytics/placeExtractionEvents';
+import {getHistoryReels} from '../../../entities/content/history-api';
 import {
   subscribeRecentShares,
   type RecentSharesSnapshot,
   type RecentSharesSubscription,
-} from '../../entities/content/recent-shares-poller';
-import type {HistoryCursor, HistoryReel} from '../../entities/content/types';
-import {useIsGuest} from '../../lib/auth/session';
-import {setLastSeenHistorySnapshot} from '../../lib/history-notification-storage';
-import {getSharedSaveState, setSharedSaveState} from '../../lib/reel-save-state';
-import {appendNextPage, mergeFirstPage, putAcceptedReel} from './historyReel';
+} from '../../../entities/content/recent-shares-poller';
+import type {HistoryCursor, HistoryReel} from '../../../entities/content/types';
+import {useIsGuest} from '../../../lib/auth/session';
+import {setLastSeenHistorySnapshot} from '../../../lib/history-notification-storage';
+import {getSharedSaveState, setSharedSaveState} from '../../../lib/reel-save-state';
+import {appendNextPage, mergeFirstPage, putAcceptedReel} from '../historyReel';
 
 /** 처리 중 항목의 상태도 앱 공용 목록 폴링 하나로 갱신한다(단건 폴링 없음). */
 const LIST_POLL_INTERVAL_MS = 3000;

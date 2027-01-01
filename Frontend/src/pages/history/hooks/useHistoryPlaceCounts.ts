@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
-import {getHistoryReelPlaceCount} from '../../entities/content/history-api';
+import {getHistoryReelPlaceCount} from '../../../entities/content/history-api';
 
 /** 거의 같은 때 화면에 들어온 카드를 모으는 시간. */
 const COLLECT_MS = 50;

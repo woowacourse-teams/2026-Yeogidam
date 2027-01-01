@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useRef} from 'react';
 
-import type {HistoryVisibleState} from '../../analytics/placeExtractionEvents';
-import type {HistoryReel} from '../../entities/content/types';
-import {getHistoryVisibleState} from './historyReel';
+import type {HistoryVisibleState} from '../../../analytics/placeExtractionEvents';
+import type {HistoryReel} from '../../../entities/content/types';
+import {getHistoryVisibleState} from '../historyReel';
 
 /** 카드가 반 이상 이 시간 동안 보여야 본 것으로 센다. */
 const SEEN_DELAY_MS = 500;

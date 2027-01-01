@@ -7,8 +7,8 @@ import type {HistoryReel} from '../../entities/content/types';
 import {showAlert} from '../../lib/app-alert';
 import {HistoryFailureDetailSection} from './components/HistoryFailureDetailSection';
 import {HistoryListSection} from './components/HistoryListSection';
-import {useHistoryReels} from './useHistoryReels';
-import {useHistoryRetry} from './useHistoryRetry';
+import {useHistoryReels} from './hooks/useHistoryReels';
+import {useHistoryRetry} from './hooks/useHistoryRetry';
 
 type HistoryScreenProps = {
   isActive?: boolean;
