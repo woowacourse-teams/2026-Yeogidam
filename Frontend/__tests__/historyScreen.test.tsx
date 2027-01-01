@@ -13,6 +13,7 @@ import {HistoryScreen} from '../src/pages/history/HistoryScreen';
 import {AppAlertHost} from '../src/components/AppAlertHost';
 import {AppModal} from '../src/components/AppModal';
 import {getCurrentAppAlert} from '../src/lib/app-alert';
+import {resetSessionForTesting, setSession} from '../src/lib/auth/session';
 import {setSharedSaveState} from '../src/lib/reel-save-state';
 
 jest.mock('posthog-react-native', () => ({usePostHog: () => null}));
@@ -80,6 +81,7 @@ async function tick(ms: number) {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  resetSessionForTesting();
   jest.mocked(getHistoryReels).mockReset();
   jest.mocked(getHistoryReelDetail).mockClear();
   jest.mocked(retryHistoryReelExtraction).mockReset();
@@ -158,14 +160,16 @@ test('iOS 제보 확인창은 바깥쪽을 한 번 누르면 닫힌다', async (
 });
 
 test('비회원 빈 히스토리는 장소 추출 결과 안내와 로그인 버튼을 보여 준다', async () => {
+  await setSession({status: 'guest'});
   const onRequireLogin = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <HistoryScreen onBack={jest.fn()} guestReels={[]} onRequireLogin={onRequireLogin} />,
+      <HistoryScreen onBack={jest.fn()} onRequireLogin={onRequireLogin} />,
     );
   });
 
+  expect(getHistoryReels).not.toHaveBeenCalled();
   expect(JSON.stringify(renderer.toJSON())).toContain('로그인하고 공유한 콘텐츠의');
   expect(JSON.stringify(renderer.toJSON())).toContain('장소 추출 결과를 확인해보세요.');
   const loginButton = renderer.root.find(
@@ -441,9 +445,8 @@ test('첫 페이지 밖의 항목도 목록의 공유 정보로 상세를 연다
   );
   await ReactTestRenderer.act(async () => olderItem.props.onPress());
 
-  expect(getHistoryReelDetail).toHaveBeenCalledWith(
-    expect.objectContaining({id: '1', processing_status: 'FAILED'}),
-  );
+  expect(hasText(renderer, '장소 분석에 실패했어요ㅠ')).toBe(true);
+  expect(hasText(renderer, '제보하기')).toBe(true);
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
@@ -726,11 +729,12 @@ describe('저장 요청 직후의 처리 중 스켈레톤', () => {
   });
 
   test('비회원 히스토리에는 임시 항목을 끼워 넣지 않는다', async () => {
+    await setSession({status: 'guest'});
     sharing('manual-3');
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <HistoryScreen guestReels={[]} onBack={jest.fn()} />,
+        <HistoryScreen onBack={jest.fn()} />,
       );
     });
     expect(itemsOf(renderer, 'manual-3')).toHaveLength(0);

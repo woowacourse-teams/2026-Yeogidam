@@ -1,7 +1,6 @@
 import React, {useEffect, useRef} from 'react';
 import {
   Animated,
-  Image,
   Pressable,
   StyleSheet,
   View,
@@ -10,16 +9,26 @@ import {
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
 
+import ShareStatusRing, {toShareStatus} from '../../../components/ShareStatusRing';
 import type {HistoryReel} from '../../../entities/content/types';
-import {getHistoryTitle, hasResolvedHistoryTitle, thumbnail} from '../historyReel';
+import {getHistoryTitle, isHistoryMetadataPending} from '../historyReel';
 
-/** 히스토리 목록의 카드 한 장. 처리 중이면 상태 배지를 깜빡이고, 썸네일·제목이 아직 없으면 스켈레톤을 그린다. */
+/**
+ * 히스토리 목록의 카드 한 장. 썸네일은 보관함의 최근 공유 줄과 같은 링으로 그린다.
+ * 처리 중이면 상태 배지를 깜빡이고, 썸네일이나 제목이 아직 없으면 글자 자리에 스켈레톤을 그린다.
+ */
 export function HistoryItem({
   reel,
+  index,
+  placeCount,
   onPress,
   onLayout,
 }: {
   reel: HistoryReel;
+  /** 썸네일이 없을 때 링 안에 채울 색을 고른다. */
+  index: number;
+  /** 완료된 공유에서 찾은 장소 수. 아직 읽지 못했으면 없다. */
+  placeCount?: number;
   onPress?: () => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
@@ -28,11 +37,14 @@ export function HistoryItem({
     reel.processing_status === 'PENDING' ||
     reel.processing_status === 'PROCESSING';
   const title = getHistoryTitle(reel);
-  const metadataPending =
-    processing &&
-    (!reel.instagram_thumbnail_url || !hasResolvedHistoryTitle(reel));
-  const showSkeleton = metadataPending;
+  const showSkeleton = isHistoryMetadataPending(reel);
   const label = completed ? '성공' : processing ? '처리중' : '실패';
+  // 링의 숫자만 읽으면 무엇의 수인지 알 수 없어, 숫자가 있으면 읽을 문구를 따로 정한다.
+  const accessibilityLabel = showSkeleton
+    ? '새 히스토리를 불러오는 중'
+    : completed && placeCount !== undefined
+    ? `${label}, ${placeCount === 0 ? '찾은 장소 없음' : `장소 ${placeCount}곳 찾음`}, ${title}`
+    : undefined;
   const pulse = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
@@ -62,20 +74,17 @@ export function HistoryItem({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={showSkeleton ? '새 히스토리를 불러오는 중' : undefined}
+      accessibilityLabel={accessibilityLabel}
       onPress={showSkeleton ? undefined : onPress}
       onLayout={onLayout}
       style={styles.item}
     >
-      {showSkeleton ? (
-        <View style={[styles.thumbnail, styles.skeletonBlock]} />
-      ) : (
-        <Image
-          source={reel.local_thumbnail_source ?? { uri: reel.instagram_thumbnail_url ?? thumbnail }}
-          resizeMode="cover"
-          style={styles.thumbnail}
-        />
-      )}
+      <ShareStatusRing
+        index={index}
+        reel={reel}
+        extractedCount={placeCount}
+        status={toShareStatus(reel.processing_status)}
+      />
       <View style={styles.itemText}>
         {showSkeleton ? (
           <>
@@ -142,12 +151,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 22,
-  },
-  thumbnail: {
-    width: 58,
-    height: 73,
-    borderRadius: 8,
-    backgroundColor: colors.bg.toggle,
   },
   skeletonBlock: { backgroundColor: colors.bg.toggle },
   skeletonBadge: { width: 34, height: 19, borderRadius: 10 },

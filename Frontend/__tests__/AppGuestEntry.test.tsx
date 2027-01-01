@@ -646,9 +646,7 @@ test('비회원도 히스토리와 내 정보 화면을 열 수 있다', async (
       .findByProps({testID: 'back-screen-history'})
       .findAllByType(BottomNavigationBar),
   ).toHaveLength(0);
-  const historyProps = renderer.root.findByType(HistoryScreen).props;
-  expect(historyProps.guestReels).toEqual([]);
-  expect(historyProps.guestDetails).toBeUndefined();
+  expectScreenAs(renderer, HistoryScreen, 'guest');
 
   await ReactTestRenderer.act(async () => {
     renderer.root.findByType(HistoryScreen).props.onBack();
