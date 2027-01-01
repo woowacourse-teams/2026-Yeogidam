@@ -42,7 +42,7 @@ import {AppUpdateModal} from '../src/components/AppUpdateModal';
 import {GuestLoginPrompt} from '../src/components/GuestLoginPrompt';
 import {AppAlertHost} from '../src/components/AppAlertHost';
 import {AppModal} from '../src/components/AppModal';
-import {getCurrentAppAlert} from '../src/lib/app-alert';
+import {dismissAppAlert, getCurrentAppAlert} from '../src/lib/app-alert';
 import {getDismissedRecommendedVersion} from '../src/lib/app-update-policy-storage';
 import {getSession, resetSessionForTesting} from '../src/lib/auth/session';
 import {
@@ -139,6 +139,7 @@ jest.mock('../src/pages/my-page/MyPageScreen', () => ({
 jest.mock('../src/entities/content/history-api', () => ({
   getHistoryReels: jest.fn(() => Promise.resolve({reels: [], nextCursor: null})),
   getHistoryReelDetail: jest.fn(() => Promise.resolve({extraction: {extraction_places: []}})),
+  reportHistoryReel: jest.fn(() => Promise.resolve()),
 }));
 
 jest.mock('../src/pages/my-page/AccountDeletionScreen', () => ({
@@ -629,6 +630,84 @@ test('보관함과 히스토리의 성공 게시물은 같은 릴스 상세 화�
   });
   expect(renderer.root.findByType(ReelDetailScreen).props.reel).toBe(completedReel);
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+describe('제보한 게시물 다시 열기', () => {
+  // 보관함과 히스토리가 이미 받아 둔 게시물이라 방금 한 제보가 들어 있지 않다.
+  const reel: HistoryReel = {
+    id: '81',
+    instagram_url: 'https://www.instagram.com/reel/abc/',
+    instagram_title: null,
+    instagram_description: '성수 카페',
+    instagram_author_username: 'yeogidam',
+    instagram_thumbnail_url: null,
+    processing_status: 'COMPLETED',
+    failure_reason: null,
+    save_mode: null,
+    created_at: '2026-11-07T00:00:00Z',
+  };
+  const REPORT = '장소가 빠졌거나 잘못 찾았다면 제보하기';
+  const reportButtons = (
+    renderer: ReactTestRenderer.ReactTestRenderer,
+    accessibilityLabel: string,
+  ) =>
+    renderer.root
+      .findByType(ReelDetailScreen)
+      .findAll(
+        node =>
+          node.props.accessibilityLabel === accessibilityLabel &&
+          typeof node.props.onPress === 'function',
+      );
+
+  async function openFromSavedBoxAndReport() {
+    restoreSpringSession();
+    const renderer = await renderAfterSplash();
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(SavedBoxScreen).props.onOpenReel(reel);
+    });
+    await ReactTestRenderer.act(async () => {
+      reportButtons(renderer, REPORT)[0].props.onPress();
+    });
+    await ReactTestRenderer.act(async () => dismissAppAlert(1));
+    expect(reportButtons(renderer, '제보 완료')).not.toHaveLength(0);
+    return renderer;
+  }
+
+  test('보관함에서 열어 제보한 게시물은 히스토리에서 열어도 제보 완료로 보인다', async () => {
+    const renderer = await openFromSavedBoxAndReport();
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(ReelDetailScreen).props.onBack();
+      renderer.root.findByType(SavedBoxScreen).props.onOpenHistory();
+    });
+    // 닫히는 화면이 전환 애니메이션 동안 남아 있으므로 다 닫힌 뒤에 다시 연다.
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(renderer.root.findAllByType(ReelDetailScreen)).toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(HistoryScreen).props.onOpenReel(reel);
+    });
+    expect(reportButtons(renderer, '제보 완료')).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  test('로그아웃하면 제보한 게시물을 기억하지 않는다', async () => {
+    const renderer = await openFromSavedBoxAndReport();
+    await ReactTestRenderer.act(async () => {
+      authChangeHandler('SIGNED_OUT', null);
+    });
+    await completeOnboarding(renderer);
+    await ReactTestRenderer.act(async () => {
+      authChangeHandler('SIGNED_IN', 'other-user');
+    });
+
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(SavedBoxScreen).props.onOpenReel(reel);
+    });
+    expect(reportButtons(renderer, REPORT)).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 });
 
 test('비회원도 히스토리와 내 정보 화면을 열 수 있다', async () => {

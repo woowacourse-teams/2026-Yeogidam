@@ -1,45 +1,65 @@
 import React, {type RefObject, useState} from 'react';
-import {Animated, Pressable, StyleSheet, type Text as RNText} from 'react-native';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  type Text as RNText,
+  useWindowDimensions,
+} from 'react-native';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
+import type {HistoryReel} from '../../../entities/content/types';
 import {
   CAPTION_SIDE_PADDING,
   COLLAPSED_CAPTION_LINES,
+  getCaptionTexts,
   getCollapsedCaptionPreview,
+  getSheetTops,
 } from '../reelDetailLayout';
 
 // 둘째 줄이 줄바꿈으로 끝나면 기본 말줄임이 붙지 않아 직접 붙입니다.
 const CAPTION_ELLIPSIS = '...';
 
 type ReelCollapsedCaptionProps = {
-  author: string | null;
-  authorAccessibilityLabel: string | null;
-  caption: string;
+  reel: HistoryReel;
   /** 시트를 펼쳤거나 캡션을 펼쳐 접힌 캡션이 보이지 않을 때. 터치와 스크린 리더에서도 숨깁니다. */
   hidden: boolean;
-  /** 시트 윗선에 맞춘 아래 위치 */
-  bottom: Animated.AnimatedInterpolation<number> | Animated.Value;
-  opacity: Animated.AnimatedInterpolation<number> | Animated.Value;
-  windowWidth: number;
-  /** 캡션을 접은 뒤 스크린 리더 포커스를 돌려놓을 곳. 포커스는 Screen이 옮깁니다. */
+  /** 시트 윗선의 y 위치. 시트를 따라 움직이고, 시트를 끌어올릴수록 사라집니다. */
+  sheetTop: Animated.Value;
+  /** 캡션 펼침 진행도(0 접힘 ~ 1 펼침). 캡션을 펼칠수록 사라집니다. */
+  progress: Animated.Value;
+  /** 캡션을 접은 뒤 스크린 리더 포커스를 돌려놓을 곳. 포커스는 ReelCaptionSection이 옮깁니다. */
   collapsedCaptionRef: RefObject<RNText | null>;
   onOpen: () => void;
 };
 
 /** 이미지 위, 시트 바로 위에 놓이는 작성자와 두 줄로 접힌 캡션입니다. 누르면 전체 캡션을 펼칩니다. */
 export function ReelCollapsedCaption({
-  author,
-  authorAccessibilityLabel,
-  caption,
+  reel,
   hidden,
-  bottom,
-  opacity,
-  windowWidth,
+  sheetTop,
+  progress,
   collapsedCaptionRef,
   onOpen,
 }: ReelCollapsedCaptionProps) {
+  const {height: windowHeight, width: windowWidth} = useWindowDimensions();
+  const {collapsedTop, expandedTop} = getSheetTops(windowHeight);
+  const {author, authorAccessibilityLabel, caption} = getCaptionTexts(reel);
   const [captionPreview, setCaptionPreview] = useState<string | null>(null);
+
+  // 시트를 끌어올릴수록 캡션은 사라집니다.
+  const sheetOpacity = sheetTop.interpolate({
+    inputRange: [expandedTop, collapsedTop],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  // 캡션이 펼쳐진 동안은 접힌 캡션이 어두운 막 뒤로 비쳐 겹쳐 보이지 않게 숨깁니다.
+  const opacity = Animated.multiply(
+    sheetOpacity,
+    progress.interpolate({inputRange: [0, 1], outputRange: [1, 0]}),
+  );
+  const bottom = Animated.subtract(windowHeight, sheetTop);
 
   return (
     <Animated.View

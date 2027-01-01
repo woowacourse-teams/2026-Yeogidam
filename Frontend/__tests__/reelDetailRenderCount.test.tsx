@@ -9,7 +9,7 @@
 //
 // 측정 스크립트는 이 파일을 비교 기준 커밋 코드에 덮어써 돌린다. 그래서 릴스 상세 컴포넌트를 파일 경로로
 // import하지 않는다(ReelDetailScreen만 import). 요소는 props로 찾고, 렌더 수는 함수 호출 수로 센다.
-//   - Screen 렌더: 그릴 때마다 useScreenAnalytics('reel_detail')를 한 번 부른다.
+//   - Screen 렌더: ReelDetailScreen을 jest.fn으로 감싸 호출 수를 센다.
 //   - 장소 행 렌더: 여러 화면이 함께 쓰는 PlaceListRow(src/components)를 jest.fn으로 감싸 호출 수를 센다.
 // 커밋 수가 Screen 렌더 수보다 많은 것은 Screen을 다시 그리지 않는 커밋이 있어서다. 시트는 누를 때마다
 // Animated.spring에서 커밋 1개가 나온다(spring을 바로 끝나게 바꾸면 사라짐). 북마크는 토스트를 띄우고
@@ -17,7 +17,6 @@
 import React, {Profiler} from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 
-import {useScreenAnalytics} from '../src/analytics/uiEvents';
 import {PlaceListRow} from '../src/components/place/PlaceListRow';
 import {getHistoryReelDetail} from '../src/entities/content/history-api';
 import {saveMediaPlace} from '../src/entities/content/saved-media-api';
@@ -42,9 +41,9 @@ jest.mock('../src/components/place/PlaceListRow', () => {
   const actual = jest.requireActual('../src/components/place/PlaceListRow');
   return {...actual, PlaceListRow: jest.fn(actual.PlaceListRow)};
 });
-jest.mock('../src/analytics/uiEvents', () => {
-  const actual = jest.requireActual('../src/analytics/uiEvents');
-  return {...actual, useScreenAnalytics: jest.fn(actual.useScreenAnalytics)};
+jest.mock('../src/pages/reel-detail/ReelDetailScreen', () => {
+  const actual = jest.requireActual('../src/pages/reel-detail/ReelDetailScreen');
+  return {...actual, ReelDetailScreen: jest.fn(actual.ReelDetailScreen)};
 });
 
 const PLACE_COUNT = 10;
@@ -134,7 +133,7 @@ async function renderScreen() {
   const reset = () => {
     profile.commits = 0;
     jest.mocked(PlaceListRow).mockClear();
-    jest.mocked(useScreenAnalytics).mockClear();
+    jest.mocked(ReelDetailScreen).mockClear();
   };
   reset();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -147,9 +146,7 @@ async function renderScreen() {
   });
   const counts = () => ({
     commits: profile.commits,
-    screen: jest.mocked(useScreenAnalytics).mock.calls.filter(
-      ([screen]) => screen === 'reel_detail',
-    ).length,
+    screen: jest.mocked(ReelDetailScreen).mock.calls.length,
     rows: jest.mocked(PlaceListRow).mock.calls.length,
   });
   const press = (props: Record<string, unknown>) =>

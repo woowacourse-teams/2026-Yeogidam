@@ -1,5 +1,6 @@
 import { subscribeAnalyticsToSession } from '../analytics/analytics';
 import { subscribeRecentSharesToSession } from '../entities/content/recent-shares-poller';
+import { subscribeReportedReelsToSession } from '../entities/content/reportedReelStore';
 import { subscribeSavedLibraryCacheToSession } from '../entities/info/savedLibraryCache';
 import { subscribeSavedLibraryToSession } from '../entities/info/savedLibraryStore';
 import { subscribeSavedPlacesPrefetchToSession } from '../entities/info/savedPlacesPrefetch';
@@ -16,6 +17,7 @@ export function registerSessionSubscriptions() {
   isRegistered = true;
   subscribeAnalyticsToSession();
   subscribeRecentSharesToSession();
+  subscribeReportedReelsToSession();
   subscribeSavedPlacesPrefetchToSession();
   subscribeSavedLibraryCacheToSession();
   subscribeSavedLibraryToSession();

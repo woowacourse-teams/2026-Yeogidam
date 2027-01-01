@@ -1,82 +1,42 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {MaterialIcons} from '@react-native-vector-icons/material-icons/static';
-import {usePostHog} from 'posthog-react-native';
 
 import {Text} from '@design-system/Text';
 import {colors} from '@design-system/tokens';
-import {trackActionFinished} from '../../../analytics/uiEvents';
-import {reportHistoryReel} from '../../../entities/content/history-api';
+import {useScreenAnalytics} from '../../../analytics/uiEvents';
 import type {HistoryReel} from '../../../entities/content/types';
 import {showAlert} from '../../../lib/app-alert';
+import {useReelReport} from '../hooks/useReelReport';
 
 type ReelReportSectionProps = {
   reel: HistoryReel;
-  /**
-   * 제보 영역을 보일지. 장소를 다시 불러오는 동안에도 제보 상태가 남도록 이 컴포넌트는 늘 그려 두고,
-   * 보이지 않을 때만 아무것도 그리지 않습니다.
-   */
-  visible: boolean;
-  onReported?: (reelId: string) => void;
-  trackButton: (buttonName: string) => void;
-  trackModal: (modalName: string) => void;
 };
 
 /** 장소 목록 아래 "장소가 빠졌거나 잘못 찾았나요?" 제보 영역. 확인창을 띄우고 제보를 보냅니다. */
-export function ReelReportSection({
-  reel,
-  visible,
-  onReported,
-  trackButton,
-  trackModal,
-}: ReelReportSectionProps) {
-  const posthog = usePostHog();
-  const [isReported, setIsReported] = useState(reel.reported === true);
-  const [isReporting, setIsReporting] = useState(false);
-
-  useEffect(() => {
-    setIsReported(reel.reported === true);
-  }, [reel.id, reel.reported]);
+export function ReelReportSection({reel}: ReelReportSectionProps) {
+  const analytics = useScreenAnalytics('reel_detail');
+  const {isReported, isReporting, report} = useReelReport(reel);
 
   const confirmReport = useCallback(() => {
     if (isReported || isReporting) return;
-    trackButton('report');
-    trackModal('report_confirm');
+    analytics.button('report');
+    analytics.modal('report_confirm');
     showAlert('제보할까요?', '', [
       {
         text: '취소',
         style: 'cancel',
-        onPress: () => trackButton('report_confirm_cancel'),
+        onPress: () => analytics.button('report_confirm_cancel'),
       },
       {
         text: '확인',
         onPress: () => {
-          trackButton('report_confirm_ok');
-          setIsReporting(true);
-          reportHistoryReel(reel.id)
-            .then(() => {
-              // 히스토리 상세의 제보와 같은 이름으로 남기고 화면으로 구분합니다.
-              trackActionFinished(posthog, 'history_report', 'success', {
-                screen_name: 'reel_detail',
-              });
-              setIsReported(true);
-              onReported?.(reel.id);
-            })
-            .catch(() => {
-              trackActionFinished(posthog, 'history_report', 'failure', {
-                screen_name: 'reel_detail',
-              });
-              showAlert('제보하지 못했어요.', '잠시 후 다시 시도해주세요.');
-            })
-            .finally(() => setIsReporting(false));
+          analytics.button('report_confirm_ok');
+          report();
         },
       },
     ]);
-  }, [isReported, isReporting, onReported, posthog, reel.id, trackButton, trackModal]);
-
-  if (!visible) {
-    return null;
-  }
+  }, [isReported, isReporting, report, analytics]);
 
   return (
     <View style={styles.reportSection}>
