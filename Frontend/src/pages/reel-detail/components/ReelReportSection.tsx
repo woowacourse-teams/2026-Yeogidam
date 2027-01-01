@@ -7,7 +7,7 @@ import {colors} from '@design-system/tokens';
 import {useScreenAnalytics} from '../../../analytics/uiEvents';
 import type {HistoryReel} from '../../../entities/content/types';
 import {showAlert} from '../../../lib/app-alert';
-import {useReelReport} from '../useReelReport';
+import {useReelReport} from '../hooks/useReelReport';
 
 type ReelReportSectionProps = {
   reel: HistoryReel;

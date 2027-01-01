@@ -71,7 +71,7 @@ log: 기록 문서를 물어본 결과 (written · later · skip). 비어 있으
 그 자리에서 한 번만 쓰는 한 줄에서 세 줄짜리 계산은 빼지 않는다. 시트를 놓았을 때 펼칠지 정하는 조건(`useReelSheet`), 캡션을 놓았을 때 닫을지 정하는 조건(`ReelCaptionOverlay`), 스크린 리더를 켰을 때 장소 영역의 높이(`ReelPlacesSection`)가 그렇다.
 
 ## 범위
-- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 장소 상세 `usePlaceBookmark.ts`와 같은 자리인 `pages/reel-detail/`에, `ReelCaptionSection.tsx`를 `components/`에 추가). 제보한 게시물을 옮기는 `src/entities/content/reportedReelStore.ts`, `src/app/sessionSubscriptions.ts`, `App.tsx`
+- 바꿀 것: `src/pages/reel-detail/` (훅 파일 3개를 `pages/reel-detail/hooks/`에, `ReelCaptionSection.tsx`를 `components/`에 추가). 제보한 게시물을 옮기는 `src/entities/content/reportedReelStore.ts`, `src/app/sessionSubscriptions.ts`, `App.tsx`
 - 바꾸지 않을 것
   - 분석 이벤트 이름, 그리고 결정 기록에 적은 세 가지(이전 버튼과 원본 버튼 위의 동작, 북마크 해제 실패 문구, 같은 게시물을 겹쳐 열었을 때의 제보 표시)를 뺀 나머지 동작. 훅은 코드를 그대로 옮긴다(effect 의존성 `[reel]`, `useMemo([sheetTop])`, ref를 고치는 순서 포함)
   - `savedPlaceId`를 store에서 읽기, `notifySavedPlaceChanged` 이벤트 없애기 → 장소 상세를 store로 옮길 때 함께
@@ -164,3 +164,4 @@ Screen의 LOC | [^\n]*\S[^\n]* | src/pages/reel-detail/ReelDetailScreen.tsx
 - 2026-12-30 · 북마크가 느리게 느껴지는 문제를 이슈 #836으로 나눔(포도 결정) · 응답을 받은 뒤에 아이콘을 바꾸는 방식은 이 작업 전에도 같았다. 이번 범위는 코드의 자리를 옮기는 것이다
 - 2026-12-30 · Screen의 `useRef` 개수를 12개에서 14개로 고침 · 세는 식이 `useRef\(`라 `useRef<RNText>(`처럼 타입이 붙은 2개를 빠뜨렸다. 식을 `useRef[(<]`로 바꿨다. 결과가 0개인 것은 같다
 - 2026-12-30 · 기록 문서 `docs/refactor-log/2026-12-30-pr834-reel-detail-criterion2.md`를 씀(포도 결정)
+- 2027-01-01 · 훅 3개(`useReelPlaces`, `useReelReport`, `useReelSheet`)를 `pages/reel-detail/hooks/`로 옮김(포도 결정) · 보관함(#829)과 훅 파일의 자리를 맞춘다. import 경로만 바뀌고 동작은 그대로다

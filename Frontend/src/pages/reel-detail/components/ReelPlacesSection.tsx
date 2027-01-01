@@ -13,7 +13,7 @@ import type {Place} from '../../../entities/place/types';
 import {useScreenReaderEnabled} from '../../../lib/accessibility';
 import {useIsGuest} from '../../../lib/auth/session';
 import {getSheetTops} from '../reelDetailLayout';
-import {useReelPlaces} from '../useReelPlaces';
+import {useReelPlaces} from '../hooks/useReelPlaces';
 import {ReelReportSection} from './ReelReportSection';
 
 type ReelPlacesSectionProps = {

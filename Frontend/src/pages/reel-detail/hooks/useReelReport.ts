@@ -1,11 +1,11 @@
 import {useCallback, useState} from 'react';
 import {usePostHog} from 'posthog-react-native';
 
-import {trackActionFinished} from '../../analytics/uiEvents';
-import {reportHistoryReel} from '../../entities/content/history-api';
-import {markReelReported, useIsReelReported} from '../../entities/content/reportedReelStore';
-import type {HistoryReel} from '../../entities/content/types';
-import {showAlert} from '../../lib/app-alert';
+import {trackActionFinished} from '../../../analytics/uiEvents';
+import {reportHistoryReel} from '../../../entities/content/history-api';
+import {markReelReported, useIsReelReported} from '../../../entities/content/reportedReelStore';
+import type {HistoryReel} from '../../../entities/content/types';
+import {showAlert} from '../../../lib/app-alert';
 
 /** 게시물 제보를 보내고, 이미 제보했는지와 보내는 중인지를 알려 줍니다. */
 export function useReelReport(reel: HistoryReel) {

@@ -1,18 +1,18 @@
 import {useCallback, useEffect, useState} from 'react';
 import {usePostHog} from 'posthog-react-native';
 
-import {trackActionFinished} from '../../analytics/uiEvents';
-import {getHistoryReelDetail} from '../../entities/content/history-api';
-import {saveMediaPlace} from '../../entities/content/saved-media-api';
-import type {HistoryReel, HistoryReelPlace} from '../../entities/content/types';
-import {deleteSavedPlacesInStore} from '../../entities/info/savedLibraryStore';
-import {announce} from '../../lib/accessibility';
-import {showAlert} from '../../lib/app-alert';
+import {trackActionFinished} from '../../../analytics/uiEvents';
+import {getHistoryReelDetail} from '../../../entities/content/history-api';
+import {saveMediaPlace} from '../../../entities/content/saved-media-api';
+import type {HistoryReel, HistoryReelPlace} from '../../../entities/content/types';
+import {deleteSavedPlacesInStore} from '../../../entities/info/savedLibraryStore';
+import {announce} from '../../../lib/accessibility';
+import {showAlert} from '../../../lib/app-alert';
 import {
   PLACE_SAVED_MESSAGE,
   PLACE_UNSAVED_MESSAGE,
   subscribeSavedPlaceChanged,
-} from '../../lib/saved-place-events';
+} from '../../../lib/saved-place-events';
 
 type PlacesState =
   | {status: 'loading'}

@@ -20,7 +20,7 @@ import {ReelPlacesSection} from './components/ReelPlacesSection';
 import {ReelPostImage} from './components/ReelPostImage';
 import {ReelTopBar} from './components/ReelTopBar';
 import {getSheetTops, SHEET_RADIUS} from './reelDetailLayout';
-import {useReelSheet} from './useReelSheet';
+import {useReelSheet} from './hooks/useReelSheet';
 
 // App.tsx와 테스트가 이 파일에서 가져가므로 다시 내보냅니다.
 export {

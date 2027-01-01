@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, PanResponder} from 'react-native';
 
-import type {useScreenAnalytics} from '../../analytics/uiEvents';
-import {shouldCaptureSheetDrag} from './reelDetailLayout';
+import type {useScreenAnalytics} from '../../../analytics/uiEvents';
+import {shouldCaptureSheetDrag} from '../reelDetailLayout';
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
